@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { startParticleQr } from "@/lib/qr/particles";
 
 type Status = "waiting" | "scanned" | "consented";
 const COPY: Record<Status, { title: string; sub: string }> = {
@@ -9,7 +10,8 @@ const COPY: Record<Status, { title: string; sub: string }> = {
 };
 
 /** Full-screen pairing for the coach's phone or laptop: glowing QR, live status. Polls until the coachee consents. */
-export default function PairScreen({ svg, inviteId, link, back }: { svg: string; inviteId: string; link: string; back: string }) {
+export default function PairScreen({ svg, bits, n, inviteId, link, back }: { svg: string; bits: string; n: number; inviteId: string; link: string; back: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<Status>("waiting");
   const [copied, setCopied] = useState(false);
   useEffect(() => {
@@ -22,6 +24,12 @@ export default function PairScreen({ svg, inviteId, link, back }: { svg: string;
     }, 2000);
     return () => clearInterval(t);
   }, [inviteId, status]);
+  useEffect(() => {
+    if (!canvas.current) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const run = startParticleQr(canvas.current, { bits, n, phaseOverride: still ? "hold" : undefined });
+    return () => run.stop();
+  }, [bits, n]);
   const c = COPY[status];
   return (
     <div className="pair" data-status={status}>
@@ -35,13 +43,13 @@ export default function PairScreen({ svg, inviteId, link, back }: { svg: string;
 .pair h1{margin:0;font-size:clamp(28px,6vw,40px);letter-spacing:-.01em}
 .pair p{margin:0;color:#a3afc4}
 .qrw{position:relative;width:min(78vw,340px);aspect-ratio:1}
-.qrw svg{position:relative;z-index:2;width:100%;height:100%;border-radius:32px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.qrw canvas{position:relative;z-index:2;width:100%;height:100%;border-radius:32px;box-shadow:0 30px 80px rgba(0,0,0,.5);display:block}
 .ring{position:absolute;inset:-14px;border-radius:44px;border:2px solid rgba(90,209,196,.6);z-index:1;animation:ring 2.8s ease-out infinite}
 .ring.r2{animation-delay:1.4s}
 @keyframes ring{from{transform:scale(.97);opacity:.9}to{transform:scale(1.18);opacity:0}}
 .pair[data-status="scanned"] .ring{border-color:rgba(240,194,122,.7)}
 .pair[data-status="consented"] .ring{display:none}
-.pair[data-status="consented"] .qrw svg{filter:blur(10px) brightness(.5);transition:.5s}
+.pair[data-status="consented"] .qrw canvas{filter:blur(10px) brightness(.5);transition:.5s}
 .ok{position:absolute;inset:0;z-index:3;display:none;place-items:center}
 .pair[data-status="consented"] .ok{display:grid}
 .ok span{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#5ad1c4,#7ee6da);box-shadow:0 0 60px rgba(90,209,196,.7);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}
@@ -62,10 +70,11 @@ export default function PairScreen({ svg, inviteId, link, back }: { svg: string;
         <h1>{c.title}</h1>
         <div className="qrw">
           <div className="ring" /><div className="ring r2" />
-          <div dangerouslySetInnerHTML={{ __html: svg }} style={{ width: "100%", height: "100%" }} />
+          <canvas ref={canvas} role="img" aria-label="Pairing code. Scan it with your phone camera." />
+          <noscript><div dangerouslySetInnerHTML={{ __html: svg }} /></noscript>
           <div className="ok" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7" /></svg></span></div>
         </div>
-        <p>{c.sub}</p>
+        <p>{c.sub}{status === "waiting" ? " Hold steady while the dots form the code." : ""}</p>
         {status === "consented" ? <a className="pbtn p" href={back}>Back to coachee</a> : (
           <div className="small" style={{ display: "grid", gap: 10, justifyItems: "center" }}>
             <button className="pbtn" type="button" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* ignore */ } }}>{copied ? "Link copied" : "Copy link instead"}</button>

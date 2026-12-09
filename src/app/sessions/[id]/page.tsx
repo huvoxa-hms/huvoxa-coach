@@ -16,7 +16,8 @@ import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { R2Storage } from "@/lib/pipeline/storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
-import { saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { deleteAdviceAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
   addNameDuringReviewAction, approveAndAnalyseAction, buildBriefingAction, confirmSpeakersAction, finishRecordingAction,
@@ -223,6 +224,28 @@ async function ReviewPanel({ sessionId }: { sessionId: string }) {
   );
 }
 
+async function TipsEditor({ sessionId, coacheeId }: { sessionId: string; coacheeId: string }) {
+  const { actor } = await requireCoach();
+  const tips = (await listAdvice(getDb(), getCipher(), actor, coacheeId)).filter((t) => t.kind === "tip" && t.sessionId === sessionId);
+  const back = `/sessions/${sessionId}`;
+  return (
+    <div className="panel"><h3>Tips between sessions</h3>
+      <p className="note">The AI drafts up to three short tips from the debrief, tied to the goal and experiments. You edit and approve each one. The coachee sees an approved tip on its release day, and nothing before that.</p>
+      <form action={draftTipsAction.bind(null, sessionId)}><button className="btn ghost">{tips.length ? "Draft again" : "Draft tips with AI"}</button></form>
+      {tips.map((t) => (
+        <div key={t.id} className="card" style={{ marginTop: 8 }}>
+          <form action={saveAdviceAction.bind(null, back, t.id)}>
+            <textarea name="text" rows={3} aria-label="Tip" defaultValue={t.text} />
+            <label className="f"><input type="checkbox" name="approve" defaultChecked={t.approved} /> Approved</label>
+            <div className="row"><button className="btn ghost">Save</button><span className="pill">Shows on {t.releaseOn.toISOString().slice(0, 10)}</span><span className="pill">{t.approved ? "Approved" : "Draft"}</span></div>
+          </form>
+          <form action={deleteAdviceAction.bind(null, back, t.id)}><button className="btn ghost">Delete</button></form>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 async function FeedbackEditor({ sessionId }: { sessionId: string }) {
   const { actor } = await requireCoach();
   const f = await getCoacheeFeedback(getDb(), getCipher(), actor, sessionId);
@@ -283,6 +306,7 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
       {bf.length > 0 ? <div className="panel"><h3>Boundary check</h3>{bf.map((x, i) => <div key={i} className="quote">{show(x.quote)}<br /><span className="note">{show(x.note)}</span><br /><b>{stepText[x.suggested_step ?? "contract"]}</b></div>)}<p className="note">The app flags, it does not diagnose.</p></div> : null}
       {(d.coachMetrics as CoachMetrics).questions !== undefined ? <div className="panel"><h3>Your questioning</h3><p className="note">Counted from the transcript, not estimated.</p><table className="t"><tbody>{metrics.map((m) => <tr key={m.label}><td>{m.label}</td><td><b>{m.value}</b></td><td className="note">{m.note}</td></tr>)}</tbody></table></div> : null}
       <FeedbackEditor sessionId={sessionId} />
+      <TipsEditor sessionId={sessionId} coacheeId={coacheeId} />
       <div className="panel"><h3>Next session focus</h3><ul className="clean">{next.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note">Anything missed carries into the next briefing automatically.</p></div>
     </>
   );

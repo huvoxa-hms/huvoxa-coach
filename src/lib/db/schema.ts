@@ -572,7 +572,7 @@ export const coacheeNotes = pgTable(
   {
     id: id(),
     coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
-    kind: text("kind").notNull().default("note"), // note | topic
+    kind: text("kind").notNull().default("note"), // note | topic | reflection
     textEnc: text("text_enc").notNull(),
     sharedAt: timestamp("shared_at", { withTimezone: true }), // null = private
     createdAt: createdAt(),
@@ -652,5 +652,33 @@ export const experimentCheckins = pgTable("experiment_checkins", {
   commitmentId: text("commitment_id").notNull().references(() => commitments.id, { onDelete: "cascade" }),
   coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
   outcome: text("outcome").notNull(), // tried | hard | not_yet
+  createdAt: createdAt(),
+});
+
+/**
+ * Between-session advice for the coachee (spec s18). The AI drafts, the coach edits and approves, and only then does the
+ * coachee see it, on the release day. kind "tip" follows a session; "reflection_reply" answers a coachee's reflection.
+ */
+export const coacheeTips = pgTable("coachee_tips", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").references(() => sessions.id, { onDelete: "set null" }),
+  sourceNoteId: text("source_note_id").references(() => coacheeNotes.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull().default("tip"),
+  textEnc: text("text_enc").notNull(),
+  releaseOn: timestamp("release_on", { withTimezone: true }).notNull(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** Browser push subscriptions for reminders. The notification text is generic: it never carries coaching content. */
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
   createdAt: createdAt(),
 });

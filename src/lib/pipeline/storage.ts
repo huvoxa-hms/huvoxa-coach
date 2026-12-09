@@ -8,6 +8,8 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 export interface AudioStorage {
   presignUpload(key: string, contentType: string, expiresSec?: number): Promise<string>;
   presignDownload(key: string, expiresSec?: number): Promise<string>;
+  /** Server-side upload for short clips (a coachee's voice note). Deleted straight after transcription. */
+  put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
 }
@@ -32,6 +34,9 @@ export class R2Storage implements AudioStorage {
   presignDownload(key: string, expiresSec = 300) {
     return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: expiresSec });
   }
+  async put(key: string, bytes: Uint8Array, contentType: string) {
+    await this.s3.send(new PutObjectCommand({ Bucket: this.bucket, Key: key, Body: bytes, ContentType: contentType }));
+  }
   async delete(key: string) {
     await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
   }
@@ -54,6 +59,9 @@ export class MemoryStorage implements AudioStorage {
   }
   async presignDownload(key: string) {
     return `memory://download/${key}`;
+  }
+  async put(key: string) {
+    this.objects.add(key);
   }
   async delete(key: string) {
     this.objects.delete(key);

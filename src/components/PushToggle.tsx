@@ -1,0 +1,44 @@
+"use client";
+import { useEffect, useState } from "react";
+
+const b64 = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
+
+/** Turns reminders on or off. The notification itself is a generic line, so nothing private shows on a lock screen. */
+export default function PushToggle({ token, publicKey }: { token: string; publicKey: string }) {
+  const [supported, setSupported] = useState(false);
+  const [on, setOn] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !publicKey) return;
+    setSupported(true);
+    navigator.serviceWorker.getRegistration(`/me/${token}/`).then((r) => r?.pushManager.getSubscription()).then((s) => setOn(!!s)).catch(() => undefined);
+  }, [token, publicKey]);
+  if (!supported) return null;
+  async function enable() {
+    setMsg(null);
+    try {
+      if ((await Notification.requestPermission()) !== "granted") { setMsg("Notifications are blocked in your browser settings."); return; }
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: `/me/${token}/` });
+      await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(publicKey) });
+      const r = await fetch("/api/me/push", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, subscription: sub.toJSON() }) });
+      if (!r.ok) throw new Error();
+      setOn(true);
+    } catch { setMsg("Could not turn reminders on. On iPhone, add this page to your home screen first."); }
+  }
+  async function disable() {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration(`/me/${token}/`);
+      const sub = await reg?.pushManager.getSubscription();
+      if (sub) { await fetch("/api/me/push", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+      setOn(false);
+    } catch { setMsg("Could not turn reminders off."); }
+  }
+  return (
+    <div className="panel"><h2>Reminders</h2>
+      <p className="note">A short nudge when something is waiting for you. It never shows what your coaching is about.</p>
+      {on ? <button className="btn ghost" type="button" onClick={disable}>Turn reminders off</button> : <button className="btn" type="button" onClick={enable}>Turn reminders on</button>}
+      {msg ? <p className="note" role="status">{msg}</p> : null}
+    </div>
+  );
+}

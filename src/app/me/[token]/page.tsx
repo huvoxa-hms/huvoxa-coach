@@ -3,6 +3,8 @@ import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome } from "@/lib/phase2/coachee-app";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
 import InstallHint from "@/components/InstallHint";
+import PushToggle from "@/components/PushToggle";
+import VoiceRecorder from "@/components/VoiceRecorder";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -24,6 +26,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
   const topics = h.notes.filter((n) => n.kind === "topic");
   const notes = h.notes.filter((n) => n.kind === "note");
+  const reflections = h.notes.filter((n) => n.kind === "reflection");
+  const tips = h.advice.filter((a) => a.kind === "tip");
+  const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   return (
     <main className="wrap" style={{ maxWidth: 560 }}>
       <p className="note">Huvoxa Coach</p>
@@ -62,6 +67,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {h.feedback.length ? h.feedback.map((f) => <div key={f.session} className="card" style={{ marginBottom: 8 }}><p className="note" style={{ margin: 0 }}>Session {f.session}</p><p style={{ whiteSpace: "pre-line" }}>{f.text}</p></div>) : <p className="note">After each session your coach can share a short summary here.</p>}
       </div>
 
+      {tips.length ? (
+        <div className="panel"><h2>Tips from {h.coachName}</h2>
+          {tips.map((t) => <div key={t.id} className="card" style={{ marginBottom: 8 }}><p style={{ margin: 0, whiteSpace: "pre-line" }}>{t.text}</p></div>)}
+        </div>
+      ) : null}
+
+      <div className="panel" id="reflect"><h2>Reflect on a meeting</h2>
+        <p className="note">Right after a meeting, say or write how it went and what you did. Your coach sees this and can reply. Describe your own approach. Please do not record the meeting or other people.</p>
+        <form action={addNoteAction.bind(null, token)}>
+          <input type="hidden" name="kind" value="reflection" />
+          <label className="f" htmlFor="reflection">What happened, and what did you do?</label>
+          <textarea id="reflection" name="text" rows={3} />
+          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send to my coach</button></div>
+        </form>
+        <VoiceRecorder token={token} kind="reflection" label="Record a spoken reflection" />
+        {reflections.map((n) => {
+          const r = replyFor(n.id);
+          return (
+            <div key={n.id} className="card" style={{ marginTop: 8 }}>
+              <p style={{ margin: 0, whiteSpace: "pre-line" }}>{n.text}</p>
+              {r ? <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--line)" }}><p className="note" style={{ margin: 0 }}>Reply from {h.coachName}</p><p style={{ margin: 0, whiteSpace: "pre-line" }}>{r.text}</p></div> : <span className="pill">Sent to coach</span>}
+            </div>
+          );
+        })}
+      </div>
+
       <div className="panel" id="next"><h2>For my next session</h2>
         <p className="note">Topics and questions you want to cover. Your coach sees these.</p>
         <form action={addNoteAction.bind(null, token)}>
@@ -82,6 +113,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="f"><input type="checkbox" name="share" /> Send this to my coach</label>
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save</button></div>
         </form>
+        <VoiceRecorder token={token} kind="note" label="Record a voice note" />
         {notes.map((n) => (
           <div key={n.id} className="card" style={{ marginTop: 8 }}>
             <p style={{ margin: 0, whiteSpace: "pre-line" }}>{n.text}</p>
@@ -94,6 +126,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         ))}
       </div>
       <p className="note">Your coach cannot see private notes. You can ask your coach to delete everything about you at any time.</p>
+      <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
     </main>
   );
 }

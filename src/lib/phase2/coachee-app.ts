@@ -4,6 +4,7 @@ import type { Db } from "@/lib/db";
 import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, experimentCheckins, goals, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
+import { releasedAdvice } from "./between";
 import { requireOwnCoachee, requireOwnSession, type Actor } from "@/lib/security/access";
 
 /**
@@ -37,16 +38,16 @@ export async function openAccess(db: Db, token: string) {
   return { access: a, coachee: c };
 }
 
-export async function addNote(db: Db, cipher: Cipher, token: string, input: { text: string; kind: "note" | "topic"; share: boolean }) {
+export async function addNote(db: Db, cipher: Cipher, token: string, input: { text: string; kind: "note" | "topic"; share: boolean; reflection?: boolean }) {
   const o = await openAccess(db, token);
   if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
   const text = input.text.trim();
   if (!text) throw new Error("Write something first");
   if (text.length > 4000) throw new Error("Keep it under 4000 characters");
   // A topic for the next session exists to be seen by the coach, so it is always shared.
-  const shared = input.kind === "topic" || input.share;
-  await db.insert(coacheeNotes).values({ coacheeId: o.coachee.id, kind: input.kind, textEnc: cipher.encrypt(text), sharedAt: shared ? new Date() : null });
-  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "coachee_note.added", entity: "coachee", entityId: o.coachee.id, coacheeId: o.coachee.id, meta: { kind: input.kind, shared } });
+  const shared = input.kind === "topic" || input.share || !!input.reflection;
+  await db.insert(coacheeNotes).values({ coacheeId: o.coachee.id, kind: input.reflection ? "reflection" : input.kind, textEnc: cipher.encrypt(text), sharedAt: shared ? new Date() : null });
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "coachee_note.added", entity: "coachee", entityId: o.coachee.id, coacheeId: o.coachee.id, meta: { kind: input.reflection ? "reflection" : input.kind, shared } });
 }
 
 export async function shareNote(db: Db, token: string, noteId: string) {
@@ -100,6 +101,24 @@ export function buildNudges(input: {
   return out.slice(0, 3);
 }
 
+/** Loads what the prompt rules need. Shared by the page and the reminder job, so both say the same thing. */
+export async function computeNudges(db: Db, coacheeId: string): Promise<Nudge[]> {
+  const cm = await db.select().from(commitments).where(eq(commitments.coacheeId, coacheeId)).orderBy(desc(commitments.createdAt)).limit(20);
+  const notes = await db.select().from(coacheeNotes).where(eq(coacheeNotes.coacheeId, coacheeId)).orderBy(desc(coacheeNotes.createdAt)).limit(100);
+  const fb = await db.select({ at: coacheeFeedback.createdAt }).from(coacheeFeedback).where(and(eq(coacheeFeedback.coacheeId, coacheeId), gt(coacheeFeedback.approvedAt, new Date(0)))).orderBy(desc(coacheeFeedback.createdAt));
+  const cks = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, coacheeId)).orderBy(desc(experimentCheckins.createdAt));
+  const last = new Map<string, Date>();
+  for (const k of cks) if (!last.has(k.commitmentId)) last.set(k.commitmentId, k.createdAt);
+  const lastFb = fb[0]?.at ?? null;
+  return buildNudges({
+    now: new Date(),
+    experiments: cm.map((c) => ({ id: c.id, action: c.action, status: c.status, createdAt: c.createdAt, lastCheckin: last.get(c.id) ?? null })),
+    topicsSinceLastFeedback: notes.filter((n) => n.kind === "topic" && (!lastFb || n.createdAt > lastFb)).length,
+    lastNoteAt: notes.find((n) => n.kind === "note" || n.kind === "reflection")?.createdAt ?? null,
+    hasFeedback: fb.length > 0,
+  });
+}
+
 /** What the coachee's page shows. Approved feedback only. Never debrief scores, flags or the coach's own feedback. */
 export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   const o = await openAccess(db, token);
@@ -114,19 +133,14 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   const checkins = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, id)).orderBy(desc(experimentCheckins.createdAt));
   const lastBy = new Map<string, (typeof checkins)[number]>();
   for (const k of checkins) if (!lastBy.has(k.commitmentId)) lastBy.set(k.commitmentId, k);
-  const lastFb = fb[0]?.f.createdAt ?? null;
-  const nudges = buildNudges({
-    now: new Date(),
-    experiments: cm.map((c) => ({ id: c.id, action: c.action, status: c.status, createdAt: c.createdAt, lastCheckin: lastBy.get(c.id)?.createdAt ?? null })),
-    topicsSinceLastFeedback: notes.filter((n) => n.kind === "topic" && (!lastFb || n.createdAt > lastFb)).length,
-    lastNoteAt: notes.find((n) => n.kind === "note")?.createdAt ?? null,
-    hasFeedback: fb.length > 0,
-  });
+  const nudges = await computeNudges(db, id);
+  const advice = await releasedAdvice(db, cipher, id);
   return {
     coachName: coach?.name ?? "Your coach",
     goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
     experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null })),
     nudges,
+    advice,
     notes: notes.map((n) => ({ id: n.id, kind: n.kind, text: cipher.decrypt(n.textEnc), shared: !!n.sharedAt, at: n.createdAt })),
     feedback: fb.map((x) => ({ session: x.n, text: cipher.decrypt(x.f.textEnc) })),
   };

@@ -39,3 +39,11 @@ export function qrArtSvg(text: string, opts: { id?: string } = {}): string {
 <text x="${cx}" y="${cx + r * 0.3}" text-anchor="middle" font-family="Sora, system-ui, sans-serif" font-weight="700" font-size="${r * 0.95}" fill="#ffffff">H</text>
 </svg>`;
 }
+
+/** Module matrix for the moving-dots version. */
+export function qrMatrix(text: string): { n: number; bits: string } {
+  const qr = QRCode.create(text, { errorCorrectionLevel: "H" });
+  let bits = "";
+  for (let i = 0; i < qr.modules.size * qr.modules.size; i++) bits += qr.modules.data[i] ? "1" : "0";
+  return { n: qr.modules.size, bits };
+}

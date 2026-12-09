@@ -1,6 +1,16 @@
 {
   "crons": [
-    { "path": "/api/cron/sweep", "schedule": "*/30 * * * *" },
-    { "path": "/api/cron/jobs", "schedule": "* * * * *" }
+    {
+      "path": "/api/cron/sweep",
+      "schedule": "*/30 * * * *"
+    },
+    {
+      "path": "/api/cron/jobs",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/nudges",
+      "schedule": "0 6 * * *"
+    }
   ]
 }

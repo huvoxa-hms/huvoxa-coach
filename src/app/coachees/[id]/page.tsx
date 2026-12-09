@@ -11,7 +11,8 @@ import { highlights, listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
-import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction } from "@/app/actions/phase2";
+import { listAdvice } from "@/lib/phase2/between";
+import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction } from "@/app/actions/phase2";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
 import { setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
@@ -28,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
+  const advice = await listAdvice(db, getCipher(), actor, id);
   const licensed = new Map<string, boolean>();
   const allAssessments = [...listAssessments(), ...(await listCustom(db, actor.userId))];
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
@@ -57,7 +59,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className="lead">A private phone page for goals, experiments, notes and your approved feedback. Valid 90 days.</p>
         {app ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
         <div className="row"><form action={createCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
-        {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : "Note"}</span> {n.text}</li>)}</ul></> : null}
+        {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : n.kind === "reflection" ? "Reflection" : "Note"}</span> {n.text}
+          {n.kind === "reflection" ? (() => {
+            const r = advice.find((a) => a.sourceNoteId === n.id);
+            return r ? (
+              <form action={saveAdviceAction.bind(null, `/coachees/${id}`, r.id)} style={{ marginTop: 6 }}>
+                <textarea name="text" rows={4} aria-label="Reply to the reflection" defaultValue={r.text} />
+                <label className="f"><input type="checkbox" name="approve" defaultChecked={r.approved} /> Approved: show it to the coachee</label>
+                <div className="row"><button className="btn ghost">Save</button><span className="pill">{r.approved ? "Visible" : "Draft"}</span></div>
+              </form>
+            ) : <form action={draftReplyAction.bind(null, id, n.id)} style={{ marginTop: 6 }}><button className="btn ghost">Draft a reply with AI</button><span className="note"> You edit and approve it before they see it.</span></form>;
+          })() : null}
+        </li>)}</ul></> : null}
       </div>
 
       <div className="panel">

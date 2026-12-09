@@ -109,7 +109,7 @@ export async function revokeCoacheeLinkAction(coacheeId: string) {
   redirect(`/coachees/${coacheeId}`);
 }
 export async function addNoteAction(token: string, f: FormData) {
-  try { await addNote(db(), getCipher(), token, { text: str(f, "text"), kind: str(f, "kind") === "topic" ? "topic" : "note", share: f.get("share") === "on" }); } catch (e) { return fail(`/me/${token}`, e); }
+  try { await addNote(db(), getCipher(), token, { text: str(f, "text"), kind: str(f, "kind") === "topic" ? "topic" : "note", share: f.get("share") === "on", reflection: str(f, "kind") === "reflection" }); } catch (e) { return fail(`/me/${token}`, e); }
   redirect(`/me/${token}`);
 }
 export async function shareNoteAction(token: string, noteId: string) {
@@ -161,4 +161,28 @@ export async function openMyAppAction(token: string) {
 export async function checkInAction(token: string, commitmentId: string, outcome: string) {
   try { await checkIn(db(), token, commitmentId, outcome); } catch (e) { return fail(`/me/${token}`, e); }
   redirect(`/me/${token}`);
+}
+
+/* ---------- Between-session advice ---------- */
+import { deleteAdvice, draftReflectionReply, draftTips, saveAdvice } from "@/lib/phase2/between";
+
+export async function draftTipsAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  try { await draftTips({ db: db(), cipher: getCipher() }, actor, sessionId); } catch (e) { return fail(`/sessions/${sessionId}`, e); }
+  redirect(`/sessions/${sessionId}`);
+}
+export async function draftReplyAction(coacheeId: string, noteId: string) {
+  const { actor } = await requireCoach();
+  try { await draftReflectionReply({ db: db(), cipher: getCipher() }, actor, noteId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}`);
+}
+export async function saveAdviceAction(backTo: string, tipId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try { await saveAdvice(db(), getCipher(), actor, tipId, { text: str(f, "text"), approve: f.get("approve") === "on" }); } catch (e) { return fail(backTo, e); }
+  redirect(backTo);
+}
+export async function deleteAdviceAction(backTo: string, tipId: string) {
+  const { actor } = await requireCoach();
+  try { await deleteAdvice(db(), actor, tipId); } catch (e) { return fail(backTo, e); }
+  redirect(backTo);
 }

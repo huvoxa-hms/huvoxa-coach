@@ -1,7 +1,7 @@
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { requireOwnCoachee } from "@/lib/security/access";
-import { qrArtSvg } from "@/lib/qr/art";
+import { qrArtSvg, qrMatrix } from "@/lib/qr/art";
 import PairScreen from "@/components/PairScreen";
 import { redirect } from "next/navigation";
 
@@ -16,5 +16,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   await requireOwnCoachee(getDb(), actor, id);
   if (!i || !t) redirect(`/coachees/${id}`);
   const link = `${process.env.APP_URL ?? ""}/consent/${t}`;
-  return <PairScreen svg={qrArtSvg(link, { id: "pq" })} inviteId={i} link={link} back={`/coachees/${id}`} />;
+  const m = qrMatrix(link);
+  return <PairScreen svg={qrArtSvg(link, { id: "pq" })} bits={m.bits} n={m.n} inviteId={i} link={link} back={`/coachees/${id}`} />;
 }
