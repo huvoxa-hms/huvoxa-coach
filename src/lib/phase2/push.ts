@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import type { Db } from "@/lib/db";
 import { pushSubscriptions } from "@/lib/db/schema";
 import { computeNudges, openAccess } from "./coachee-app";
