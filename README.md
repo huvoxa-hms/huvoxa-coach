@@ -18,6 +18,8 @@ Coaching app for the four-layer model (Relationship, Insight, Change, Transfer).
 - Library (/library): your own questions by layer and checkpoint (built-in ones can be hidden per coach), your own assessments (licence confirmed, raw scores only until a framework is approved), and requests for interpretation frameworks
 - Coaching models: GROW, OSKAR, CLEAR and FUEL as a lens per coachee. The four layers stay the engine; the briefing shows the model's stage prompts for the current layer
 - Admin screen for coaches' framework requests (open, in progress, done)
+- In-person pairing (QR): the coach taps Pair, a branded QR opens the coachee's consent page on their own phone, the coach's screen updates live (waiting, scanned, consented), and the coachee can open their coaching app from the same page
+- Coachee app is an installable web app (add to home screen), with between-session check-ins on each experiment (tried, hard, not yet) that show in the coach's next briefing, and simple rule-based prompts. No App Store app.
 - Privacy controls: encrypted identity vault, de-identified-only AI gateway, audio deleted right after transcription (24h backstop), append-only audit log, coachee deletion cascade
 
 ## Run locally

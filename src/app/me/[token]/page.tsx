@@ -1,15 +1,25 @@
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome } from "@/lib/phase2/coachee-app";
-import { addNoteAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
+import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
+import InstallHint from "@/components/InstallHint";
 
-export const metadata = { title: "My coaching", robots: { index: false, follow: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  return {
+    title: "My coaching",
+    robots: { index: false, follow: false },
+    manifest: `/me/${token}/manifest.webmanifest`,
+    icons: { apple: "/icons/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "My coaching", statusBarStyle: "black-translucent" as const },
+  };
+}
 export const dynamic = "force-dynamic";
 
 /** The coachee's own page. Built for a phone. Add it to the home screen from the browser menu. */
-export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; welcome?: string }> }) {
   const { token } = await params;
-  const { error } = await searchParams;
+  const { error, welcome } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
   const topics = h.notes.filter((n) => n.kind === "topic");
@@ -20,20 +30,39 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <h1>My coaching</h1>
       <p className="lead">With {h.coachName}. Your notes are private unless you send them.</p>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
+      {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
+      <InstallHint />
+
+      {h.nudges.length ? (
+        <div className="panel"><h2>Since your last session</h2>
+          {h.nudges.map((n) => (
+            <div key={n.id} className="card" style={{ marginBottom: 8 }}>
+              <p style={{ margin: "0 0 8px" }}>{n.text}</p>
+              {n.kind === "checkin" && n.commitmentId ? (
+                <div className="row">
+                  <form action={checkInAction.bind(null, token, n.commitmentId, "tried")}><button className="btn">I tried it</button></form>
+                  <form action={checkInAction.bind(null, token, n.commitmentId, "hard")}><button className="btn ghost">It was hard</button></form>
+                  <form action={checkInAction.bind(null, token, n.commitmentId, "not_yet")}><button className="btn ghost">Not yet</button></form>
+                </div>
+              ) : <a className="note" href={n.kind === "topic" ? "#next" : "#notes"}>{n.kind === "topic" ? "Add a topic" : "Write a note"}</a>}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="panel"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it.</p>}
       </div>
 
       <div className="panel"><h2>My experiments</h2>
-        {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}
+        {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}
       </div>
 
       <div className="panel"><h2>Feedback from my sessions</h2>
         {h.feedback.length ? h.feedback.map((f) => <div key={f.session} className="card" style={{ marginBottom: 8 }}><p className="note" style={{ margin: 0 }}>Session {f.session}</p><p style={{ whiteSpace: "pre-line" }}>{f.text}</p></div>) : <p className="note">After each session your coach can share a short summary here.</p>}
       </div>
 
-      <div className="panel"><h2>For my next session</h2>
+      <div className="panel" id="next"><h2>For my next session</h2>
         <p className="note">Topics and questions you want to cover. Your coach sees these.</p>
         <form action={addNoteAction.bind(null, token)}>
           <input type="hidden" name="kind" value="topic" />
@@ -44,7 +73,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <ul className="clean" style={{ marginTop: 8 }}>{topics.map((n) => <li key={n.id}>{n.text} <form action={deleteNoteAction.bind(null, token, n.id)} style={{ display: "inline" }}><button className="btn ghost">Remove</button></form></li>)}</ul>
       </div>
 
-      <div className="panel"><h2>My notes</h2>
+      <div className="panel" id="notes"><h2>My notes</h2>
         <p className="note">An idea, a question, something that happened. Private by default.</p>
         <form action={addNoteAction.bind(null, token)}>
           <input type="hidden" name="kind" value="note" />

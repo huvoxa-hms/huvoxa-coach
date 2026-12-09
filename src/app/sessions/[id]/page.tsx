@@ -30,7 +30,7 @@ type Briefing = {
   coacheeLabel: string; currentLayer: keyof typeof LAYER_LABEL; layerReason: string;
   goal: { text: string; behaviour: string | null; perception: string | null; impact: string | null } | null;
   carriedOver: { id: string; kind: string; text: string }[];
-  commitments: { trigger: string; action: string; status: string }[];
+  commitments: { trigger: string; action: string; status: string; reported?: string | null }[];
   assessmentHighlights: { assessment: string; scaleName: string; score: number; band: string }[];
   keyQuestions: { id: string; text: string; checkpoint: string }[];
   modelLens?: { model: string; stages: { label: string; purpose: string; prompts: string[] }[] } | null;
@@ -107,7 +107,7 @@ function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string;
       <div className="grid">
         <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
         <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
-        <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span></li>)}</ul> : <p className="note">None yet.</p>}</div>
+        <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span>{m.reported ? <span className="pill ok"> they say: {m.reported === "not_yet" ? "not yet" : m.reported}</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}</div>
         <div className="card"><h3>Assessment highlights</h3>{brief.assessmentHighlights.length ? <ul className="clean">{brief.assessmentHighlights.map((h, i) => <li key={i}>{h.scaleName} {h.score} <span className="note">({h.assessment})</span></li>)}</ul> : <p className="note">No assessment imported.</p>}</div>
       </div>
       <div className="card" style={{ marginTop: 12 }}><h3>Questions not to miss</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>

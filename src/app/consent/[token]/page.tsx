@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
-import { portalState } from "@/lib/phase2/consent-portal";
-import { submitConsentAction, withdrawConsentPortalAction } from "@/app/actions/phase2";
+import { markInviteOpened, portalState } from "@/lib/phase2/consent-portal";
+import { openMyAppAction, submitConsentAction, withdrawConsentPortalAction } from "@/app/actions/phase2";
 
 export const metadata = { title: "Your consent", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { token } = await params;
   const { error, done, withdrawn } = await searchParams;
   const st = await portalState(getDb(), token);
+  if (st) await markInviteOpened(getDb(), token);
   if (!st) return <main className="wrap"><h1>This link has expired</h1><p className="lead">Ask your coach to send you a new one.</p></main>;
   const given = st.recording && st.aiUse;
   return (
@@ -34,6 +35,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p>You have given consent for recording and AI use. Supervision sharing: <b>{st.supervisorShare ? "allowed" : "not allowed"}</b>.</p>
         </div>
       )}
+
+      {given ? (
+        <div className="panel"><h2>Your coaching app</h2>
+          <p className="note">Your goal, your experiments and your notes, between sessions. It opens in your browser and you can add it to your home screen.</p>
+          <form action={openMyAppAction.bind(null, token)}><button className="btn">Open my coaching app</button></form>
+        </div>
+      ) : null}
 
       {given || st.deletionRequested ? (
         <form action={withdrawConsentPortalAction.bind(null, token)} className="panel">

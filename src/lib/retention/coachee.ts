@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
   assessmentResults, commitments, consents, coachees, debriefs, deletionRequests, goals, missedItems,
-  coacheeFeedback, coacheeNotes, recordings, sessions, supervisorShares, transcripts, vaultEntities,
+  coacheeFeedback, coacheeNotes, experimentCheckins, recordings, sessions, supervisorShares, transcripts, vaultEntities,
 } from "@/lib/db/schema";
 import type { AudioStorage } from "@/lib/pipeline/storage";
 import { audit } from "@/lib/security/audit";
@@ -46,6 +46,7 @@ export async function deleteCoachee(db: Db, storage: AudioStorage, coachId: stri
     transcripts: await count(transcripts, transcripts.sessionId, sessionIds),
     debriefs: await count(debriefs, debriefs.sessionId, sessionIds),
     supervisorShares: (await db.delete(supervisorShares).where(eq(supervisorShares.coacheeId, coacheeId)).returning()).length,
+    experimentCheckins: (await db.delete(experimentCheckins).where(eq(experimentCheckins.coacheeId, coacheeId)).returning()).length,
     commitments: (await db.delete(commitments).where(eq(commitments.coacheeId, coacheeId)).returning()).length,
     missedItems: (await db.delete(missedItems).where(eq(missedItems.coacheeId, coacheeId)).returning()).length,
     goals: (await db.delete(goals).where(eq(goals.coacheeId, coacheeId)).returning()).length,

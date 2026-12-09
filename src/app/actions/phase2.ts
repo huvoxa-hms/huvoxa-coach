@@ -142,3 +142,23 @@ export async function frameworkStatusAction(id: string, status: string) {
   try { await setFrameworkRequestStatus(db(), a, id, status); } catch (e) { return fail("/admin", e); }
   redirect("/admin?saved=1");
 }
+
+/* ---------- Pairing by QR, check-ins ---------- */
+import { createPairing, mintAppAccessFromInvite } from "@/lib/phase2/consent-portal";
+import { checkIn } from "@/lib/phase2/coachee-app";
+
+export async function startPairingAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  let r: { token: string; inviteId: string };
+  try { r = await createPairing(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}/pair?i=${r.inviteId}&t=${r.token}`);
+}
+export async function openMyAppAction(token: string) {
+  let app: string;
+  try { app = await mintAppAccessFromInvite(db(), token); } catch (e) { return fail(`/consent/${token}`, e); }
+  redirect(`/me/${app}?welcome=1`);
+}
+export async function checkInAction(token: string, commitmentId: string, outcome: string) {
+  try { await checkIn(db(), token, commitmentId, outcome); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}`);
+}

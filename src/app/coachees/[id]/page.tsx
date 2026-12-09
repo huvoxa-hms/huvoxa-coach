@@ -11,7 +11,7 @@ import { highlights, listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
-import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction } from "@/app/actions/phase2";
+import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction } from "@/app/actions/phase2";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
 import { setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
@@ -45,7 +45,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <h2>Coachee consent link</h2>
         <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>
         {link ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
-        <form action={createConsentLinkAction.bind(null, id)}><button className="btn ghost">Create a consent link</button></form>
+        <div className="row">
+          <form action={startPairingAction.bind(null, id)}><button className="btn">Pair in person (QR)</button></form>
+          <form action={createConsentLinkAction.bind(null, id)}><button className="btn ghost">Create a consent link</button></form>
+        </div>
+        <p className="note">In person: show the QR, the coachee scans it with their phone camera, reads and agrees, and your screen updates at once.</p>
       </div>
 
       <div className="panel">

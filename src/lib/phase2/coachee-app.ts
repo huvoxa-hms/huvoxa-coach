@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, goals, sessions, user } from "@/lib/db/schema";
+import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, experimentCheckins, goals, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, requireOwnSession, type Actor } from "@/lib/security/access";
@@ -61,6 +61,45 @@ export async function deleteNote(db: Db, token: string, noteId: string) {
   await db.delete(coacheeNotes).where(and(eq(coacheeNotes.id, noteId), eq(coacheeNotes.coacheeId, o.coachee.id)));
 }
 
+export const CHECKIN_OUTCOMES = ["tried", "hard", "not_yet"] as const;
+export type CheckinOutcome = (typeof CHECKIN_OUTCOMES)[number];
+
+/** "How did it go?" between sessions. The coach sees the outcome in the next briefing. */
+export async function checkIn(db: Db, token: string, commitmentId: string, outcome: string) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  if (!(CHECKIN_OUTCOMES as readonly string[]).includes(outcome)) throw new Error("Choose how it went");
+  const [c] = await db.select().from(commitments).where(and(eq(commitments.id, commitmentId), eq(commitments.coacheeId, o.coachee.id))).limit(1);
+  if (!c) throw new Error("Experiment not found");
+  await db.insert(experimentCheckins).values({ commitmentId, coacheeId: o.coachee.id, outcome });
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "experiment.checkin", entity: "commitment", entityId: commitmentId, coacheeId: o.coachee.id, meta: { outcome } });
+}
+
+const DAY = 86_400_000;
+export type Nudge = { id: string; text: string; kind: "checkin" | "topic" | "note"; commitmentId?: string };
+
+/**
+ * Between-session prompts, by rules from what the coachee has and has not done. No AI, no advice the coach has not seen:
+ * they point the coachee back at their own plan. In-app only for now (no push).
+ */
+export function buildNudges(input: {
+  now: Date;
+  experiments: { id: string; action: string; lastCheckin: Date | null; createdAt: Date; status: string }[];
+  topicsSinceLastFeedback: number;
+  lastNoteAt: Date | null;
+  hasFeedback: boolean;
+}): Nudge[] {
+  const out: Nudge[] = [];
+  for (const e of input.experiments) {
+    if (e.status !== "open") continue;
+    const since = e.lastCheckin ?? e.createdAt;
+    if (input.now.getTime() - since.getTime() >= 3 * DAY) out.push({ id: `c-${e.id}`, kind: "checkin", commitmentId: e.id, text: `How did this go: ${e.action}?` });
+  }
+  if (input.hasFeedback && input.topicsSinceLastFeedback === 0) out.push({ id: "topic", kind: "topic", text: "Anything you want to bring to your next session?" });
+  if (!input.lastNoteAt || input.now.getTime() - input.lastNoteAt.getTime() >= 7 * DAY) out.push({ id: "note", kind: "note", text: "Capture one thing that happened this week while you remember it." });
+  return out.slice(0, 3);
+}
+
 /** What the coachee's page shows. Approved feedback only. Never debrief scores, flags or the coach's own feedback. */
 export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   const o = await openAccess(db, token);
@@ -72,10 +111,22 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   const fb = await db.select({ f: coacheeFeedback, n: sessions.number }).from(coacheeFeedback).innerJoin(sessions, eq(sessions.id, coacheeFeedback.sessionId))
     .where(and(eq(coacheeFeedback.coacheeId, id), gt(coacheeFeedback.approvedAt, new Date(0)))).orderBy(desc(coacheeFeedback.createdAt));
   const [coach] = await db.select({ name: user.name }).from(user).where(eq(user.id, o.access.coachId)).limit(1);
+  const checkins = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, id)).orderBy(desc(experimentCheckins.createdAt));
+  const lastBy = new Map<string, (typeof checkins)[number]>();
+  for (const k of checkins) if (!lastBy.has(k.commitmentId)) lastBy.set(k.commitmentId, k);
+  const lastFb = fb[0]?.f.createdAt ?? null;
+  const nudges = buildNudges({
+    now: new Date(),
+    experiments: cm.map((c) => ({ id: c.id, action: c.action, status: c.status, createdAt: c.createdAt, lastCheckin: lastBy.get(c.id)?.createdAt ?? null })),
+    topicsSinceLastFeedback: notes.filter((n) => n.kind === "topic" && (!lastFb || n.createdAt > lastFb)).length,
+    lastNoteAt: notes.find((n) => n.kind === "note")?.createdAt ?? null,
+    hasFeedback: fb.length > 0,
+  });
   return {
     coachName: coach?.name ?? "Your coach",
     goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
-    experiments: cm.map((c) => ({ trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status })),
+    experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null })),
+    nudges,
     notes: notes.map((n) => ({ id: n.id, kind: n.kind, text: cipher.decrypt(n.textEnc), shared: !!n.sharedAt, at: n.createdAt })),
     feedback: fb.map((x) => ({ session: x.n, text: cipher.decrypt(x.f.textEnc) })),
   };

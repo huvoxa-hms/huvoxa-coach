@@ -509,6 +509,8 @@ export const consentInvites = pgTable("consent_invites", {
   coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  /** First time the coachee opened the link (for the live "scanned" state on the coach's screen). */
+  openedAt: timestamp("opened_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
 
@@ -641,5 +643,14 @@ export const frameworkRequests = pgTable("framework_requests", {
   toolName: text("tool_name").notNull(),
   note: text("note").notNull().default(""),
   status: text("status").notNull().default("open"), // open | in_progress | done
+  createdAt: createdAt(),
+});
+
+/** The coachee reports how an experiment went, between sessions (spec s18). Outcome only, so the coach's briefing can show it. */
+export const experimentCheckins = pgTable("experiment_checkins", {
+  id: id(),
+  commitmentId: text("commitment_id").notNull().references(() => commitments.id, { onDelete: "cascade" }),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  outcome: text("outcome").notNull(), // tried | hard | not_yet
   createdAt: createdAt(),
 });

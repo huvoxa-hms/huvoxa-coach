@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  assessmentResults, briefings, coachees, commitments, debriefs, goals, missedItems, questions, sessions,
+  assessmentResults, briefings, coachees, commitments, debriefs, experimentCheckins, goals, missedItems, questions, sessions,
 } from "@/lib/db/schema";
 import { highlights } from "@/lib/assessments/registry";
 import { resolveAssessment } from "@/lib/library/assessments";
@@ -58,13 +58,18 @@ export async function buildBriefing(db: Db, coachId: string, sessionId: string) 
   mine.sort((a, b) => Number(missedIds.has(b.id)) - Number(missedIds.has(a.id)));
   const keyQuestions = mine.slice(0, 6).map((q) => ({ id: q.id, text: q.text, checkpoint: q.checkpoint }));
 
+  // What the coachee reported between sessions (outcome only).
+  const cks = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, c.id)).orderBy(desc(experimentCheckins.createdAt));
+  const lastOutcome = new Map<string, string>();
+  for (const k of cks) if (!lastOutcome.has(k.commitmentId)) lastOutcome.set(k.commitmentId, k.outcome);
+
   const content = {
     coacheeLabel: c.label,
     currentLayer,
     layerReason: s.layerOverridden ? "Set by you" : layer.reason,
     goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
     carriedOver: missed.map((m) => ({ id: m.id, kind: m.kind, text: m.text })),
-    commitments: [...open, ...kept].map((x) => ({ trigger: x.trigger, action: x.action, status: x.status })),
+    commitments: [...open, ...kept].map((x) => ({ trigger: x.trigger, action: x.action, status: x.status, reported: lastOutcome.get(x.id) ?? null })),
     assessmentHighlights,
     keyQuestions,
     modelLens: lensFor(c.coachingModel, currentLayer),

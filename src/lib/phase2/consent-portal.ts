@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coachees, consentInvites, consents, sessions, user } from "@/lib/db/schema";
+import { coacheeAccess, coachees, consentInvites, consents, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex } from "@/lib/security/crypto";
 import type { Actor } from "@/lib/security/access";
@@ -84,4 +84,43 @@ export async function usePortalConsent(db: Db, actor: Actor, sessionId: string) 
   await db.update(sessions).set({ consentId: c.id, status: "consented" }).where(eq(sessions.id, s.id));
   await audit(db, { actorId: actor.userId, action: "consent.portal_used", entity: "consent", entityId: c.id, coacheeId: s.coacheeId, ip: actor.ip });
   return c;
+}
+
+/* ---------- Pairing by QR (in person) ---------- */
+
+/** First open of the link. Lets the coach's screen show "scanned" before the coachee has decided. */
+export async function markInviteOpened(db: Db, token: string) {
+  await db.update(consentInvites).set({ openedAt: new Date() }).where(and(eq(consentInvites.tokenHash, sha256Hex(token)), isNull(consentInvites.openedAt)));
+}
+
+export type PairingStatus = "waiting" | "scanned" | "consented";
+
+/** What the coach's pairing screen polls. Only the coach who made the invite can read it. */
+export async function pairingStatus(db: Db, actor: Actor, inviteId: string): Promise<PairingStatus> {
+  const [inv] = await db.select().from(consentInvites).where(and(eq(consentInvites.id, inviteId), eq(consentInvites.coachId, actor.userId))).limit(1);
+  if (!inv) throw new Error("Pairing not found");
+  const given = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, inv.coacheeId), eq(consents.kind, "recording"), eq(consents.method, "portal"), isNull(consents.withdrawnAt))).limit(1);
+  if (given[0]) return "consented";
+  return inv.openedAt ? "scanned" : "waiting";
+}
+
+export async function createPairing(db: Db, actor: Actor, coacheeId: string) {
+  const { token } = await createConsentInvite(db, actor, coacheeId);
+  const [inv] = await db.select({ id: consentInvites.id }).from(consentInvites).where(eq(consentInvites.tokenHash, sha256Hex(token))).limit(1);
+  return { token, inviteId: inv!.id };
+}
+
+/**
+ * After the coachee has consented through the QR, the same page offers their coaching app. The consent link proves
+ * the person is the one the coach paired with, so no account is needed. Never works before consent has been given.
+ */
+export async function mintAppAccessFromInvite(db: Db, token: string) {
+  const o = await openInvite(db, token);
+  if (!o) throw new Error("This link has expired. Ask your coach for a new one.");
+  const given = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, o.coachee.id), eq(consents.kind, "recording"), eq(consents.method, "portal"), isNull(consents.withdrawnAt))).limit(1);
+  if (!given[0]) throw new Error("Give your consent first, then your app opens.");
+  const app = randomBytes(24).toString("base64url");
+  await db.insert(coacheeAccess).values({ coacheeId: o.coachee.id, coachId: o.invite.coachId, tokenHash: sha256Hex(app), expiresAt: new Date(Date.now() + 90 * 86_400_000) });
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "coachee_access.created_from_pairing", entity: "coachee", entityId: o.coachee.id, coacheeId: o.coachee.id });
+  return app;
 }
