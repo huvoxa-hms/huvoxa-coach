@@ -606,3 +606,38 @@ export const payments = pgTable(
   },
   (t) => [index("payments_coach_idx").on(t.coachId)],
 );
+
+/* ---------- Question library and open assessment library (spec s20, s26) ---------- */
+
+/** A coach can switch off built-in questions for themselves without changing them for anyone else. */
+export const questionPrefs = pgTable(
+  "question_prefs",
+  {
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    questionId: text("question_id").notNull().references(() => questions.id, { onDelete: "cascade" }),
+    hidden: boolean("hidden").notNull().default(true),
+  },
+  (t) => [uniqueIndex("question_prefs_unique").on(t.coachId, t.questionId)],
+);
+
+/** An assessment the coach adds themselves (percentile scores per scale). Raw scores only: no AI interpretation until a framework is reviewed and approved. */
+export const customAssessments = pgTable("custom_assessments", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  publisher: text("publisher").notNull().default(""),
+  scales: jsonb("scales").$type<string[]>().notNull(),
+  licenceConfirmedAt: timestamp("licence_confirmed_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/** "If the app does not know a tool, it flags the tool to the app developer" (spec s20). */
+export const frameworkRequests = pgTable("framework_requests", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  assessmentId: text("assessment_id"),
+  toolName: text("tool_name").notNull(),
+  note: text("note").notNull().default(""),
+  status: text("status").notNull().default("open"), // open | in_progress | done
+  createdAt: createdAt(),
+});

@@ -7,7 +7,8 @@ import { assessmentResults, goals, sessions } from "@/lib/db/schema";
 import { requireOwnCoachee } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
-import { getAssessment, highlights, listAssessments } from "@/lib/assessments/registry";
+import { highlights, listAssessments } from "@/lib/assessments/registry";
+import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction } from "@/app/actions/phase2";
@@ -27,7 +28,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
   const licensed = new Map<string, boolean>();
-  for (const a of listAssessments()) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
+  const allAssessments = [...listAssessments(), ...(await listCustom(db, actor.userId))];
+  const resolved = new Map(allAssessments.map((a) => [a.id, a]));
+  for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
   return (
     <Shell name={name}>
@@ -91,7 +94,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel">
         <h2>Assessments</h2>
         {results.map((r) => {
-          const p = getAssessment(r.assessmentId);
+          const p = resolved.get(r.assessmentId);
           return (
             <div key={r.id} className="card" style={{ marginBottom: 8 }}>
               <h3>{p?.name ?? r.assessmentId}</h3>
@@ -106,8 +109,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         })}
         <form action={importAssessmentAction.bind(null, id)} encType="multipart/form-data">
           <label className="f" htmlFor="assessment">Assessment</label>
-          <select id="assessment" name="assessment">{listAssessments().map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label className="f"><input type="checkbox" name="licence" /> I hold the licence or certification to use this assessment{listAssessments().every((a) => licensed.get(a.id)) ? " (already confirmed)" : ""}.</label>
+          <select id="assessment" name="assessment">{allAssessments.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label className="f"><input type="checkbox" name="licence" /> I hold the licence or certification to use this assessment{allAssessments.every((a) => licensed.get(a.id)) ? " (already confirmed)" : ""}.</label>
           <label className="f" htmlFor="file">Results file (CSV)</label><input id="file" name="file" type="file" accept=".csv,text/csv" />
           <label className="f" htmlFor="pasted">Or paste the results</label><textarea id="pasted" name="pasted" placeholder={"scale,score\nExcitable,34\n..."} />
           <div className="row" style={{ marginTop: 12 }}><button className="btn">Import</button></div>

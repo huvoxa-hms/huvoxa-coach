@@ -3,7 +3,9 @@ import type { Db } from "@/lib/db";
 import {
   assessmentResults, briefings, coachees, commitments, debriefs, goals, missedItems, questions, sessions,
 } from "@/lib/db/schema";
-import { getAssessment, highlights } from "@/lib/assessments/registry";
+import { highlights } from "@/lib/assessments/registry";
+import { resolveAssessment } from "@/lib/library/assessments";
+import { hiddenIds } from "@/lib/library/questions";
 import { proposeLayer, type Layer } from "@/lib/model/layers";
 
 /**
@@ -34,10 +36,11 @@ export async function buildBriefing(db: Db, coachId: string, sessionId: string) 
 
   // Assessment highlights: scores only. Statements appear only when a framework has been approved.
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, c.id)).orderBy(desc(assessmentResults.importedAt));
-  const assessmentHighlights = results.flatMap((r) => {
-    const plugin = getAssessment(r.assessmentId);
-    return plugin ? highlights(plugin, r.scores).slice(0, 3).map((h) => ({ assessment: plugin.name, ...h })) : [];
-  });
+  const assessmentHighlights: { assessment: string; scaleId: string; scaleName: string; score: number; band: "high" | "low" }[] = [];
+  for (const r of results) {
+    const plugin = await resolveAssessment(db, coachId, r.assessmentId);
+    if (plugin) assessmentHighlights.push(...highlights(plugin, r.scores).slice(0, 3).map((h) => ({ assessment: plugin.name, ...h })));
+  }
 
   // Questions: this layer's, with last session's missed ones first.
   const [prev] = await db
@@ -49,7 +52,8 @@ export async function buildBriefing(db: Db, coachId: string, sessionId: string) 
     .limit(1);
   const missedIds = new Set(((prev?.qc ?? []) as { questionId: string; asked: boolean }[]).filter((q) => !q.asked).map((q) => q.questionId));
   const pool = await db.select().from(questions).where(and(eq(questions.layer, currentLayer), eq(questions.active, true)));
-  const mine = pool.filter((q) => !q.ownerCoachId || q.ownerCoachId === coachId);
+  const hidden = await hiddenIds(db, coachId);
+  const mine = pool.filter((q) => (!q.ownerCoachId || q.ownerCoachId === coachId) && !hidden.has(q.id));
   mine.sort((a, b) => Number(missedIds.has(b.id)) - Number(missedIds.has(a.id)));
   const keyQuestions = mine.slice(0, 6).map((q) => ({ id: q.id, text: q.text, checkpoint: q.checkpoint }));
 

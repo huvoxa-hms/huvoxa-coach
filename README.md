@@ -15,6 +15,7 @@ Coaching app for the four-layer model (Relationship, Insight, Change, Transfer).
 - Coachee page (/me/link): goal, experiments, approved feedback, private notes, topics for the next session, send-to-coach choice
 - Credits by PayPal (/billing): pack purchase, capture with amount check, webhook backup, ledger. Placeholder prices until you set CREDIT_PACKS
 - Transcription adapter for Deepgram (always opted out of model improvement), speaker confirmation once per voice
+- Library (/library): your own questions by layer and checkpoint (built-in ones can be hidden per coach), your own assessments (licence confirmed, raw scores only until a framework is approved), and requests for interpretation frameworks
 - Privacy controls: encrypted identity vault, de-identified-only AI gateway, audio deleted right after transcription (24h backstop), append-only audit log, coachee deletion cascade
 
 ## Run locally
@@ -50,8 +51,11 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Proposed layer rules (spec s25) need validating with real sessions.
 - Re-identified text shows canonical full names.
 - Neon point-in-time restore keeps old data for its retention window. Set that window deliberately because it affects deletion promises.
-- Not built yet: payments, sponsor view, team plans, bring-your-own storage, open assessment library with manual upload, extra coaching models, derailer 360.
+- Not built yet: sponsor view, team plans, bring-your-own storage, extra coaching models (GROW etc.)
 - The UI has been built and type-checked but not run against live Neon, R2 or a browser. Expect a first-run fix round.
+
+- Legal drafts for lawyer review are in docs/legal (consent, coach and supervisor terms, sub-processors). Nothing there is final.
+- Framework requests from coaches are stored but there is no admin screen for them yet.
 
 ## Key rotation
 Set `DATA_ENCRYPTION_KEY_PREVIOUS` to the old key, put the new key in `DATA_ENCRYPTION_KEY`. New writes use the new key; old data still reads.

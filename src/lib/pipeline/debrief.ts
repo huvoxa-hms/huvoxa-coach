@@ -10,6 +10,7 @@ import type { Actor } from "@/lib/security/access";
 import { requireOwnSession } from "@/lib/security/access";
 import { audit } from "@/lib/security/audit";
 import type { Cipher } from "@/lib/security/crypto";
+import { hiddenIds } from "@/lib/library/questions";
 import { moveSession } from "./session";
 import { computeCoachMetrics } from "./metrics";
 
@@ -101,11 +102,12 @@ export async function runDebrief(
   };
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
   const qs = await db.select().from(questions).where(and(eq(questions.active, true), eq(questions.layer, s.currentLayer ?? "change")));
+  const hidden = await hiddenIds(db, actor.userId);
   const extra = makeStructured(
     {
       currentLayer: s.currentLayer,
       goal: goal ? { text: clean(goal.text), behaviour: clean(goal.evidenceBehaviour), perception: clean(goal.evidencePerception), impact: clean(goal.evidenceImpact) } : null,
-      questions: qs.filter((q) => !q.ownerCoachId || q.ownerCoachId === actor.userId).map((q) => ({ id: q.id, text: q.text, intent: q.intent })),
+      questions: qs.filter((q) => (!q.ownerCoachId || q.ownerCoachId === actor.userId) && !hidden.has(q.id)).map((q) => ({ id: q.id, text: q.text, intent: q.intent })),
       liveTags: s.liveTags,
     },
     entities,

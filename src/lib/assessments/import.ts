@@ -3,7 +3,7 @@ import type { Db } from "@/lib/db";
 import { assessmentLicences, assessmentResults } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex } from "@/lib/security/crypto";
-import { getAssessment } from "./registry";
+import { resolveAssessment } from "@/lib/library/assessments";
 
 export class LicenceRequired extends Error {
   constructor(assessmentId: string) {
@@ -43,7 +43,7 @@ export async function hasLicence(db: Db, coachId: string, assessmentId: string):
 
 /** Coaches without the licence have no access to the assessment or its data. Scores arrive as data, then are validated. */
 export async function importAssessment(db: Db, coachId: string, coacheeId: string, assessmentId: string, content: string) {
-  const plugin = getAssessment(assessmentId);
+  const plugin = await resolveAssessment(db, coachId, assessmentId);
   if (!plugin) throw new ImportInvalid([`Unknown assessment "${assessmentId}"`]);
   if (!(await hasLicence(db, coachId, assessmentId))) throw new LicenceRequired(assessmentId);
 
