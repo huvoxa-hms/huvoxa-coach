@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb, schema, type Db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { hasCoachInvite } from "@/lib/admin/admin";
 import { hasLiveSupervisorInvite } from "@/lib/phase2/supervision";
 
 /**
@@ -40,7 +41,7 @@ export function createAuth(db: Db) {
       user: {
         create: {
           before: async (u) => {
-            if (!allow().includes(u.email.toLowerCase()) && !(await hasLiveSupervisorInvite(db, u.email))) throw new Error("Sign-up is by invitation only");
+            if (!allow().includes(u.email.toLowerCase()) && !(await hasCoachInvite(db, u.email)) && !(await hasLiveSupervisorInvite(db, u.email))) throw new Error("Sign-up is by invitation only");
             return { data: u };
           },
         },

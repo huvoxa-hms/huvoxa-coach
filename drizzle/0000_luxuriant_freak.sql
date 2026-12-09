@@ -105,6 +105,17 @@ CREATE TABLE "briefings" (
 	CONSTRAINT "briefings_session_id_unique" UNIQUE("session_id")
 );
 --> statement-breakpoint
+CREATE TABLE "coach_invites" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"email" text NOT NULL,
+	"invited_by" text NOT NULL,
+	"starting_credits" integer DEFAULT 0 NOT NULL,
+	"used_at" timestamp with time zone,
+	"revoked_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "coach_invites_email_unique" UNIQUE("email")
+);
+--> statement-breakpoint
 CREATE TABLE "coach_profiles" (
 	"user_id" text PRIMARY KEY NOT NULL,
 	"role" "role" DEFAULT 'coach' NOT NULL,
@@ -120,9 +131,41 @@ CREATE TABLE "coach_profiles" (
 	"not_safety_tool_acknowledged_at" timestamp with time zone,
 	"standards" jsonb DEFAULT '["ICF"]'::jsonb NOT NULL,
 	"hpcsa_registered" boolean DEFAULT false NOT NULL,
+	"suspended_at" timestamp with time zone,
 	"ai_terms_confirmed_at" timestamp with time zone,
 	"ai_terms_provider" text,
 	"storage_mode" text DEFAULT 'managed' NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "coachee_access" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"coachee_id" text NOT NULL,
+	"coach_id" text NOT NULL,
+	"token_hash" text NOT NULL,
+	"expires_at" timestamp with time zone NOT NULL,
+	"revoked_at" timestamp with time zone,
+	"last_used_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "coachee_access_token_hash_unique" UNIQUE("token_hash")
+);
+--> statement-breakpoint
+CREATE TABLE "coachee_feedback" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"session_id" text NOT NULL,
+	"coachee_id" text NOT NULL,
+	"text_enc" text NOT NULL,
+	"approved_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "coachee_feedback_session_id_unique" UNIQUE("session_id")
+);
+--> statement-breakpoint
+CREATE TABLE "coachee_notes" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"coachee_id" text NOT NULL,
+	"kind" text DEFAULT 'note' NOT NULL,
+	"text_enc" text NOT NULL,
+	"shared_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
@@ -172,6 +215,15 @@ CREATE TABLE "consents" (
 	"text_hash" text NOT NULL,
 	"granted_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"withdrawn_at" timestamp with time zone
+);
+--> statement-breakpoint
+CREATE TABLE "credit_ledger" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"coach_id" text NOT NULL,
+	"delta" integer NOT NULL,
+	"reason" text NOT NULL,
+	"by_user" text NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "debriefs" (
@@ -385,6 +437,11 @@ ALTER TABLE "assessment_results" ADD CONSTRAINT "assessment_results_coachee_id_c
 ALTER TABLE "assessment_results" ADD CONSTRAINT "assessment_results_imported_by_user_id_fk" FOREIGN KEY ("imported_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "briefings" ADD CONSTRAINT "briefings_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "coach_profiles" ADD CONSTRAINT "coach_profiles_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coachee_access" ADD CONSTRAINT "coachee_access_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coachee_access" ADD CONSTRAINT "coachee_access_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coachee_feedback" ADD CONSTRAINT "coachee_feedback_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coachee_feedback" ADD CONSTRAINT "coachee_feedback_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "coachee_notes" ADD CONSTRAINT "coachee_notes_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "coachees" ADD CONSTRAINT "coachees_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "commitments" ADD CONSTRAINT "commitments_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "commitments" ADD CONSTRAINT "commitments_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -392,6 +449,7 @@ ALTER TABLE "consent_invites" ADD CONSTRAINT "consent_invites_coachee_id_coachee
 ALTER TABLE "consent_invites" ADD CONSTRAINT "consent_invites_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "consents" ADD CONSTRAINT "consents_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "consents" ADD CONSTRAINT "consents_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "credit_ledger" ADD CONSTRAINT "credit_ledger_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "debriefs" ADD CONSTRAINT "debriefs_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "deid_runs" ADD CONSTRAINT "deid_runs_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "goals" ADD CONSTRAINT "goals_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -416,9 +474,11 @@ ALTER TABLE "voice_profiles" ADD CONSTRAINT "voice_profiles_coach_id_user_id_fk"
 CREATE UNIQUE INDEX "assessment_licences_coach_assessment" ON "assessment_licences" USING btree ("coach_id","assessment_id");--> statement-breakpoint
 CREATE INDEX "audit_coachee_idx" ON "audit_log" USING btree ("coachee_id");--> statement-breakpoint
 CREATE INDEX "audit_actor_idx" ON "audit_log" USING btree ("actor_id","at");--> statement-breakpoint
+CREATE INDEX "coachee_notes_coachee_idx" ON "coachee_notes" USING btree ("coachee_id");--> statement-breakpoint
 CREATE INDEX "coachees_coach_idx" ON "coachees" USING btree ("coach_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "coachees_label_per_coach" ON "coachees" USING btree ("coach_id","label");--> statement-breakpoint
 CREATE INDEX "consents_coachee_idx" ON "consents" USING btree ("coachee_id");--> statement-breakpoint
+CREATE INDEX "credit_ledger_coach_idx" ON "credit_ledger" USING btree ("coach_id");--> statement-breakpoint
 CREATE INDEX "jobs_due_idx" ON "jobs" USING btree ("status","run_after");--> statement-breakpoint
 CREATE INDEX "missed_open_idx" ON "missed_items" USING btree ("coachee_id","resolved_in_session_id");--> statement-breakpoint
 CREATE INDEX "questions_layer_idx" ON "questions" USING btree ("layer");--> statement-breakpoint

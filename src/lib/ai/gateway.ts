@@ -55,6 +55,7 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
   const [profile] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, ctx.coachId)).limit(1);
   if (!profile) throw new GatewayBlocked("No coach profile");
   if (!profile.registrationAcceptedAt) throw new GatewayBlocked("Registration and confidentiality agreement not accepted");
+  if (profile.suspendedAt) throw new GatewayBlocked("This account is suspended");
 
   const model = profile.aiModel ?? DEFAULT_MODEL;
   if (!isSupportedModel(model)) throw new GatewayBlocked(`Model "${model}" is not on the supported list`);

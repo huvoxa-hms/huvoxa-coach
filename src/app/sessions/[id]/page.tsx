@@ -16,7 +16,8 @@ import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { R2Storage } from "@/lib/pipeline/storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
-import { usePortalConsentAction } from "@/app/actions/phase2";
+import { saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
   addNameDuringReviewAction, approveAndAnalyseAction, buildBriefingAction, confirmSpeakersAction, finishRecordingAction,
   grantConsentAction, saveNotesAction, retryProcessingAction, setLayerAction, startRecordingAction, withdrawConsentAction,
@@ -44,6 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [c] = await db.select().from(coachees).where(eq(coachees.id, s.coacheeId)).limit(1);
   const [b] = await db.select().from(briefings).where(eq(briefings.sessionId, id)).limit(1);
   const brief = b?.content as Briefing | undefined;
+  const topics = (await sharedFromCoachee(db, getCipher(), actor, s.coacheeId)).filter((n) => n.kind === "topic").slice(0, 8);
 
   return (
     <Shell name={name}>
@@ -54,6 +56,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
 
+      {topics.length ? <div className="panel"><h2>What the coachee wants to bring</h2><ul className="clean">{topics.map((t) => <li key={t.id}>{t.text}</li>)}</ul></div> : null}
       {brief ? <BriefingPanel sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
 
       {s.status === "planned" ? (
@@ -192,6 +195,21 @@ async function ReviewPanel({ sessionId }: { sessionId: string }) {
   );
 }
 
+async function FeedbackEditor({ sessionId }: { sessionId: string }) {
+  const { actor } = await requireCoach();
+  const f = await getCoacheeFeedback(getDb(), getCipher(), actor, sessionId);
+  return (
+    <div className="panel"><h3>Feedback for the coachee</h3>
+      <p className="note">Write a short developmental note in plain language, about their goal and the four layers. The coachee sees it only after you approve it, and never sees your own scores or this analysis.</p>
+      <form action={saveFeedbackAction.bind(null, sessionId)}>
+        <textarea name="text" rows={5} aria-label="Feedback for the coachee" defaultValue={f?.text ?? ""} />
+        <label className="f"><input type="checkbox" name="approve" defaultChecked={f?.approved} /> Approved: show it on the coachee&apos;s page</label>
+        <div className="row" style={{ marginTop: 8 }}><button className="btn ghost">Save</button>{f ? <span className="pill">{f.approved ? "Visible to the coachee" : "Draft"}</span> : null}</div>
+      </form>
+    </div>
+  );
+}
+
 async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coacheeId: string }) {
   const db = getDb();
   const [d] = await db.select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
@@ -236,6 +254,7 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
       </div>
       {bf.length > 0 ? <div className="panel"><h3>Boundary check</h3>{bf.map((x, i) => <div key={i} className="quote">{show(x.quote)}<br /><span className="note">{show(x.note)}</span><br /><b>{stepText[x.suggested_step ?? "contract"]}</b></div>)}<p className="note">The app flags, it does not diagnose.</p></div> : null}
       {(d.coachMetrics as CoachMetrics).questions !== undefined ? <div className="panel"><h3>Your questioning</h3><p className="note">Counted from the transcript, not estimated.</p><table className="t"><tbody>{metrics.map((m) => <tr key={m.label}><td>{m.label}</td><td><b>{m.value}</b></td><td className="note">{m.note}</td></tr>)}</tbody></table></div> : null}
+      <FeedbackEditor sessionId={sessionId} />
       <div className="panel"><h3>Next session focus</h3><ul className="clean">{next.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note">Anything missed carries into the next briefing automatically.</p></div>
     </>
   );

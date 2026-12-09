@@ -67,3 +67,61 @@ export async function acceptSupervisorAction(token: string, f: FormData) {
   redirect("/supervisor");
 }
 
+
+/* ---------- Administrator ---------- */
+import { requireAdmin } from "@/lib/auth/session";
+import { grantCredits, inviteCoach, revokeCoachInvite, setSuspended } from "@/lib/admin/admin";
+
+export async function inviteCoachAction(f: FormData) {
+  const a = await requireAdmin();
+  try { await inviteCoach(db(), a, str(f, "email"), Number(str(f, "credits") || 0)); } catch (e) { return fail("/admin", e); }
+  redirect("/admin?saved=1");
+}
+export async function revokeCoachInviteAction(email: string) {
+  const a = await requireAdmin();
+  try { await revokeCoachInvite(db(), a, email); } catch (e) { return fail("/admin", e); }
+  redirect("/admin");
+}
+export async function grantCreditsAction(coachId: string, f: FormData) {
+  const a = await requireAdmin();
+  try { await grantCredits(db(), a, coachId, Number(str(f, "amount")), str(f, "reason")); } catch (e) { return fail("/admin", e); }
+  redirect("/admin?saved=1");
+}
+export async function suspendAction(coachId: string, suspend: boolean) {
+  const a = await requireAdmin();
+  try { await setSuspended(db(), a, coachId, suspend); } catch (e) { return fail("/admin", e); }
+  redirect("/admin");
+}
+
+/* ---------- Coachee app ---------- */
+import { addNote, createCoacheeAccess, deleteNote, revokeCoacheeAccess, saveCoacheeFeedback, shareNote } from "@/lib/phase2/coachee-app";
+import { getCipher } from "@/lib/security/crypto";
+
+export async function createCoacheeLinkAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  let token: string;
+  try { token = (await createCoacheeAccess(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}?app=${token}`);
+}
+export async function revokeCoacheeLinkAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  try { await revokeCoacheeAccess(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}`);
+}
+export async function addNoteAction(token: string, f: FormData) {
+  try { await addNote(db(), getCipher(), token, { text: str(f, "text"), kind: str(f, "kind") === "topic" ? "topic" : "note", share: f.get("share") === "on" }); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}`);
+}
+export async function shareNoteAction(token: string, noteId: string) {
+  try { await shareNote(db(), token, noteId); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}`);
+}
+export async function deleteNoteAction(token: string, noteId: string) {
+  try { await deleteNote(db(), token, noteId); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}`);
+}
+export async function saveFeedbackAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try { await saveCoacheeFeedback(db(), getCipher(), actor, sessionId, str(f, "text"), f.get("approve") === "on"); } catch (e) { return fail(`/sessions/${sessionId}`, e); }
+  redirect(`/sessions/${sessionId}`);
+}

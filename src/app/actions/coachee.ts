@@ -11,6 +11,7 @@ import { confirmLicence, importAssessment } from "@/lib/assessments/import";
 import { R2Storage } from "@/lib/pipeline/storage";
 import { deleteCoachee } from "@/lib/retention/coachee";
 import { audit } from "@/lib/security/audit";
+import { applyInviteOnOnboarding } from "@/lib/admin/admin";
 import { db, fail, str } from "./common";
 
 const AGREEMENT_VERSION = "2026-12-v1";
@@ -27,6 +28,7 @@ export async function completeOnboarding(f: FormData) {
     target: coachProfiles.userId,
     set: { registrationAcceptedAt: new Date(), agreementVersion: AGREEMENT_VERSION, ethicsAcknowledgedAt: new Date(), notSafetyToolAcknowledgedAt: new Date(), standards, hpcsaRegistered: f.get("hpcsa") === "on" },
   });
+  await applyInviteOnOnboarding(db(), user.id, user.email);
   await audit(db(), { actorId: user.id, action: "registration.accepted", entity: "coach_profile", entityId: user.id, meta: { version: AGREEMENT_VERSION } });
   redirect("/dashboard");
 }

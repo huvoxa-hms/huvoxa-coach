@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { coachProfiles } from "@/lib/db/schema";
 import { DEFAULT_MODEL, SUPPORTED_MODELS } from "@/lib/ai/models";
 import { PROVIDER_CHECKLIST, providerStatus } from "@/lib/ai/provider-terms";
+import { isAdminEmail } from "@/lib/admin/admin";
 import { hasLicence } from "@/lib/assessments/import";
 import { listAssessments } from "@/lib/assessments/registry";
 import { confirmLicenceAction, saveAiSettings } from "@/app/actions/settings";
@@ -13,7 +14,7 @@ export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
-  const { actor, name } = await requireCoach();
+  const { actor, name, email } = await requireCoach();
   const { error, saved } = await searchParams;
   const db = getDb();
   const [p] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1);
@@ -22,6 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell name={name}>
       <h1>Settings</h1>
+      {isAdminEmail(email) ? <p className="note"><a href="/admin">Administration</a></p> : null}
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
 

@@ -2,7 +2,7 @@ import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
   assessmentResults, commitments, consents, coachees, debriefs, deletionRequests, goals, missedItems,
-  recordings, sessions, supervisorShares, transcripts, vaultEntities,
+  coacheeFeedback, coacheeNotes, recordings, sessions, supervisorShares, transcripts, vaultEntities,
 } from "@/lib/db/schema";
 import type { AudioStorage } from "@/lib/pipeline/storage";
 import { audit } from "@/lib/security/audit";
@@ -50,6 +50,8 @@ export async function deleteCoachee(db: Db, storage: AudioStorage, coachId: stri
     missedItems: (await db.delete(missedItems).where(eq(missedItems.coacheeId, coacheeId)).returning()).length,
     goals: (await db.delete(goals).where(eq(goals.coacheeId, coacheeId)).returning()).length,
     assessmentResults: (await db.delete(assessmentResults).where(eq(assessmentResults.coacheeId, coacheeId)).returning()).length,
+    coacheeNotes: (await db.delete(coacheeNotes).where(eq(coacheeNotes.coacheeId, coacheeId)).returning()).length,
+    coacheeFeedback: (await db.delete(coacheeFeedback).where(eq(coacheeFeedback.coacheeId, coacheeId)).returning()).length,
     consents: (await db.delete(consents).where(eq(consents.coacheeId, coacheeId)).returning()).length,
     vault: (await db.delete(vaultEntities).where(eq(vaultEntities.coacheeId, coacheeId)).returning()).length,
   };

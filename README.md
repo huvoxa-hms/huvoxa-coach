@@ -11,6 +11,8 @@ Coaching app for the four-layer model (Relationship, Insight, Change, Transfer).
 - AI provider terms: bring-your-own-key coaches confirm data and training settings, with the date recorded
 - Coachee consent portal: a private link where the coachee gives, reviews or withdraws consent, declines supervision sharing, or asks for deletion
 - Supervisor role: invite, confidentiality agreement, item-by-item sharing (de-identified), withdraw at any time, supervision pack
+- Administration (/admin, emails in ADMIN_EMAILS): invite coaches, starting credits, credit adjustments with a ledger, suspend, usage counts (never content)
+- Coachee page (/me/link): goal, experiments, approved feedback, private notes, topics for the next session, send-to-coach choice
 - Privacy controls: encrypted identity vault, de-identified-only AI gateway, audio deleted right after transcription (24h backstop), append-only audit log, coachee deletion cascade
 
 ## Run locally
@@ -25,7 +27,7 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 1. Neon: create a project, copy the pooled connection string to `DATABASE_URL`. Run `npm run db:migrate` and `npm run db:seed` against it.
 2. R2: create a private bucket. Add a CORS rule allowing PUT from https://coach.huvoxa.io. Create an API token (object read/write) and set the `R2_*` variables.
 3. Vercel: import the repo, set every variable in `.env.example`, add the domain coach.huvoxa.io and create the DNS record Vercel shows. Set `APP_URL=https://coach.huvoxa.io`.
-4. `SIGNUP_ALLOWLIST`: your own email first. Sign up once, then keep it closed or add invited coaches.
+4. `SIGNUP_ALLOWLIST` and `ADMIN_EMAILS`: your own email in both. Sign up once, then invite other coaches from /admin.
 5. `CRON_SECRET`: any long random string. The cron in vercel.json calls the audio sweep every 30 minutes.
 6. `CRON_SECRET` also protects /api/cron/jobs (per-minute worker).
 7. Resend: verify huvoxa.io, set `RESEND_API_KEY`.
@@ -34,7 +36,8 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Transcription is a mock provider. A real provider must be chosen (spec s24). Nothing real is transcribed until then.
 - The job worker runs from a per-minute cron (needs a Vercel plan that allows it) and also right after each recording ends.
 - Supervisor shares cover results only. De-identified transcript extracts are not shareable yet.
-- Coachee phone app (notes, reflections, approved feedback) is not built. Only the consent portal exists.
+- Coachee page has no voice reflections yet (needs the transcription provider) and no push notifications. It is a private web page, not an installed app.
+- Credits have no payment provider. Administrators top them up by hand.
 - Raw transcript is purged after analysis (my design choice: confirm).
 - Voice-profile enrolment (coach vs coachee) is schema and interface only.
 - Derailer 360 plug-in is not built.
@@ -42,7 +45,7 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 - Proposed layer rules (spec s25) need validating with real sessions.
 - Re-identified text shows canonical full names.
 - Neon point-in-time restore keeps old data for its retention window. Set that window deliberately because it affects deletion promises.
-- Not built yet: coachee app, other coaches self-service onboarding and admin, billing and credits purchase, sponsor view, team plans, bring-your-own storage.
+- Not built yet: payments, sponsor view, team plans, bring-your-own storage, open assessment library with manual upload, extra coaching models, derailer 360.
 - The UI has been built and type-checked but not run against live Neon, R2 or a browser. Expect a first-run fix round.
 
 ## Key rotation

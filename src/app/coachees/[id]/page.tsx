@@ -9,14 +9,15 @@ import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
 import { getAssessment, highlights, listAssessments } from "@/lib/assessments/registry";
 import { hasLicence } from "@/lib/assessments/import";
-import { createConsentLinkAction } from "@/app/actions/phase2";
+import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
+import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction } from "@/app/actions/phase2";
 import { addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string }> }) {
   const { id } = await params;
-  const { error, link } = await searchParams;
+  const { error, link, app } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -24,6 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
+  const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
   const licensed = new Map<string, boolean>();
   for (const a of listAssessments()) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
@@ -40,6 +42,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>
         {link ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
         <form action={createConsentLinkAction.bind(null, id)}><button className="btn ghost">Create a consent link</button></form>
+      </div>
+
+      <div className="panel">
+        <h2>Coachee&apos;s own page</h2>
+        <p className="lead">A private phone page for goals, experiments, notes and your approved feedback. Valid 90 days.</p>
+        {app ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
+        <div className="row"><form action={createCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
+        {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : "Note"}</span> {n.text}</li>)}</ul></> : null}
       </div>
 
       <div className="panel">

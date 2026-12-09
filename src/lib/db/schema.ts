@@ -124,6 +124,7 @@ export const coachProfiles = pgTable("coach_profiles", {
   notSafetyToolAcknowledgedAt: timestamp("not_safety_tool_acknowledged_at", { withTimezone: true }),
   standards: jsonb("standards").$type<string[]>().notNull().default(sql`'["ICF"]'::jsonb`),
   hpcsaRegistered: boolean("hpcsa_registered").notNull().default(false),
+  suspendedAt: timestamp("suspended_at", { withTimezone: true }),
   aiTermsConfirmedAt: timestamp("ai_terms_confirmed_at", { withTimezone: true }),
   aiTermsProvider: text("ai_terms_provider"),
   storageMode: text("storage_mode").notNull().default("managed"), // managed | byo (phase 2)
@@ -519,5 +520,68 @@ export const supervisorInvites = pgTable("supervisor_invites", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }),
   supervisorId: text("supervisor_id").references(() => user.id, { onDelete: "set null" }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** An administrator invites a coach by email. Sign-up is open to invited emails only. Starting credits are applied once, at onboarding. */
+export const coachInvites = pgTable("coach_invites", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  invitedBy: text("invited_by").notNull(),
+  startingCredits: integer("starting_credits").notNull().default(0),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** Every credit grant or adjustment, so the balance can always be explained (spec s10). Usage is in ai_requests. */
+export const creditLedger = pgTable(
+  "credit_ledger",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    delta: integer("delta").notNull(),
+    reason: text("reason").notNull(),
+    byUser: text("by_user").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("credit_ledger_coach_idx").on(t.coachId)],
+);
+
+/* ---------- Coachee app (spec s18) ---------- */
+
+/** Private link for the coachee's own phone page. Long-lived, revocable, stored as a hash. */
+export const coacheeAccess = pgTable("coachee_access", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/** The coachee's notes and session topics. Encrypted. Private unless the coachee chooses to send it to the coach. */
+export const coacheeNotes = pgTable(
+  "coachee_notes",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("note"), // note | topic
+    textEnc: text("text_enc").notNull(),
+    sharedAt: timestamp("shared_at", { withTimezone: true }), // null = private
+    createdAt: createdAt(),
+  },
+  (t) => [index("coachee_notes_coachee_idx").on(t.coacheeId)],
+);
+
+/** Feedback the coachee may see. The coach writes or edits it and approves it. It never contains the coach's own scores. */
+export const coacheeFeedback = pgTable("coachee_feedback", {
+  id: id(),
+  sessionId: text("session_id").notNull().unique().references(() => sessions.id, { onDelete: "cascade" }),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  textEnc: text("text_enc").notNull(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
