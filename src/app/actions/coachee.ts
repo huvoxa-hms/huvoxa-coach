@@ -1,0 +1,144 @@
+"use server";
+import { and, eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { coachees, coachProfiles, goals, sessions } from "@/lib/db/schema";
+import { requireCoach, requireUser } from "@/lib/auth/session";
+import { requireOwnCoachee } from "@/lib/security/access";
+import { getCipher } from "@/lib/security/crypto";
+import { addVaultEntity } from "@/lib/privacy/vault";
+import { confirmLicence, importAssessment } from "@/lib/assessments/import";
+import { R2Storage } from "@/lib/pipeline/storage";
+import { deleteCoachee } from "@/lib/retention/coachee";
+import { audit } from "@/lib/security/audit";
+import { db, fail, str } from "./common";
+
+const AGREEMENT_VERSION = "2026-12-v1";
+
+export async function completeOnboarding(f: FormData) {
+  const user = await requireUser();
+  const need = ["agreement", "ethics", "notSafety"];
+  if (need.some((k) => f.get(k) !== "on")) return fail("/onboarding", new Error("Please confirm all three statements to continue"));
+  const standards = ["ICF", ...(f.get("hpcsa") === "on" ? ["HPCSA"] : [])];
+  await db().insert(coachProfiles).values({
+    userId: user.id, role: "coach", registrationAcceptedAt: new Date(), agreementVersion: AGREEMENT_VERSION,
+    ethicsAcknowledgedAt: new Date(), notSafetyToolAcknowledgedAt: new Date(), standards, hpcsaRegistered: f.get("hpcsa") === "on",
+  }).onConflictDoUpdate({
+    target: coachProfiles.userId,
+    set: { registrationAcceptedAt: new Date(), agreementVersion: AGREEMENT_VERSION, ethicsAcknowledgedAt: new Date(), notSafetyToolAcknowledgedAt: new Date(), standards, hpcsaRegistered: f.get("hpcsa") === "on" },
+  });
+  await audit(db(), { actorId: user.id, action: "registration.accepted", entity: "coach_profile", entityId: user.id, meta: { version: AGREEMENT_VERSION } });
+  redirect("/dashboard");
+}
+
+/** Creates a coachee. The real name and details go into the encrypted vault. The coachee row holds only a neutral label. */
+export async function createCoachee(f: FormData) {
+  const { actor } = await requireCoach();
+  let id: string;
+  try {
+    const name = str(f, "name");
+    if (!name) throw new Error("Enter the coachee's name");
+    const existing = await db().select({ label: coachees.label }).from(coachees).where(eq(coachees.coachId, actor.userId));
+    const letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[existing.length] ?? String(existing.length + 1);
+    const label = `Coachee ${letter}`;
+    const [c] = await db().insert(coachees).values({ coachId: actor.userId, label }).returning();
+    id = c!.id;
+    const cipher = getCipher();
+    await addVaultEntity(db(), cipher, id, { kind: "person", value: name, label });
+    if (str(f, "company")) await addVaultEntity(db(), cipher, id, { kind: "organisation", value: str(f, "company"), label: "Company X" });
+    if (str(f, "sponsor")) await addVaultEntity(db(), cipher, id, { kind: "person", value: str(f, "sponsor"), label: "Sponsor" });
+    if (str(f, "place")) await addVaultEntity(db(), cipher, id, { kind: "place", value: str(f, "place"), label: "Place 1" });
+    if (str(f, "role")) await addVaultEntity(db(), cipher, id, { kind: "role", value: str(f, "role"), label: "Role 1" });
+    let n = 1;
+    for (const t of str(f, "team").split(",").map((s) => s.trim()).filter(Boolean)) await addVaultEntity(db(), cipher, id, { kind: "person", value: t, label: `Team member ${n++}` });
+    await audit(db(), { actorId: actor.userId, action: "coachee.created", entity: "coachee", entityId: id, coacheeId: id, ip: actor.ip });
+  } catch (e) {
+    return fail("/coachees/new", e);
+  }
+  redirect(`/coachees/${id}`);
+}
+
+export async function addName(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const kind = str(f, "kind") as "person" | "organisation" | "place" | "role" | "other";
+    if (!str(f, "value")) throw new Error("Enter the name");
+    await addVaultEntity(db(), getCipher(), coacheeId, { kind, value: str(f, "value") });
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  revalidatePath(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}`);
+}
+
+export async function saveGoal(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    if (!str(f, "text")) throw new Error("Describe the goal");
+    await db().update(goals).set({ status: "replaced" }).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active")));
+    await db().insert(goals).values({
+      coacheeId, text: str(f, "text"), evidenceBehaviour: str(f, "behaviour") || null,
+      evidencePerception: str(f, "perception") || null, evidenceImpact: str(f, "impact") || null,
+    });
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/coachees/${coacheeId}`);
+}
+
+export async function setMilestones(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const c = await requireOwnCoachee(db(), actor, coacheeId);
+    await db().update(coachees).set({
+      contractAgreedAt: f.get("contract") === "on" ? (c.contractAgreedAt ?? new Date()) : null,
+      driversExploredAt: f.get("drivers") === "on" ? (c.driversExploredAt ?? new Date()) : null,
+    }).where(eq(coachees.id, coacheeId));
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/coachees/${coacheeId}`);
+}
+
+export async function importAssessmentAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const assessmentId = str(f, "assessment");
+    if (f.get("licence") === "on") await confirmLicence(db(), actor.userId, assessmentId);
+    const file = f.get("file");
+    const content = file instanceof File && file.size > 0 ? await file.text() : str(f, "pasted");
+    if (!content) throw new Error("Choose a results file or paste the results");
+    await importAssessment(db(), actor.userId, coacheeId, assessmentId, content);
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/coachees/${coacheeId}`);
+}
+
+export async function createSessionAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  let id: string;
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const all = await db().select({ n: sessions.number }).from(sessions).where(eq(sessions.coacheeId, coacheeId));
+    const [s] = await db().insert(sessions).values({ coachId: actor.userId, coacheeId, number: Math.max(0, ...all.map((x) => x.n)) + 1 }).returning();
+    id = s!.id;
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/sessions/${id}`);
+}
+
+export async function deleteCoacheeAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    if (str(f, "confirm") !== "DELETE") throw new Error('Type DELETE to confirm');
+    await deleteCoachee(db(), R2Storage.fromEnv(), actor.userId, coacheeId);
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect("/dashboard");
+}

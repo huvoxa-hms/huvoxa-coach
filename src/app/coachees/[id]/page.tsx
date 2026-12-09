@@ -1,0 +1,130 @@
+import Link from "next/link";
+import { and, desc, eq } from "drizzle-orm";
+import Shell from "@/components/Shell";
+import { requireCoach } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { assessmentResults, goals, sessions } from "@/lib/db/schema";
+import { requireOwnCoachee } from "@/lib/security/access";
+import { getCipher } from "@/lib/security/crypto";
+import { loadVault } from "@/lib/privacy/vault";
+import { getAssessment, highlights, listAssessments } from "@/lib/assessments/registry";
+import { hasLicence } from "@/lib/assessments/import";
+import { createConsentLinkAction } from "@/app/actions/phase2";
+import { addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+
+export const dynamic = "force-dynamic";
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string }> }) {
+  const { id } = await params;
+  const { error, link } = await searchParams;
+  const { actor, name } = await requireCoach();
+  const db = getDb();
+  const c = await requireOwnCoachee(db, actor, id);
+  const vault = await loadVault(db, getCipher(), id);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
+  const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
+  const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
+  const licensed = new Map<string, boolean>();
+  for (const a of listAssessments()) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
+
+  return (
+    <Shell name={name}>
+      <h1>{c.label}</h1>
+      {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
+
+      {c.deletionRequestedAt ? <div className="alert" role="alert" style={{ marginTop: 12 }}>This coachee has asked for everything held about them to be deleted. Use "Delete everything" at the bottom of this page.</div> : null}
+      {c.supervisorShareDeclinedAt ? <p className="note">This coachee has said no to supervision sharing.</p> : null}
+
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h2>Coachee consent link</h2>
+        <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>
+        {link ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
+        <form action={createConsentLinkAction.bind(null, id)}><button className="btn ghost">Create a consent link</button></form>
+      </div>
+
+      <div className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <h2>Sessions</h2>
+          <form action={createSessionAction.bind(null, id)}><button className="btn">New session</button></form>
+        </div>
+        <table className="t"><thead><tr><th>#</th><th>Status</th><th></th></tr></thead><tbody>
+          {sess.length === 0 ? <tr><td colSpan={3}>No sessions yet.</td></tr> : sess.map((s) => (
+            <tr key={s.id}><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
+          ))}
+        </tbody></table>
+      </div>
+
+      <div className="grid">
+        <div className="panel">
+          <h2>Goal</h2>
+          <p className="note">Describe the goal and the three kinds of evidence of success.</p>
+          <form action={saveGoal.bind(null, id)}>
+            <label className="f" htmlFor="text">Goal</label><textarea id="text" name="text" defaultValue={goal?.text ?? ""} required />
+            <label className="f" htmlFor="behaviour">Behaviour: what would be seen</label><input id="behaviour" name="behaviour" type="text" defaultValue={goal?.evidenceBehaviour ?? ""} />
+            <label className="f" htmlFor="perception">Perception: what others would say</label><input id="perception" name="perception" type="text" defaultValue={goal?.evidencePerception ?? ""} />
+            <label className="f" htmlFor="impact">Business impact: what would change</label><input id="impact" name="impact" type="text" defaultValue={goal?.evidenceImpact ?? ""} />
+            <div className="row" style={{ marginTop: 12 }}><button className="btn">Save goal</button></div>
+          </form>
+        </div>
+
+        <div className="panel">
+          <h2>Where you are</h2>
+          <p className="note">These set the layer the app proposes for the next session. You can always change it.</p>
+          <form action={setMilestones.bind(null, id)}>
+            <label className="f"><input type="checkbox" name="contract" defaultChecked={!!c.contractAgreedAt} /> Contract agreed with coachee and sponsor</label>
+            <label className="f"><input type="checkbox" name="drivers" defaultChecked={!!c.driversExploredAt} /> Drivers and derailers explored</label>
+            <div className="row" style={{ marginTop: 12 }}><button className="btn ghost">Save</button></div>
+          </form>
+        </div>
+      </div>
+
+      <div className="panel">
+        <h2>Assessments</h2>
+        {results.map((r) => {
+          const p = getAssessment(r.assessmentId);
+          return (
+            <div key={r.id} className="card" style={{ marginBottom: 8 }}>
+              <h3>{p?.name ?? r.assessmentId}</h3>
+              {p ? (
+                <>
+                  <p className="note" style={{ margin: "4px 0" }}>Scores only until the interpretation framework is approved.</p>
+                  <ul className="clean">{highlights(p, r.scores).slice(0, 4).map((h) => <li key={h.scaleId}>{h.scaleName}: {h.score} <span className={`pill ${h.band === "high" ? "warn" : ""}`}>{h.band}</span></li>)}</ul>
+                </>
+              ) : null}
+            </div>
+          );
+        })}
+        <form action={importAssessmentAction.bind(null, id)} encType="multipart/form-data">
+          <label className="f" htmlFor="assessment">Assessment</label>
+          <select id="assessment" name="assessment">{listAssessments().map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          <label className="f"><input type="checkbox" name="licence" /> I hold the licence or certification to use this assessment{listAssessments().every((a) => licensed.get(a.id)) ? " (already confirmed)" : ""}.</label>
+          <label className="f" htmlFor="file">Results file (CSV)</label><input id="file" name="file" type="file" accept=".csv,text/csv" />
+          <label className="f" htmlFor="pasted">Or paste the results</label><textarea id="pasted" name="pasted" placeholder={"scale,score\nExcitable,34\n..."} />
+          <div className="row" style={{ marginTop: 12 }}><button className="btn">Import</button></div>
+        </form>
+      </div>
+
+      <div className="panel">
+        <h2>Names the app will replace</h2>
+        <p className="note">Held encrypted. Only you can see them. Add anyone the coachee mentions so they are replaced automatically.</p>
+        <table className="t"><thead><tr><th>Real name</th><th>Replaced with</th></tr></thead><tbody>
+          {vault.map((v) => <tr key={v.label}><td>{v.value}</td><td>{v.label}</td></tr>)}
+        </tbody></table>
+        <form action={addName.bind(null, id)} className="row" style={{ marginTop: 12 }}>
+          <select name="kind" aria-label="Type" style={{ width: 160 }}><option value="person">Person</option><option value="organisation">Company</option><option value="place">Place</option><option value="role">Job title</option><option value="other">Other</option></select>
+          <input name="value" type="text" aria-label="Name" placeholder="Name to replace" style={{ width: 240 }} />
+          <button className="btn ghost">Add</button>
+        </form>
+      </div>
+
+      <div className="panel">
+        <h2>Delete this coachee</h2>
+        <p className="note">Removes everything held about them: transcripts, debriefs, commitments, assessments, shares and the vault. This cannot be undone.</p>
+        <form action={deleteCoacheeAction.bind(null, id)} className="row">
+          <input name="confirm" type="text" aria-label="Type DELETE" placeholder="Type DELETE" style={{ width: 180 }} />
+          <button className="btn danger">Delete everything</button>
+        </form>
+      </div>
+    </Shell>
+  );
+}

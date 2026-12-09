@@ -1,0 +1,523 @@
+/**
+ * Huvoxa Coach database schema (PostgreSQL).
+ *
+ * Spec alignment (section numbers refer to the Product Specification):
+ *  - s9/s17  Identity lives only in `vault_entities` (encrypted), apart from all analysis tables.
+ *  - s5      A session cannot reach a recording status without a consent row (CHECK constraint).
+ *  - s17     `recordings` holds metadata only. Audio is never stored in the database.
+ *  - s9      Every AI request is logged and, for session content, tied to an approved de-identification run.
+ *  - s9      `audit_log` is append-only (trigger in drizzle/0001_immutable_audit.sql).
+ *  - s19     `supervisor_shares` records every share item by item.
+ *  - s24     `voice_profiles` holds the coach's voice profile (biometric), encrypted, with its own consent.
+ *
+ * Columns ending in `_enc` hold AES-256-GCM envelopes produced by src/lib/security/crypto.ts.
+ */
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  bigint,
+} from "drizzle-orm/pg-core";
+
+const id = () => text("id").primaryKey().default(sql`gen_random_uuid()::text`);
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+/* ---------- Authentication (Better Auth core tables) ---------- */
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+});
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/* ---------- Enums ---------- */
+
+export const roleEnum = pgEnum("role", ["coach", "supervisor", "admin"]);
+export const aiModeEnum = pgEnum("ai_mode", ["byok", "managed"]);
+export const sessionStatusEnum = pgEnum("session_status", [
+  "planned",
+  "briefed",
+  "consented",
+  "recording",
+  "processing",
+  "awaiting_approval",
+  "analysed",
+  "closed",
+  "notes_only",
+]);
+export const recordingStatusEnum = pgEnum("recording_status", [
+  "awaiting_upload",
+  "uploaded",
+  "transcribing",
+  "transcribed",
+  "deleted",
+  "failed",
+]);
+export const consentKindEnum = pgEnum("consent_kind", ["recording", "ai_use", "supervisor_share", "voice_profile"]);
+export const layerEnum = pgEnum("layer", ["relationship", "insight", "change", "transfer"]);
+export const entityKindEnum = pgEnum("entity_kind", ["person", "organisation", "place", "role", "other"]);
+export const frameworkStatusEnum = pgEnum("framework_status", ["draft", "in_review", "approved"]);
+export const missedKindEnum = pgEnum("missed_kind", ["question", "opening", "commitment", "boundary", "other"]);
+
+/* ---------- Coaches ---------- */
+
+export const coachProfiles = pgTable("coach_profiles", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  role: roleEnum("role").notNull().default("coach"),
+  aiMode: aiModeEnum("ai_mode").notNull().default("managed"),
+  aiProvider: text("ai_provider").notNull().default("anthropic"),
+  aiModel: text("ai_model"),
+  aiKeyEnc: text("ai_key_enc"), // coach's own API key, encrypted, never shown in full
+  aiKeyLast4: text("ai_key_last4"),
+  creditsBalance: integer("credits_balance").notNull().default(0),
+  registrationAcceptedAt: timestamp("registration_accepted_at", { withTimezone: true }),
+  agreementVersion: text("agreement_version"),
+  ethicsAcknowledgedAt: timestamp("ethics_acknowledged_at", { withTimezone: true }),
+  notSafetyToolAcknowledgedAt: timestamp("not_safety_tool_acknowledged_at", { withTimezone: true }),
+  standards: jsonb("standards").$type<string[]>().notNull().default(sql`'["ICF"]'::jsonb`),
+  hpcsaRegistered: boolean("hpcsa_registered").notNull().default(false),
+  aiTermsConfirmedAt: timestamp("ai_terms_confirmed_at", { withTimezone: true }),
+  aiTermsProvider: text("ai_terms_provider"),
+  storageMode: text("storage_mode").notNull().default("managed"), // managed | byo (phase 2)
+  createdAt: createdAt(),
+});
+
+/** A coach confirms, per assessment, that they hold the licence. The app never checks the licence itself. */
+export const assessmentLicences = pgTable(
+  "assessment_licences",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    assessmentId: text("assessment_id").notNull(),
+    statementVersion: text("statement_version").notNull(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("assessment_licences_coach_assessment").on(t.coachId, t.assessmentId)],
+);
+
+/** Voice profile for coach/coachee separation (spec s24). Biometric: encrypted, own consent, deletable. */
+export const voiceProfiles = pgTable("voice_profiles", {
+  coachId: text("coach_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  embeddingEnc: text("embedding_enc").notNull(),
+  consentedAt: timestamp("consented_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/* ---------- Coachees and the identity vault ---------- */
+
+/** Holds NO identifying data. Only a neutral label such as "Coachee A". */
+export const coachees = pgTable(
+  "coachees",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    status: text("status").notNull().default("active"),
+    /** Set by the coach. They drive the proposed "current layer" (spec s25). */
+    contractAgreedAt: timestamp("contract_agreed_at", { withTimezone: true }),
+    driversExploredAt: timestamp("drivers_explored_at", { withTimezone: true }),
+    /** The coachee said no to supervision sharing (spec s19). Nothing can be shared while this is set. */
+    supervisorShareDeclinedAt: timestamp("supervisor_share_declined_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+  },
+  (t) => [index("coachees_coach_idx").on(t.coachId), uniqueIndex("coachees_label_per_coach").on(t.coachId, t.label)],
+);
+
+/**
+ * The identity vault. Every real name, company, place, role or other identifier that must be replaced
+ * before text reaches the AI. `valueEnc` is encrypted. `label` is the neutral replacement.
+ */
+export const vaultEntities = pgTable(
+  "vault_entities",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    kind: entityKindEnum("kind").notNull(),
+    valueEnc: text("value_enc").notNull(),
+    label: text("label").notNull(),
+    aliasesEnc: text("aliases_enc"), // encrypted JSON array of variants (first name, nickname)
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("vault_label_per_coachee").on(t.coacheeId, t.label)],
+);
+
+/* ---------- Goals, assessments ---------- */
+
+export const goals = pgTable("goals", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  text: text("text").notNull(),
+  evidenceBehaviour: text("evidence_behaviour"),
+  evidencePerception: text("evidence_perception"),
+  evidenceImpact: text("evidence_impact"),
+  status: text("status").notNull().default("active"),
+  createdAt: createdAt(),
+});
+
+export const assessmentResults = pgTable("assessment_results", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  assessmentId: text("assessment_id").notNull(),
+  pluginVersion: text("plugin_version").notNull(),
+  importedBy: text("imported_by").notNull().references(() => user.id),
+  sourceHash: text("source_hash").notNull(),
+  scores: jsonb("scores").$type<Record<string, number>>().notNull(),
+  validation: jsonb("validation").$type<{ ok: boolean; issues: string[] }>().notNull(),
+  importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Coach-added assessments wait here until a qualified person approves the interpretation framework (spec s20). */
+export const assessmentFrameworks = pgTable("assessment_frameworks", {
+  id: id(),
+  assessmentId: text("assessment_id").notNull(),
+  ownerCoachId: text("owner_coach_id").references(() => user.id),
+  name: text("name").notNull(),
+  status: frameworkStatusEnum("status").notNull().default("draft"),
+  definition: jsonb("definition").notNull(),
+  reviewedBy: text("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/* ---------- Question library (spec s25) ---------- */
+
+export const questions = pgTable(
+  "questions",
+  {
+    id: id(),
+    layer: layerEnum("layer").notNull(),
+    checkpoint: text("checkpoint").notNull(),
+    text: text("text").notNull(),
+    intent: text("intent").notNull(),
+    ownerCoachId: text("owner_coach_id").references(() => user.id, { onDelete: "cascade" }),
+    seed: boolean("seed").notNull().default(false),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("questions_layer_idx").on(t.layer)],
+);
+
+/* ---------- Sessions, consent, recordings ---------- */
+
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    number: integer("number").notNull(),
+    status: sessionStatusEnum("status").notNull().default("planned"),
+    currentLayer: layerEnum("current_layer"),
+    layerOverridden: boolean("layer_overridden").notNull().default(false),
+    consentId: text("consent_id"),
+    scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    liveTags: jsonb("live_tags").$type<{ atSeconds: number; tag: string }[]>().notNull().default(sql`'[]'::jsonb`),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("sessions_coachee_idx").on(t.coacheeId),
+    uniqueIndex("sessions_number_per_coachee").on(t.coacheeId, t.number),
+    // s5: nothing can be recorded or processed without a stored consent.
+    check(
+      "sessions_consent_before_recording",
+      sql`${t.status} in ('planned','briefed','notes_only') or ${t.consentId} is not null`,
+    ),
+  ],
+);
+
+export const consents = pgTable(
+  "consents",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    sessionId: text("session_id"),
+    kind: consentKindEnum("kind").notNull(),
+    formVersion: text("form_version").notNull(),
+    method: text("method").notNull().default("in_room"),
+    textHash: text("text_hash").notNull(),
+    grantedAt: timestamp("granted_at", { withTimezone: true }).notNull().defaultNow(),
+    withdrawnAt: timestamp("withdrawn_at", { withTimezone: true }),
+  },
+  (t) => [index("consents_coachee_idx").on(t.coacheeId)],
+);
+
+/** Metadata only. The audio object lives briefly in R2 and is deleted right after transcription (spec s17). */
+export const recordings = pgTable(
+  "recordings",
+  {
+    id: id(),
+    sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+    r2Key: text("r2_key").notNull(),
+    status: recordingStatusEnum("status").notNull().default("awaiting_upload"),
+    bytes: bigint("bytes", { mode: "number" }),
+    createdAt: createdAt(),
+    /** Backstop: a failed job must still be deleted within 24 hours. */
+    deleteDueAt: timestamp("delete_due_at", { withTimezone: true })
+      .notNull()
+      .default(sql`now() + interval '24 hours'`),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    deletionLog: jsonb("deletion_log").$type<{ at: string; by: string; result: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  },
+  (t) => [index("recordings_due_idx").on(t.deleteDueAt)],
+);
+
+export const transcripts = pgTable("transcripts", {
+  id: id(),
+  sessionId: text("session_id").notNull().unique().references(() => sessions.id, { onDelete: "cascade" }),
+  /** Raw transcript, encrypted. Purged once analysis is done. */
+  rawEnc: text("raw_enc"),
+  rawPurgedAt: timestamp("raw_purged_at", { withTimezone: true }),
+  /** De-identified transcript, kept so feedback can be checked against evidence. */
+  segments: jsonb("segments").$type<{ speaker: "coach" | "coachee" | "unknown"; startSec: number; text: string }[]>(),
+  speakerLabelsConfirmed: boolean("speaker_labels_confirmed").notNull().default(false),
+  createdAt: createdAt(),
+});
+
+/** One run of the de-identification layer. The coach previews and approves before anything goes to the AI. */
+export const deidRuns = pgTable("deid_runs", {
+  id: id(),
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending_review"), // pending_review | approved | rejected
+  /** The reviewable draft (still contains any flagged, unreplaced words), encrypted. Removed once approved. */
+  draftEnc: text("draft_enc"),
+  /** Hash of the final approved text. Set at approval; the AI gateway checks it matches what is sent. */
+  outputHash: text("output_hash").notNull().default(""),
+  replacements: integer("replacements").notNull(),
+  flaggedForReview: jsonb("flagged_for_review").$type<{ start: number; end: number; reason: string }[]>().notNull().default(sql`'[]'::jsonb`),
+  approvedBy: text("approved_by"),
+  approvedAt: timestamp("approved_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+/* ---------- Briefing, debrief, carry-over ---------- */
+
+export const briefings = pgTable("briefings", {
+  id: id(),
+  sessionId: text("session_id").notNull().unique().references(() => sessions.id, { onDelete: "cascade" }),
+  content: jsonb("content").notNull(),
+  coachNotes: text("coach_notes"),
+  generatedAt: timestamp("generated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const debriefs = pgTable("debriefs", {
+  id: id(),
+  sessionId: text("session_id").notNull().unique().references(() => sessions.id, { onDelete: "cascade" }),
+  summary: text("summary").notNull(),
+  layerCoverage: jsonb("layer_coverage").notNull(),
+  questionCoverage: jsonb("question_coverage").notNull(),
+  missedOpportunities: jsonb("missed_opportunities").notNull(),
+  goalQuality: jsonb("goal_quality").notNull(),
+  coachFeedback: jsonb("coach_feedback").notNull(),
+  boundaryFlags: jsonb("boundary_flags").notNull().default(sql`'[]'::jsonb`),
+  /** s23: shown to the coach only. The app is not a safety monitor. */
+  riskFlags: jsonb("risk_flags").notNull().default(sql`'[]'::jsonb`),
+  nextFocus: jsonb("next_focus").notNull(),
+  /** Counted by rules from the transcript, not guessed by the AI. */
+  coachMetrics: jsonb("coach_metrics").notNull().default(sql`'{}'::jsonb`),
+  model: text("model"),
+  createdAt: createdAt(),
+});
+
+export const commitments = pgTable("commitments", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").references(() => sessions.id, { onDelete: "set null" }),
+  trigger: text("trigger").notNull(),
+  action: text("action").notNull(),
+  fallback: text("fallback"),
+  dueOn: timestamp("due_on", { withTimezone: true }),
+  status: text("status").notNull().default("open"), // open | kept | not_kept
+  createdAt: createdAt(),
+});
+
+/** "Nothing identified as missed in the debrief is lost. It becomes the first item in the next briefing." (s3) */
+export const missedItems = pgTable(
+  "missed_items",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    sourceSessionId: text("source_session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+    kind: missedKindEnum("kind").notNull(),
+    text: text("text").notNull(),
+    resolvedInSessionId: text("resolved_in_session_id"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("missed_open_idx").on(t.coacheeId, t.resolvedInSessionId)],
+);
+
+/* ---------- Supervision ---------- */
+
+export const supervisorShares = pgTable("supervisor_shares", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  supervisorId: text("supervisor_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").references(() => sessions.id, { onDelete: "cascade" }),
+  items: jsonb("items").$type<string[]>().notNull(),
+  warningConfirmedAt: timestamp("warning_confirmed_at", { withTimezone: true }).notNull(),
+  sharedAt: timestamp("shared_at", { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
+
+/* ---------- AI usage, audit, compliance ---------- */
+
+export const aiRequests = pgTable(
+  "ai_requests",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    sessionId: text("session_id").references(() => sessions.id, { onDelete: "set null" }),
+    purpose: text("purpose").notNull(),
+    inputClass: text("input_class").notNull(), // deidentified_text | structured_labels
+    deidRunId: text("deid_run_id").references(() => deidRuns.id),
+    mode: aiModeEnum("mode").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model").notNull(),
+    inputHash: text("input_hash").notNull(),
+    tokensIn: integer("tokens_in"),
+    tokensOut: integer("tokens_out"),
+    creditsCharged: integer("credits_charged").notNull().default(0),
+    status: text("status").notNull().default("ok"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // Session text may only be sent with an approved de-identification run behind it.
+    check("ai_requests_text_needs_deid_run", sql`${t.inputClass} <> 'deidentified_text' or ${t.deidRunId} is not null`),
+  ],
+);
+
+/** Append-only. See drizzle/0001_immutable_audit.sql. */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: id(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    entity: text("entity").notNull(),
+    entityId: text("entity_id"),
+    coacheeId: text("coachee_id"),
+    ip: text("ip"),
+    meta: jsonb("meta").notNull().default(sql`'{}'::jsonb`),
+  },
+  (t) => [index("audit_coachee_idx").on(t.coacheeId), index("audit_actor_idx").on(t.actorId, t.at)],
+);
+
+/** Breach process (spec s22): detect, record, tell the coach (controller) without delay. */
+export const breachEvents = pgTable("breach_events", {
+  id: id(),
+  detectedAt: timestamp("detected_at", { withTimezone: true }).notNull().defaultNow(),
+  description: text("description").notNull(),
+  affectedCoachIds: jsonb("affected_coach_ids").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+  coachesNotifiedAt: timestamp("coaches_notified_at", { withTimezone: true }),
+  status: text("status").notNull().default("open"),
+});
+
+/** Deletion requests cascade to transcripts, shares and backups (spec s22). */
+export const deletionRequests = pgTable("deletion_requests", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull(),
+  coachId: text("coach_id").notNull(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  /** What was removed, by table, so the coach can show it happened. */
+  result: jsonb("result").$type<Record<string, number>>(),
+});
+
+/* ---------- Phase 2 and background work ---------- */
+
+/** Background work (spec: processing must not depend on one web request). A cron worker claims and runs these. */
+export const jobs = pgTable(
+  "jobs",
+  {
+    id: id(),
+    kind: text("kind").notNull(), // process_session
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    sessionId: text("session_id").references(() => sessions.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"), // queued | running | done | failed
+    attempts: integer("attempts").notNull().default(0),
+    lastError: text("last_error"),
+    runAfter: timestamp("run_after", { withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("jobs_due_idx").on(t.status, t.runAfter)],
+);
+
+/** One-time link a coach sends so the coachee can give, review or withdraw consent themselves (spec s18, portal). Only a hash is stored. */
+export const consentInvites = pgTable("consent_invites", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+});
+
+/** A coach invites a supervisor by email (spec s19). The supervisor signs the confidentiality agreement on accepting. */
+export const supervisorInvites = pgTable("supervisor_invites", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+  supervisorId: text("supervisor_id").references(() => user.id, { onDelete: "set null" }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});

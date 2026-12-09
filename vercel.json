@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/sweep", "schedule": "*/30 * * * *" },
+    { "path": "/api/cron/jobs", "schedule": "* * * * *" }
+  ]
+}

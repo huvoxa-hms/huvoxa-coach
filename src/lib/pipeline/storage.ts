@@ -1,0 +1,64 @@
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+
+/**
+ * Temporary audio storage (Cloudflare R2). Audio sits here only until it has been transcribed, then it is deleted
+ * (spec s17). Nothing else is ever stored in this bucket.
+ */
+export interface AudioStorage {
+  presignUpload(key: string, contentType: string, expiresSec?: number): Promise<string>;
+  presignDownload(key: string, expiresSec?: number): Promise<string>;
+  delete(key: string): Promise<void>;
+  exists(key: string): Promise<boolean>;
+}
+
+export class R2Storage implements AudioStorage {
+  private s3: S3Client;
+  constructor(private bucket: string, accountId: string, accessKeyId: string, secretAccessKey: string) {
+    this.s3 = new S3Client({
+      region: "auto",
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: { accessKeyId, secretAccessKey },
+    });
+  }
+  static fromEnv(): R2Storage {
+    const e = process.env;
+    if (!e.R2_ACCOUNT_ID || !e.R2_ACCESS_KEY_ID || !e.R2_SECRET_ACCESS_KEY || !e.R2_BUCKET) throw new Error("R2 is not configured");
+    return new R2Storage(e.R2_BUCKET, e.R2_ACCOUNT_ID, e.R2_ACCESS_KEY_ID, e.R2_SECRET_ACCESS_KEY);
+  }
+  presignUpload(key: string, contentType: string, expiresSec = 900) {
+    return getSignedUrl(this.s3, new PutObjectCommand({ Bucket: this.bucket, Key: key, ContentType: contentType }), { expiresIn: expiresSec });
+  }
+  presignDownload(key: string, expiresSec = 300) {
+    return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.bucket, Key: key }), { expiresIn: expiresSec });
+  }
+  async delete(key: string) {
+    await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));
+  }
+  async exists(key: string) {
+    try {
+      await this.s3.send(new HeadObjectCommand({ Bucket: this.bucket, Key: key }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/** In-memory storage for tests and local development. */
+export class MemoryStorage implements AudioStorage {
+  readonly objects = new Set<string>();
+  async presignUpload(key: string) {
+    this.objects.add(key);
+    return `memory://upload/${key}`;
+  }
+  async presignDownload(key: string) {
+    return `memory://download/${key}`;
+  }
+  async delete(key: string) {
+    this.objects.delete(key);
+  }
+  async exists(key: string) {
+    return this.objects.has(key);
+  }
+}

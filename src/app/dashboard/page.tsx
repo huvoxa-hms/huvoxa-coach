@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import Shell from "@/components/Shell";
+import { requireCoach } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { coachees, sessions } from "@/lib/db/schema";
+
+export const metadata = { title: "Coachees" };
+export const dynamic = "force-dynamic";
+
+export default async function Page() {
+  const { actor, name } = await requireCoach();
+  const db = getDb();
+  const rows = await db.select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt)));
+  const recent = await db.select().from(sessions).where(eq(sessions.coachId, actor.userId)).orderBy(desc(sessions.createdAt)).limit(8);
+  const label = new Map(rows.map((r) => [r.id, r.label]));
+
+  return (
+    <Shell name={name}>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h1>Coachees</h1>
+        <Link className="btn" href="/coachees/new">Add a coachee</Link>
+      </div>
+      <p className="lead">Names stay in your secure vault. Everywhere else you see a neutral label.</p>
+      {rows.length === 0 ? (
+        <div className="panel"><p style={{ margin: 0 }}>No coachees yet. Add your first one to prepare a session.</p></div>
+      ) : (
+        <div className="grid">
+          {rows.map((c) => (
+            <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
+              <h3>{c.label}</h3>
+              <p className="note" style={{ margin: "4px 0 0" }}>Open</p>
+            </Link>
+          ))}
+        </div>
+      )}
+      <h2 style={{ margin: "28px 0 8px" }}>Recent sessions</h2>
+      <div className="panel tw">
+        <table className="t"><thead><tr><th>Coachee</th><th>Session</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {recent.length === 0 ? <tr><td colSpan={4}>Nothing yet.</td></tr> : recent.map((s) => (
+              <tr key={s.id}><td>{label.get(s.coacheeId) ?? "Coachee"}</td><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Shell>
+  );
+}

@@ -1,0 +1,49 @@
+# Huvoxa Coach
+
+Coaching app for the four-layer model (Relationship, Insight, Change, Transfer). Hosted at coach.huvoxa.io. This is the foundation release, built to the Product Specification.
+
+## What works now
+- Coach sign-in (invitation only), onboarding, settings (AI option, licence confirmation, assessment import)
+- Coachees under neutral labels, goals, Hogan results uploaded by the coach (CSV)
+- Session flow: briefing (rules-built) -> consent -> device-microphone recording -> transcription -> de-identification -> coach review -> AI debrief -> next briefing
+- Debrief extras: questioning metrics counted from the transcript (talk share, open/closed/leading questions), boundary flags with a suggested step (contract, refer, supervision)
+- Background queue: recordings are processed by a worker with retries, so no request has to stay open
+- AI provider terms: bring-your-own-key coaches confirm data and training settings, with the date recorded
+- Coachee consent portal: a private link where the coachee gives, reviews or withdraws consent, declines supervision sharing, or asks for deletion
+- Supervisor role: invite, confidentiality agreement, item-by-item sharing (de-identified), withdraw at any time, supervision pack
+- Privacy controls: encrypted identity vault, de-identified-only AI gateway, audio deleted right after transcription (24h backstop), append-only audit log, coachee deletion cascade
+
+## Run locally
+1. `cp .env.example .env.local` and fill in values (generate keys with `openssl rand -base64 32`)
+2. `npm install`
+3. `npm run db:migrate` then `npm run db:seed`
+4. `npm run dev`
+
+Checks: `npm run typecheck`, `npm test`, `npm run build`.
+
+## Deploy (Vercel + Neon + Cloudflare R2)
+1. Neon: create a project, copy the pooled connection string to `DATABASE_URL`. Run `npm run db:migrate` and `npm run db:seed` against it.
+2. R2: create a private bucket. Add a CORS rule allowing PUT from https://coach.huvoxa.io. Create an API token (object read/write) and set the `R2_*` variables.
+3. Vercel: import the repo, set every variable in `.env.example`, add the domain coach.huvoxa.io and create the DNS record Vercel shows. Set `APP_URL=https://coach.huvoxa.io`.
+4. `SIGNUP_ALLOWLIST`: your own email first. Sign up once, then keep it closed or add invited coaches.
+5. `CRON_SECRET`: any long random string. The cron in vercel.json calls the audio sweep every 30 minutes.
+6. `CRON_SECRET` also protects /api/cron/jobs (per-minute worker).
+7. Resend: verify huvoxa.io, set `RESEND_API_KEY`.
+
+## Known gaps and decisions to confirm
+- Transcription is a mock provider. A real provider must be chosen (spec s24). Nothing real is transcribed until then.
+- The job worker runs from a per-minute cron (needs a Vercel plan that allows it) and also right after each recording ends.
+- Supervisor shares cover results only. De-identified transcript extracts are not shareable yet.
+- Coachee phone app (notes, reflections, approved feedback) is not built. Only the consent portal exists.
+- Raw transcript is purged after analysis (my design choice: confirm).
+- Voice-profile enrolment (coach vs coachee) is schema and interface only.
+- Derailer 360 plug-in is not built.
+- HDS/MVPI interpretation text is not bundled, so those frameworks stay "draft" (raw scores only) until you approve interpretation content.
+- Proposed layer rules (spec s25) need validating with real sessions.
+- Re-identified text shows canonical full names.
+- Neon point-in-time restore keeps old data for its retention window. Set that window deliberately because it affects deletion promises.
+- Not built yet: coachee app, other coaches self-service onboarding and admin, billing and credits purchase, sponsor view, team plans, bring-your-own storage.
+- The UI has been built and type-checked but not run against live Neon, R2 or a browser. Expect a first-run fix round.
+
+## Key rotation
+Set `DATA_ENCRYPTION_KEY_PREVIOUS` to the old key, put the new key in `DATA_ENCRYPTION_KEY`. New writes use the new key; old data still reads.

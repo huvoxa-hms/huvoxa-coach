@@ -1,0 +1,242 @@
+import Link from "next/link";
+import { and, desc, eq } from "drizzle-orm";
+import Shell from "@/components/Shell";
+import Recorder from "@/components/Recorder";
+import AutoRefresh from "@/components/AutoRefresh";
+import { latestJob } from "@/lib/jobs/queue";
+import { requireCoach } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { briefings, coachees, debriefs, questions } from "@/lib/db/schema";
+import { requireOwnSession } from "@/lib/security/access";
+import { getCipher } from "@/lib/security/crypto";
+import { loadVault } from "@/lib/privacy/vault";
+import { reidentify } from "@/lib/privacy/deidentify";
+import { CONSENT_TEXT } from "@/lib/pipeline/consent";
+import { getReview } from "@/lib/pipeline/review";
+import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
+import { R2Storage } from "@/lib/pipeline/storage";
+import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
+import { usePortalConsentAction } from "@/app/actions/phase2";
+import {
+  addNameDuringReviewAction, approveAndAnalyseAction, buildBriefingAction, confirmSpeakersAction, finishRecordingAction,
+  grantConsentAction, saveNotesAction, retryProcessingAction, setLayerAction, startRecordingAction, withdrawConsentAction,
+} from "@/app/actions/session";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300; // transcription and analysis run inside the request in this first version
+
+type Briefing = {
+  coacheeLabel: string; currentLayer: keyof typeof LAYER_LABEL; layerReason: string;
+  goal: { text: string; behaviour: string | null; perception: string | null; impact: string | null } | null;
+  carriedOver: { id: string; kind: string; text: string }[];
+  commitments: { trigger: string; action: string; status: string }[];
+  assessmentHighlights: { assessment: string; scaleName: string; score: number; band: string }[];
+  keyQuestions: { id: string; text: string; checkpoint: string }[];
+  boundaryReminder: string | null;
+};
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+  const { id } = await params;
+  const { error } = await searchParams;
+  const { actor, name } = await requireCoach();
+  const db = getDb();
+  const s = await requireOwnSession(db, actor, id);
+  const [c] = await db.select().from(coachees).where(eq(coachees.id, s.coacheeId)).limit(1);
+  const [b] = await db.select().from(briefings).where(eq(briefings.sessionId, id)).limit(1);
+  const brief = b?.content as Briefing | undefined;
+
+  return (
+    <Shell name={name}>
+      <p className="note"><Link href={`/coachees/${s.coacheeId}`}>{c?.label}</Link> / Session {s.number}</p>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h1>Session {s.number}</h1>
+        <span className="pill">{s.status.replace("_", " ")}</span>
+      </div>
+      {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
+
+      {brief ? <BriefingPanel sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
+
+      {s.status === "planned" ? (
+        <div className="panel"><h2>Briefing</h2><p className="lead">Builds the briefing from your last debrief, the goal, commitments and assessment scores.</p>
+          <form action={buildBriefingAction.bind(null, id)}><button className="btn">Build briefing</button></form></div>
+      ) : null}
+
+      {s.status === "briefed" ? (
+        <div className="panel"><h2>Consent</h2>
+          <p className="lead">Read this to the coachee and confirm in the room. It is stored with the session.</p>
+          <div className="card" style={{ whiteSpace: "pre-line", marginBottom: 12 }}>{CONSENT_TEXT}</div>
+          <form action={grantConsentAction.bind(null, id)}>
+            <label className="f"><input type="checkbox" name="consent" /> The coachee has agreed to every point above.</label>
+            <div className="row" style={{ marginTop: 12 }}><button className="btn">Confirm consent</button></div>
+          </form>
+          <form action={usePortalConsentAction.bind(null, id)} style={{ marginTop: 8 }}><button className="btn ghost">Use the coachee&apos;s consent link instead</button></form>
+          <p className="note">If the coachee declines, do not record. Continue the session and use your own notes.</p></div>
+      ) : null}
+
+      {s.status === "consented" || s.status === "recording" ? (
+        <div className="panel"><h2>Session</h2>
+          <Recorder sessionId={id} start={startRecordingAction} finish={finishRecordingAction} />
+          <form action={withdrawConsentAction.bind(null, id)} style={{ marginTop: 16 }}><button className="btn danger">Coachee withdraws consent</button></form></div>
+      ) : null}
+
+      {s.status === "processing" ? <ProcessingPanel sessionId={id} /> : null}
+
+      {s.status === "awaiting_approval" ? <ReviewPanel sessionId={id} /> : null}
+      {s.status === "analysed" || s.status === "closed" ? <DebriefPanel sessionId={id} coacheeId={s.coacheeId} /> : null}
+      {s.status === "notes_only" ? <div className="panel"><h2>No recording</h2><p>This session is not recorded. Nothing was kept. A notes-based debrief is planned for a later release.</p></div> : null}
+    </Shell>
+  );
+}
+
+function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
+  return (
+    <div className="panel">
+      <h2>Briefing</h2>
+      <p className="lead">Current layer: <b>{LAYER_LABEL[brief.currentLayer]}</b>. {brief.layerReason}.</p>
+      {!locked ? (
+        <form action={setLayerAction.bind(null, sessionId)} className="row" style={{ marginBottom: 12 }}>
+          <label htmlFor="layer" className="note">Change layer</label>
+          <select id="layer" name="layer" defaultValue={brief.currentLayer} style={{ width: 180 }}>{LAYERS.map((l) => <option key={l} value={l}>{LAYER_LABEL[l]}</option>)}</select>
+          <button className="btn ghost">Set</button>
+        </form>
+      ) : null}
+      <div className="grid">
+        <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
+        <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
+        <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span></li>)}</ul> : <p className="note">None yet.</p>}</div>
+        <div className="card"><h3>Assessment highlights</h3>{brief.assessmentHighlights.length ? <ul className="clean">{brief.assessmentHighlights.map((h, i) => <li key={i}>{h.scaleName} {h.score} <span className="note">({h.assessment})</span></li>)}</ul> : <p className="note">No assessment imported.</p>}</div>
+      </div>
+      <div className="card" style={{ marginTop: 12 }}><h3>Questions not to miss</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>
+      {brief.boundaryReminder ? <div className="alert" style={{ marginTop: 12 }}><b>Boundary reminder.</b> {brief.boundaryReminder}</div> : null}
+      {!locked ? (
+        <form action={saveNotesAction.bind(null, sessionId)} style={{ marginTop: 12 }}>
+          <label className="f" htmlFor="notes">Your notes</label><textarea id="notes" name="notes" defaultValue={notes} />
+          <div className="row" style={{ marginTop: 8 }}><button className="btn ghost">Save notes</button></div>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+async function ProcessingPanel({ sessionId }: { sessionId: string }) {
+  const job = await latestJob(getDb(), sessionId);
+  const failed = job?.status === "failed";
+  return (
+    <div className="panel"><h2>Processing</h2>
+      {failed ? (
+        <>
+          <div className="alert bad" role="alert">Processing failed after {job?.attempts} tries: {job?.lastError}</div>
+          <p className="note">The audio is deleted automatically within 24 hours either way.</p>
+          <form action={retryProcessingAction.bind(null, sessionId)}><button className="btn">Try again</button></form>
+        </>
+      ) : (
+        <>
+          <p role="status">{job?.status === "running" ? "Transcribing and removing identifying details. This takes a minute or two." : "Queued. It starts in a moment."} You can leave this page: it keeps going and updates itself.</p>
+          <AutoRefresh />
+        </>
+      )}
+    </div>
+  );
+}
+
+async function ReviewPanel({ sessionId }: { sessionId: string }) {
+  const { actor } = await requireCoach();
+  const { getTranscriptionProvider } = await import("@/lib/pipeline/transcription");
+  const review = await getReview({ db: getDb(), cipher: getCipher(), storage: R2Storage.fromEnv(), transcriber: getTranscriptionProvider() }, actor, sessionId);
+  if (!review) return <div className="panel"><p>Nothing to review.</p></div>;
+  const mm = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
+  const unknown = review.segments.filter((x) => x.speaker === "unknown");
+  return (
+    <div className="panel">
+      <h2>Review before it goes to the AI</h2>
+      <p className="lead">This is exactly what the AI will receive. {review.replacements} identifying details were replaced. Anything the app is unsure about is highlighted: decide for each one. Automatic redaction is strong but not perfect, so read it through.</p>
+
+      {unknown.length > 0 ? (
+        <form action={confirmSpeakersAction.bind(null, sessionId)} className="card" style={{ marginBottom: 12 }}>
+          <h3>Who spoke?</h3>
+          <p className="note">The app was not sure about {unknown.length} part(s). Confirm each one.</p>
+          {unknown.map((u) => (
+            <div key={u.index} className="row" style={{ margin: "6px 0" }}>
+              <span className="note" style={{ minWidth: 48 }}>{mm(u.startSec)}</span>
+              <span style={{ flex: 1, minWidth: 200 }}>{u.parts.map((p) => p.text).join("")}</span>
+              <select name={`speaker_${u.index}`} aria-label="Speaker" style={{ width: 130 }}><option value="coach">Coach</option><option value="coachee">Coachee</option></select>
+            </div>
+          ))}
+          <button className="btn ghost">Confirm speakers</button>
+        </form>
+      ) : null}
+
+      <form action={addNameDuringReviewAction.bind(null, sessionId)} className="row card" style={{ marginBottom: 12 }}>
+        <span className="note">Missed a name?</span>
+        <select name="kind" aria-label="Type" style={{ width: 140 }}><option value="person">Person</option><option value="organisation">Company</option><option value="place">Place</option><option value="role">Job title</option><option value="other">Other</option></select>
+        <input name="value" type="text" aria-label="Name to replace" placeholder="Name to replace everywhere" style={{ width: 240 }} />
+        <button className="btn ghost">Add and refresh</button>
+      </form>
+
+      <form action={approveAndAnalyseAction.bind(null, sessionId)}>
+        {review.segments.map((seg) => (
+          <p key={seg.index} style={{ margin: "8px 0" }}>
+            <span className="note">{mm(seg.startSec)} {seg.speaker === "coach" ? "Coach" : seg.speaker === "coachee" ? "Coachee" : "Speaker"}: </span>
+            {seg.parts.map((p, i) => p.flagIndex === undefined ? <span key={i}>{p.text}</span> : (
+              <span key={i}><mark>{p.text}</mark>{" "}
+                <select name={`flag_${seg.index}_${p.flagIndex}`} defaultValue="" required aria-label={`Decide: ${p.text}`} style={{ width: 150, display: "inline-block" }}>
+                  <option value="" disabled>Decide…</option><option value="redact">Hide it</option><option value="safe">It is safe</option>
+                </select>
+              </span>
+            ))}
+          </p>
+        ))}
+        <div className="row" style={{ marginTop: 16 }}><button className="btn">Approve and analyse</button><span className="note">Uses your AI option from Settings.</span></div>
+      </form>
+    </div>
+  );
+}
+
+async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coacheeId: string }) {
+  const db = getDb();
+  const [d] = await db.select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
+  if (!d) return <div className="panel"><p>No debrief yet.</p></div>;
+  const vault = await loadVault(db, getCipher(), coacheeId);
+  const show = (t: string) => reidentify(t, vault); // real names are put back for you only, never stored
+  const qs = await db.select().from(questions);
+  const qText = new Map(qs.map((q) => [q.id, q.text]));
+  const cov = d.layerCoverage as Record<string, number>;
+  const qc = d.questionCoverage as { questionId: string; asked: boolean }[];
+  const mo = d.missedOpportunities as { quote: string; why: string; suggested_question: string; verified: boolean }[];
+  const gq = d.goalQuality as Record<string, string>;
+  const cf = d.coachFeedback as { went_well: string[]; improve: string[] };
+  const risk = d.riskFlags as { quote: string; note: string; verified: boolean }[];
+  const bf = d.boundaryFlags as { quote: string; note: string; suggested_step?: string }[];
+  const metrics = describeMetrics(d.coachMetrics as CoachMetrics);
+  const stepText: Record<string, string> = { contract: "Suggested: contract for this with the coachee before going further.", refer: "Suggested: refer to a qualified professional.", supervision: "Suggested: take this to supervision." };
+  const next = d.nextFocus as string[];
+  const tone = (v: string) => (v === "yes" ? "ok" : v === "partly" ? "warn" : "bad");
+
+  return (
+    <>
+      {risk.length > 0 ? (
+        <div className="alert" role="alert"><h3>Check these moments</h3>
+          <p style={{ margin: "4px 0" }}>This may be a wellbeing signal, or something else. Review it using your duty of care and referral steps. The app is not a safety monitor and tells no one. This is shown only to you.</p>
+          {risk.map((r, i) => <div key={i} className="quote">{show(r.quote)}{!r.verified ? <span className="note"> (quote not found word for word in the transcript)</span> : null}<br /><span className="note">{show(r.note)}</span></div>)}
+        </div>
+      ) : null}
+      <div className="panel"><h2>Debrief</h2><p>{show(d.summary)}</p></div>
+      <div className="grid">
+        <div className="panel"><h3>Layer coverage</h3>{LAYERS.map((l) => (
+          <div key={l} className="row" style={{ flexWrap: "nowrap", margin: "6px 0" }}><span style={{ width: 100 }}>{LAYER_LABEL[l]}</span><div className="bar" style={{ flex: 1 }}><i style={{ width: `${cov[l] ?? 0}%` }} /></div><span style={{ width: 40, textAlign: "right" }}>{cov[l] ?? 0}%</span></div>
+        ))}</div>
+        <div className="panel"><h3>Questions not to miss</h3><ul className="clean">{qc.map((q) => <li key={q.questionId}><span className={`pill ${q.asked ? "ok" : "bad"}`}>{q.asked ? "Asked" : "Missed"}</span> {qText.get(q.questionId) ?? "Question"}</li>)}</ul></div>
+      </div>
+      <div className="panel"><h3>Missed opportunities</h3>{mo.length === 0 ? <p className="note">None found.</p> : mo.map((m, i) => (
+        <div key={i}><div className="quote">{show(m.quote)}{!m.verified ? <span className="note"> (not found word for word in the transcript)</span> : null}</div><p style={{ margin: "0 0 8px" }}>{show(m.why)} Try: <i>{show(m.suggested_question)}</i></p></div>
+      ))}</div>
+      <div className="grid">
+        <div className="panel"><h3>Goal quality</h3><ul className="clean">{Object.entries(gq).map(([k, v]) => <li key={k}><span className={`pill ${tone(v)}`}>{v}</span> {k.replace(/_/g, " ")}</li>)}</ul></div>
+        <div className="panel"><h3>Coach feedback</h3><p className="note" style={{ margin: 0 }}>Went well</p><ul className="clean">{cf.went_well.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note" style={{ margin: "8px 0 0" }}>To improve</p><ul className="clean">{cf.improve.map((x, i) => <li key={i}>{show(x)}</li>)}</ul></div>
+      </div>
+      {bf.length > 0 ? <div className="panel"><h3>Boundary check</h3>{bf.map((x, i) => <div key={i} className="quote">{show(x.quote)}<br /><span className="note">{show(x.note)}</span><br /><b>{stepText[x.suggested_step ?? "contract"]}</b></div>)}<p className="note">The app flags, it does not diagnose.</p></div> : null}
+      {(d.coachMetrics as CoachMetrics).questions !== undefined ? <div className="panel"><h3>Your questioning</h3><p className="note">Counted from the transcript, not estimated.</p><table className="t"><tbody>{metrics.map((m) => <tr key={m.label}><td>{m.label}</td><td><b>{m.value}</b></td><td className="note">{m.note}</td></tr>)}</tbody></table></div> : null}
+      <div className="panel"><h3>Next session focus</h3><ul className="clean">{next.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note">Anything missed carries into the next briefing automatically.</p></div>
+    </>
+  );
+}

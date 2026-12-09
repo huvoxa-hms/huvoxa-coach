@@ -1,0 +1,162 @@
+"use server";
+import { after } from "next/server";
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { briefings, sessions } from "@/lib/db/schema";
+import { requireCoach } from "@/lib/auth/session";
+import { requireOwnSession } from "@/lib/security/access";
+import { buildBriefing } from "@/lib/pipeline/briefing";
+import { grantRecordingConsent, withdrawConsent } from "@/lib/pipeline/consent";
+import { enqueueProcessSession, retryJob, runDueJobs } from "@/lib/jobs/queue";
+import { approveForAi, confirmSpeakers, finishRecording, startRecording } from "@/lib/pipeline/process";
+import { redraft } from "@/lib/pipeline/review";
+import { runDebrief } from "@/lib/pipeline/debrief";
+import { addVaultEntity } from "@/lib/privacy/vault";
+import { getCipher } from "@/lib/security/crypto";
+import { R2Storage } from "@/lib/pipeline/storage";
+import { audit } from "@/lib/security/audit";
+import { db, fail, pipelineDeps, str } from "./common";
+
+const page = (id: string) => `/sessions/${id}`;
+
+export async function buildBriefingAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnSession(db(), actor, sessionId);
+    await buildBriefing(db(), actor.userId, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+export async function saveNotesAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnSession(db(), actor, sessionId);
+    await db().update(briefings).set({ coachNotes: str(f, "notes") }).where(eq(briefings.sessionId, sessionId));
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+/** The coach may override the proposed layer. Overrides are recorded so the rules can be improved (spec s25). */
+export async function setLayerAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const s = await requireOwnSession(db(), actor, sessionId);
+    const layer = str(f, "layer") as "relationship" | "insight" | "change" | "transfer";
+    await db().update(sessions).set({ currentLayer: layer, layerOverridden: true }).where(eq(sessions.id, sessionId));
+    await audit(db(), { actorId: actor.userId, action: "layer.overridden", entity: "session", entityId: sessionId, coacheeId: s.coacheeId, meta: { layer } });
+    await buildBriefing(db(), actor.userId, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+export async function grantConsentAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    if (f.get("consent") !== "on") throw new Error("Consent must be confirmed in the room before recording");
+    await grantRecordingConsent(db(), actor, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+export async function withdrawConsentAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  try {
+    await withdrawConsent(db(), R2Storage.fromEnv(), actor, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+/** Called by the recorder in the browser. Returns the one-time upload address for the temporary audio store. */
+export async function startRecordingAction(sessionId: string): Promise<{ uploadUrl?: string; error?: string }> {
+  const { actor } = await requireCoach();
+  try {
+    return { uploadUrl: (await startRecording(pipelineDeps(), actor, sessionId)).uploadUrl };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** Called when the recorder has finished uploading. Transcribes, deletes the audio and prepares the review. */
+export async function finishRecordingAction(sessionId: string, bytes: number, tags: { atSeconds: number; tag: string }[]): Promise<{ ok: boolean; error?: string }> {
+  const { actor } = await requireCoach();
+  try {
+    const deps = pipelineDeps();
+    await finishRecording(deps, actor, sessionId, bytes, tags);
+    await enqueueProcessSession(deps.db, actor.userId, sessionId);
+    // Start working straight away, after the response is sent. The scheduled worker picks up anything left over.
+    after(async () => { await runDueJobs(pipelineDeps(), 1); });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+export async function confirmSpeakersAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const labels: Record<number, "coach" | "coachee"> = {};
+    for (const [k, v] of f.entries()) {
+      const m = /^speaker_(\d+)$/.exec(k);
+      if (m && (v === "coach" || v === "coachee")) labels[Number(m[1])] = v;
+    }
+    await confirmSpeakers(pipelineDeps(), actor, sessionId, labels);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+/** Adds a name the app did not know, then rebuilds the review so it is replaced everywhere. */
+export async function addNameDuringReviewAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const s = await requireOwnSession(db(), actor, sessionId);
+    const value = str(f, "value");
+    if (!value) throw new Error("Enter the name to replace");
+    await addVaultEntity(db(), getCipher(), s.coacheeId, { kind: str(f, "kind") as "person", value });
+    await redraft(pipelineDeps(), actor, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+export async function approveAndAnalyseAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const resolutions: { segment: number; resolution: { flagIndex: number; action: "safe" | "redact" } }[] = [];
+    for (const [k, v] of f.entries()) {
+      const m = /^flag_(\d+)_(\d+)$/.exec(k);
+      if (m && (v === "safe" || v === "redact")) resolutions.push({ segment: Number(m[1]), resolution: { flagIndex: Number(m[2]), action: v } });
+    }
+    const deps = pipelineDeps();
+    await approveForAi(deps, actor, sessionId, resolutions);
+    await runDebrief({ db: deps.db, cipher: deps.cipher }, actor, sessionId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+export async function retryProcessingAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnSession(db(), actor, sessionId);
+    await retryJob(db(), actor.userId, sessionId);
+    after(async () => { await runDueJobs(pipelineDeps(), 1); });
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
