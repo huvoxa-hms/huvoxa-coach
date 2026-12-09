@@ -70,7 +70,7 @@ export async function acceptSupervisorAction(token: string, f: FormData) {
 
 /* ---------- Administrator ---------- */
 import { requireAdmin } from "@/lib/auth/session";
-import { grantCredits, inviteCoach, revokeCoachInvite, setSuspended } from "@/lib/admin/admin";
+import { grantCredits, inviteCoach, revokeCoachInvite, setFrameworkRequestStatus, setSuspended } from "@/lib/admin/admin";
 
 export async function inviteCoachAction(f: FormData) {
   const a = await requireAdmin();
@@ -135,4 +135,10 @@ export async function buyCreditsAction(packId: string) {
   let url: string;
   try { url = (await startCheckout(db(), HttpPayPal.fromEnv(), actor, packId, baseUrl())).approveUrl; } catch (e) { return fail("/billing", e); }
   redirect(url);
+}
+
+export async function frameworkStatusAction(id: string, status: string) {
+  const a = await requireAdmin();
+  try { await setFrameworkRequestStatus(db(), a, id, status); } catch (e) { return fail("/admin", e); }
+  redirect("/admin?saved=1");
 }

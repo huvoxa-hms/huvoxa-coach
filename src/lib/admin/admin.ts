@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { aiRequests, coachInvites, coachProfiles, coachees, creditLedger, sessions, user } from "@/lib/db/schema";
+import { aiRequests, frameworkRequests, coachInvites, coachProfiles, coachees, creditLedger, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 
 /**
@@ -93,4 +93,24 @@ export async function listCoaches(db: Db, admin: { email: string }, days = 30) {
 export async function listInvites(db: Db, admin: { email: string }) {
   need(admin.email);
   return db.select().from(coachInvites).where(isNull(coachInvites.revokedAt)).orderBy(desc(coachInvites.createdAt));
+}
+
+/** Coaches' requests for an interpretation framework (spec s20). Admin sees the tool name and note, nothing about coachees. */
+export const FRAMEWORK_STATUSES = ["open", "in_progress", "done"] as const;
+
+export async function listFrameworkRequests(db: Db, admin: { email: string }) {
+  need(admin.email);
+  return db
+    .select({ id: frameworkRequests.id, toolName: frameworkRequests.toolName, note: frameworkRequests.note, status: frameworkRequests.status, createdAt: frameworkRequests.createdAt, coachName: user.name })
+    .from(frameworkRequests)
+    .innerJoin(user, eq(user.id, frameworkRequests.coachId))
+    .orderBy(desc(frameworkRequests.createdAt));
+}
+
+export async function setFrameworkRequestStatus(db: Db, admin: { email: string; id: string }, id: string, status: string) {
+  need(admin.email);
+  if (!(FRAMEWORK_STATUSES as readonly string[]).includes(status)) throw new Error("Unknown status");
+  const done = await db.update(frameworkRequests).set({ status }).where(eq(frameworkRequests.id, id)).returning();
+  if (!done[0]) throw new Error("Request not found");
+  await audit(db, { actorId: admin.id, action: "framework_request.status", entity: "framework_request", entityId: id, meta: { status } });
 }

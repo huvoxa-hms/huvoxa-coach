@@ -1,5 +1,5 @@
 {
-  "id": "e15a7be8-c448-4627-9d46-43baa0c5e3e2",
+  "id": "876606b6-7144-4a58-a5d0-fdcbe22f44ac",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -1289,6 +1289,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "coaching_model": {
+          "name": "coaching_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'huvoxa'"
         },
         "created_at": {
           "name": "created_at",

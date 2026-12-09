@@ -1,6 +1,6 @@
 {
-  "id": "6ef6d519-a480-47c0-a8ab-c67040d134d8",
-  "prevId": "e15a7be8-c448-4627-9d46-43baa0c5e3e2",
+  "id": "59c52000-e42f-4c16-b476-7b017f320897",
+  "prevId": "876606b6-7144-4a58-a5d0-fdcbe22f44ac",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1289,6 +1289,13 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "coaching_model": {
+          "name": "coaching_model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'huvoxa'"
         },
         "created_at": {
           "name": "created_at",

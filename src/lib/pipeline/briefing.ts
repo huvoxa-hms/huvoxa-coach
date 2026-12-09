@@ -6,6 +6,7 @@ import {
 import { highlights } from "@/lib/assessments/registry";
 import { resolveAssessment } from "@/lib/library/assessments";
 import { hiddenIds } from "@/lib/library/questions";
+import { lensFor } from "@/lib/model/coaching-models";
 import { proposeLayer, type Layer } from "@/lib/model/layers";
 
 /**
@@ -66,6 +67,7 @@ export async function buildBriefing(db: Db, coachId: string, sessionId: string) 
     commitments: [...open, ...kept].map((x) => ({ trigger: x.trigger, action: x.action, status: x.status })),
     assessmentHighlights,
     keyQuestions,
+    modelLens: lensFor(c.coachingModel, currentLayer),
     boundaryReminder: await boundaryReminder(db, c.id),
   };
 

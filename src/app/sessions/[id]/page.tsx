@@ -33,6 +33,7 @@ type Briefing = {
   commitments: { trigger: string; action: string; status: string }[];
   assessmentHighlights: { assessment: string; scaleName: string; score: number; band: string }[];
   keyQuestions: { id: string; text: string; checkpoint: string }[];
+  modelLens?: { model: string; stages: { label: string; purpose: string; prompts: string[] }[] } | null;
   boundaryReminder: string | null;
 };
 
@@ -110,6 +111,14 @@ function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string;
         <div className="card"><h3>Assessment highlights</h3>{brief.assessmentHighlights.length ? <ul className="clean">{brief.assessmentHighlights.map((h, i) => <li key={i}>{h.scaleName} {h.score} <span className="note">({h.assessment})</span></li>)}</ul> : <p className="note">No assessment imported.</p>}</div>
       </div>
       <div className="card" style={{ marginTop: 12 }}><h3>Questions not to miss</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>
+      {brief.modelLens ? (
+        <div className="card" style={{ marginTop: 12 }}>
+          <h3>{brief.modelLens.model} lens</h3>
+          {brief.modelLens.stages.length === 0 ? <p className="note">{brief.modelLens.model} has no stage for this layer. Use the questions above.</p> : brief.modelLens.stages.map((st) => (
+            <div key={st.label} style={{ marginBottom: 8 }}><b>{st.label}</b> <span className="note">{st.purpose}</span><ul className="clean">{st.prompts.map((p) => <li key={p}>{p}</li>)}</ul></div>
+          ))}
+        </div>
+      ) : null}
       {brief.boundaryReminder ? <div className="alert" style={{ marginTop: 12 }}><b>Boundary reminder.</b> {brief.boundaryReminder}</div> : null}
       {!locked ? (
         <form action={saveNotesAction.bind(null, sessionId)} style={{ marginTop: 12 }}>

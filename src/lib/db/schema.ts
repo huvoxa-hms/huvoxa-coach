@@ -168,6 +168,8 @@ export const coachees = pgTable(
     driversExploredAt: timestamp("drivers_explored_at", { withTimezone: true }),
     /** The coachee said no to supervision sharing (spec s19). Nothing can be shared while this is set. */
     supervisorShareDeclinedAt: timestamp("supervisor_share_declined_at", { withTimezone: true }),
+    /** Coaching model lens (spec s20). "huvoxa" means the four layers alone. */
+    coachingModel: text("coaching_model").notNull().default("huvoxa"),
     createdAt: createdAt(),
     deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

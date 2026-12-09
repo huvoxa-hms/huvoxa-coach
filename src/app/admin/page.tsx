@@ -1,8 +1,8 @@
 import Shell from "@/components/Shell";
 import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { listCoaches, listInvites } from "@/lib/admin/admin";
-import { grantCreditsAction, inviteCoachAction, revokeCoachInviteAction, suspendAction } from "@/app/actions/phase2";
+import { listCoaches, listFrameworkRequests, listInvites } from "@/lib/admin/admin";
+import { frameworkStatusAction, grantCreditsAction, inviteCoachAction, revokeCoachInviteAction, suspendAction } from "@/app/actions/phase2";
 
 export const metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const a = await requireAdmin();
   const { error, saved } = await searchParams;
   const db = getDb();
-  const [coaches, invites] = await Promise.all([listCoaches(db, a), listInvites(db, a)]);
+  const [coaches, invites, requests] = await Promise.all([listCoaches(db, a), listInvites(db, a), listFrameworkRequests(db, a)]);
   return (
     <Shell name={a.name}>
       <h1>Administration</h1>
@@ -30,6 +30,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <tr key={i.id}><td>{i.email}</td><td className="note">{i.startingCredits} credits</td><td>{i.usedAt ? <span className="pill ok">Joined</span> : <span className="pill">Waiting</span>}</td>
             <td><form action={revokeCoachInviteAction.bind(null, i.email)}><button className="btn ghost">Revoke</button></form></td></tr>
         ))}</tbody></table> : null}
+      </div>
+
+      <div className="panel">
+        <h2>Framework requests</h2>
+        {requests.length === 0 ? <p className="note">None.</p> : (
+          <table className="t"><thead><tr><th>Tool</th><th>From</th><th>Note</th><th>Status</th></tr></thead><tbody>
+            {requests.map((r) => (
+              <tr key={r.id}><td>{r.toolName}</td><td className="note">{r.coachName}</td><td className="note">{r.note || "-"}</td>
+                <td>{(["open", "in_progress", "done"] as const).map((st) => r.status === st
+                  ? <span key={st} className="pill ok">{st.replace("_", " ")}</span>
+                  : <form key={st} style={{ display: "inline" }} action={frameworkStatusAction.bind(null, r.id, st)}><button className="btn ghost">{st.replace("_", " ")}</button></form>)}</td></tr>
+            ))}
+          </tbody></table>
+        )}
       </div>
 
       <div className="panel">

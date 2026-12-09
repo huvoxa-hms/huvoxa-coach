@@ -12,7 +12,8 @@ import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction } from "@/app/actions/phase2";
-import { addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
+import { setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <tr key={s.id}><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
           ))}
         </tbody></table>
+      </div>
+
+      <div className="panel">
+        <h2>Coaching model</h2>
+        <p className="note">The four layers always run underneath. A model adds stage prompts to the briefing. Now: {getModel(c.coachingModel).name}. {getModel(c.coachingModel).summary}</p>
+        <form action={setCoachingModelAction.bind(null, id)} className="row">
+          <select name="model" aria-label="Coaching model" defaultValue={c.coachingModel} style={{ width: 240 }}>{COACHING_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+          <button className="btn">Save</button>
+        </form>
       </div>
 
       <div className="grid">
