@@ -125,3 +125,14 @@ export async function saveFeedbackAction(sessionId: string, f: FormData) {
   try { await saveCoacheeFeedback(db(), getCipher(), actor, sessionId, str(f, "text"), f.get("approve") === "on"); } catch (e) { return fail(`/sessions/${sessionId}`, e); }
   redirect(`/sessions/${sessionId}`);
 }
+
+/* ---------- Billing ---------- */
+import { startCheckout } from "@/lib/billing/billing";
+import { HttpPayPal } from "@/lib/billing/paypal";
+
+export async function buyCreditsAction(packId: string) {
+  const { actor } = await requireCoach();
+  let url: string;
+  try { url = (await startCheckout(db(), HttpPayPal.fromEnv(), actor, packId, baseUrl())).approveUrl; } catch (e) { return fail("/billing", e); }
+  redirect(url);
+}

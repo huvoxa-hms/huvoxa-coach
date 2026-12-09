@@ -106,11 +106,14 @@ export async function confirmSpeakersAction(sessionId: string, f: FormData) {
   const { actor } = await requireCoach();
   try {
     const labels: Record<number, "coach" | "coachee"> = {};
+    const voices: Record<number, "coach" | "coachee"> = {};
     for (const [k, v] of f.entries()) {
       const m = /^speaker_(\d+)$/.exec(k);
       if (m && (v === "coach" || v === "coachee")) labels[Number(m[1])] = v;
+      const vm = /^voice_(\d+)$/.exec(k);
+      if (vm && (v === "coach" || v === "coachee")) voices[Number(vm[1])] = v;
     }
-    await confirmSpeakers(pipelineDeps(), actor, sessionId, labels);
+    await confirmSpeakers(pipelineDeps(), actor, sessionId, labels, voices);
   } catch (e) {
     return fail(page(sessionId), e);
   }

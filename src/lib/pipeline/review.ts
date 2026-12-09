@@ -10,6 +10,7 @@ export type ReviewSegment = {
   index: number;
   speaker: RawSegment["speaker"];
   startSec: number;
+  voice?: number;
   /** The draft split into plain parts and flagged parts (which the coach must decide on). */
   parts: { text: string; flagIndex?: number; reason?: string }[];
 };
@@ -32,7 +33,7 @@ export async function getReview(deps: PipelineDeps, actor: Actor, sessionId: str
       pos = f.end;
     });
     if (pos < s.draft.text.length) parts.push({ text: s.draft.text.slice(pos) });
-    return { index, speaker: s.speaker, startSec: s.startSec, parts };
+    return { index, speaker: s.speaker, startSec: s.startSec, voice: s.voice, parts };
   });
   return {
     segments,

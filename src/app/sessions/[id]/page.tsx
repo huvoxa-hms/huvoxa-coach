@@ -149,6 +149,10 @@ async function ReviewPanel({ sessionId }: { sessionId: string }) {
   if (!review) return <div className="panel"><p>Nothing to review.</p></div>;
   const mm = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
   const unknown = review.segments.filter((x) => x.speaker === "unknown");
+  // One question per voice is easier than one per sentence. The sample is already de-identified text.
+  const voices = [...new Set(unknown.filter((u) => u.voice !== undefined).map((u) => u.voice!))].sort().map((voice) => ({
+    voice, sample: unknown.find((u) => u.voice === voice)!.parts.map((p) => p.text).join("").slice(0, 140),
+  }));
   return (
     <div className="panel">
       <h2>Review before it goes to the AI</h2>
@@ -157,14 +161,29 @@ async function ReviewPanel({ sessionId }: { sessionId: string }) {
       {unknown.length > 0 ? (
         <form action={confirmSpeakersAction.bind(null, sessionId)} className="card" style={{ marginBottom: 12 }}>
           <h3>Who spoke?</h3>
-          <p className="note">The app was not sure about {unknown.length} part(s). Confirm each one.</p>
-          {unknown.map((u) => (
-            <div key={u.index} className="row" style={{ margin: "6px 0" }}>
-              <span className="note" style={{ minWidth: 48 }}>{mm(u.startSec)}</span>
-              <span style={{ flex: 1, minWidth: 200 }}>{u.parts.map((p) => p.text).join("")}</span>
-              <select name={`speaker_${u.index}`} aria-label="Speaker" style={{ width: 130 }}><option value="coach">Coach</option><option value="coachee">Coachee</option></select>
-            </div>
-          ))}
+          {voices.length > 0 ? (
+            <>
+              <p className="note">The app hears {voices.length} voice(s) and cannot tell which is you. Check one line of each, then choose.</p>
+              {voices.map((v) => (
+                <div key={v.voice} className="row" style={{ margin: "6px 0" }}>
+                  <span className="note" style={{ minWidth: 70 }}>Voice {v.voice + 1}</span>
+                  <span style={{ flex: 1, minWidth: 200 }}>&ldquo;{v.sample}&rdquo;</span>
+                  <select name={`voice_${v.voice}`} aria-label={`Who is voice ${v.voice + 1}`} style={{ width: 130 }}><option value="coach">Coach</option><option value="coachee">Coachee</option></select>
+                </div>
+              ))}
+            </>
+          ) : (
+            <>
+              <p className="note">The app was not sure about {unknown.length} part(s). Confirm each one.</p>
+              {unknown.map((u) => (
+                <div key={u.index} className="row" style={{ margin: "6px 0" }}>
+                  <span className="note" style={{ minWidth: 48 }}>{mm(u.startSec)}</span>
+                  <span style={{ flex: 1, minWidth: 200 }}>{u.parts.map((p) => p.text).join("")}</span>
+                  <select name={`speaker_${u.index}`} aria-label="Speaker" style={{ width: 130 }}><option value="coach">Coach</option><option value="coachee">Coachee</option></select>
+                </div>
+              ))}
+            </>
+          )}
           <button className="btn ghost">Confirm speakers</button>
         </form>
       ) : null}

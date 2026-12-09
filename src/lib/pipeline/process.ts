@@ -95,11 +95,11 @@ export async function buildDraft(deps: PipelineDeps, coacheeId: string, sessionI
 }
 
 /** The coach confirms who spoke where the app was not sure, then the draft is rebuilt. */
-export async function confirmSpeakers(deps: PipelineDeps, actor: Actor, sessionId: string, labels: Record<number, "coach" | "coachee">) {
+export async function confirmSpeakers(deps: PipelineDeps, actor: Actor, sessionId: string, labels: Record<number, "coach" | "coachee">, voiceLabels: Record<number, "coach" | "coachee"> = {}) {
   const s = await requireOwnSession(deps.db, actor, sessionId);
   const [t] = await deps.db.select().from(transcripts).where(eq(transcripts.sessionId, sessionId)).limit(1);
   if (!t?.rawEnc) throw new Error("The raw transcript is no longer available");
-  const segs = deps.cipher.decryptJson<RawSegment[]>(t.rawEnc).map((seg, i) => (labels[i] ? { ...seg, speaker: labels[i]! } : seg));
+  const segs = deps.cipher.decryptJson<RawSegment[]>(t.rawEnc).map((seg, i) => (labels[i] ? { ...seg, speaker: labels[i]! } : seg.voice !== undefined && voiceLabels[seg.voice] ? { ...seg, speaker: voiceLabels[seg.voice]! } : seg));
   await deps.db.update(transcripts).set({ rawEnc: deps.cipher.encryptJson(segs), speakerLabelsConfirmed: true }).where(eq(transcripts.sessionId, sessionId));
   await audit(deps.db, { actorId: actor.userId, action: "speakers.confirmed", entity: "session", entityId: sessionId, coacheeId: s.coacheeId });
   return buildDraft(deps, s.coacheeId, sessionId, segs);

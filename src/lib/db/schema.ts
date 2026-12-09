@@ -585,3 +585,24 @@ export const coacheeFeedback = pgTable("coachee_feedback", {
   approvedAt: timestamp("approved_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/* ---------- Payments (PayPal) ---------- */
+
+/** One row per PayPal order. Credits are added exactly once, when the row moves from "created" to "completed". */
+export const payments = pgTable(
+  "payments",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    paypalOrderId: text("paypal_order_id").notNull().unique(),
+    packId: text("pack_id").notNull(),
+    credits: integer("credits").notNull(),
+    amountMinor: integer("amount_minor").notNull(), // in cents or the smallest unit of the currency
+    currency: text("currency").notNull(),
+    status: text("status").notNull().default("created"), // created | completed | failed
+    captureId: text("capture_id"),
+    createdAt: createdAt(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [index("payments_coach_idx").on(t.coachId)],
+);

@@ -301,6 +301,21 @@ CREATE TABLE "missed_items" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "payments" (
+	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
+	"coach_id" text NOT NULL,
+	"paypal_order_id" text NOT NULL,
+	"pack_id" text NOT NULL,
+	"credits" integer NOT NULL,
+	"amount_minor" integer NOT NULL,
+	"currency" text NOT NULL,
+	"status" text DEFAULT 'created' NOT NULL,
+	"capture_id" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"completed_at" timestamp with time zone,
+	CONSTRAINT "payments_paypal_order_id_unique" UNIQUE("paypal_order_id")
+);
+--> statement-breakpoint
 CREATE TABLE "questions" (
 	"id" text PRIMARY KEY DEFAULT gen_random_uuid()::text NOT NULL,
 	"layer" "layer" NOT NULL,
@@ -457,6 +472,7 @@ ALTER TABLE "jobs" ADD CONSTRAINT "jobs_coach_id_user_id_fk" FOREIGN KEY ("coach
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "missed_items" ADD CONSTRAINT "missed_items_coachee_id_coachees_id_fk" FOREIGN KEY ("coachee_id") REFERENCES "public"."coachees"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "missed_items" ADD CONSTRAINT "missed_items_source_session_id_sessions_id_fk" FOREIGN KEY ("source_session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "payments" ADD CONSTRAINT "payments_coach_id_user_id_fk" FOREIGN KEY ("coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "questions" ADD CONSTRAINT "questions_owner_coach_id_user_id_fk" FOREIGN KEY ("owner_coach_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "recordings" ADD CONSTRAINT "recordings_session_id_sessions_id_fk" FOREIGN KEY ("session_id") REFERENCES "public"."sessions"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -481,6 +497,7 @@ CREATE INDEX "consents_coachee_idx" ON "consents" USING btree ("coachee_id");-->
 CREATE INDEX "credit_ledger_coach_idx" ON "credit_ledger" USING btree ("coach_id");--> statement-breakpoint
 CREATE INDEX "jobs_due_idx" ON "jobs" USING btree ("status","run_after");--> statement-breakpoint
 CREATE INDEX "missed_open_idx" ON "missed_items" USING btree ("coachee_id","resolved_in_session_id");--> statement-breakpoint
+CREATE INDEX "payments_coach_idx" ON "payments" USING btree ("coach_id");--> statement-breakpoint
 CREATE INDEX "questions_layer_idx" ON "questions" USING btree ("layer");--> statement-breakpoint
 CREATE INDEX "recordings_due_idx" ON "recordings" USING btree ("delete_due_at");--> statement-breakpoint
 CREATE INDEX "sessions_coachee_idx" ON "sessions" USING btree ("coachee_id");--> statement-breakpoint

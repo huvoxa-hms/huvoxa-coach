@@ -13,6 +13,8 @@ Coaching app for the four-layer model (Relationship, Insight, Change, Transfer).
 - Supervisor role: invite, confidentiality agreement, item-by-item sharing (de-identified), withdraw at any time, supervision pack
 - Administration (/admin, emails in ADMIN_EMAILS): invite coaches, starting credits, credit adjustments with a ledger, suspend, usage counts (never content)
 - Coachee page (/me/link): goal, experiments, approved feedback, private notes, topics for the next session, send-to-coach choice
+- Credits by PayPal (/billing): pack purchase, capture with amount check, webhook backup, ledger. Placeholder prices until you set CREDIT_PACKS
+- Transcription adapter for Deepgram (always opted out of model improvement), speaker confirmation once per voice
 - Privacy controls: encrypted identity vault, de-identified-only AI gateway, audio deleted right after transcription (24h backstop), append-only audit log, coachee deletion cascade
 
 ## Run locally
@@ -30,14 +32,17 @@ Checks: `npm run typecheck`, `npm test`, `npm run build`.
 4. `SIGNUP_ALLOWLIST` and `ADMIN_EMAILS`: your own email in both. Sign up once, then invite other coaches from /admin.
 5. `CRON_SECRET`: any long random string. The cron in vercel.json calls the audio sweep every 30 minutes.
 6. `CRON_SECRET` also protects /api/cron/jobs (per-minute worker).
-7. Resend: verify huvoxa.io, set `RESEND_API_KEY`.
+7. PayPal: create a REST app (sandbox first), set `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, add a webhook for PAYMENT.CAPTURE.COMPLETED pointing at /api/paypal/webhook and set `PAYPAL_WEBHOOK_ID`. Set real prices with `CREDIT_PACKS`.
+8. Transcription: set `TRANSCRIPTION_PROVIDER=deepgram` and `DEEPGRAM_API_KEY`. Test with a real two-person sample before use.
+9. Resend: verify huvoxa.io, set `RESEND_API_KEY`.
 
 ## Known gaps and decisions to confirm
-- Transcription is a mock provider. A real provider must be chosen (spec s24). Nothing real is transcribed until then.
+- Transcription: Deepgram adapter exists but is untested against the live service. Mock is the default.
 - The job worker runs from a per-minute cron (needs a Vercel plan that allows it) and also right after each recording ends.
 - Supervisor shares cover results only. De-identified transcript extracts are not shareable yet.
 - Coachee page has no voice reflections yet (needs the transcription provider) and no push notifications. It is a private web page, not an installed app.
-- Credits have no payment provider. Administrators top them up by hand.
+- PayPal and Deepgram adapters are written from their public documentation and tested with fakes only. Run them in sandbox with a real key before launch.
+- Credit prices are placeholders.
 - Raw transcript is purged after analysis (my design choice: confirm).
 - Voice-profile enrolment (coach vs coachee) is schema and interface only.
 - Derailer 360 plug-in is not built.

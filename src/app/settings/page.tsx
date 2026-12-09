@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </div>
           {!status.ok ? <div className="alert" role="alert" style={{ marginTop: 12 }}>{status.warnings.join(" ")}</div> : null}
           <p className="note">This must be a developer API key. A normal chat login cannot be used. The key is stored encrypted and never shown in full again.</p>
-          <div className="row" style={{ marginTop: 12 }}><button className="btn">Save</button><span className="note">Credits: {p?.creditsBalance ?? 0}</span></div>
+          <div className="row" style={{ marginTop: 12 }}><button className="btn">Save</button><span className="note">Credits: {p?.creditsBalance ?? 0} <a href="/billing">Buy credits</a></span></div>
         </form>
       </div>
 
