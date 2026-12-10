@@ -19,6 +19,7 @@ const I = {
   today: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5" /></svg>,
   people: <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M16 4.6a3.5 3.5 0 010 6.8M18.5 14.8c1.8.7 3 2.3 3.3 5.2" /></svg>,
   insights: <svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
+  assess: <svg viewBox="0 0 24 24"><path d="M9 4h6M9 4a2 2 0 00-2 2v1h10V6a2 2 0 00-2-2M7 7H6a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-1" /><path d="M8.5 14l2.2 2.2 4.3-4.6" /></svg>,
   resources: <svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5z" /><path d="M4 20.5A2.5 2.5 0 006.5 23H20" /></svg>,
   practice: <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" /></svg>,
   settings: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
@@ -38,7 +39,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
     unread = rows.length;
   }
   const MATCH: Record<string, string[]> = {
-    today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], resources: ["/resources"],
+    today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], team: ["/team"], admin: ["/admin"],
   };
   void active;
@@ -55,6 +56,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             {link("/dashboard", "Today", I.today, "today")}
             {link("/coachees", "Coachees", I.people, "coachees", unread)}
             {link("/insights", "Insights", I.insights, "insights")}
+            {link("/assessments", "Assessments", I.assess, "assessments")}
             {link("/resources", "Resources", I.resources, "resources")}
             <div className="navgroup">My practice</div>
             {link("/practice", "Grow as a coach", I.practice, "practice")}

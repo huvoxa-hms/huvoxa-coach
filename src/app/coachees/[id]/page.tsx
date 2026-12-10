@@ -182,7 +182,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "insights" ? (
         <>
-          <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens.</p></div>
+          <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
       <QuestionnairePanel coacheeId={id} data={qdata} />
       <div className="panel">
         <h2>Assessments</h2>

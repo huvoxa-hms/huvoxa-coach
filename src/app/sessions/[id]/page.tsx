@@ -68,6 +68,28 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <h1>Session {s.number}</h1>
         <span className="pill">{s.status.replace("_", " ")}</span>
       </div>
+      {(() => {
+        const J = ["Prepare", "Consent", "Record", "Review", "Follow up"];
+        const at: Record<string, number> = { planned: 0, briefed: 1, consented: 2, recording: 2, processing: 3, awaiting_approval: 3, analysed: 4, closed: 4, notes_only: 4 };
+        const now = at[s.status] ?? 0;
+        const NEXT: Record<string, string> = {
+          planned: "Build the briefing so you walk in prepared.",
+          briefed: "Show your coachee the consent code. Nothing is recorded until they agree on their phone.",
+          consented: "Press record when you both are ready.",
+          recording: "Recording. Press stop when the session ends.",
+          processing: "The transcript is being made. This page updates itself.",
+          awaiting_approval: "Check the speakers and names, then approve the analysis.",
+          analysed: "Read the debrief, then share feedback and next steps with your coachee.",
+          closed: "Done. Your coachee can see what you shared.",
+          notes_only: "Not recorded. Add your notes and plan the follow-up.",
+        };
+        return (
+          <div className="panel" style={{ padding: "16px 20px" }}>
+            <div className="steps">{J.map((k, i) => <div key={k} className={`step ${i < now ? "done" : i === now ? "now" : ""}`}><i>{i < now ? "✓" : i + 1}</i>{k}</div>)}</div>
+            <p className="lead" style={{ margin: "12px 0 0", textAlign: "center" }}><b>Now:</b> {NEXT[s.status] ?? ""}</p>
+          </div>
+        );
+      })()}
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
 
       {topics.length ? <div className="panel"><h2>What the coachee wants to bring</h2><ul className="clean">{topics.map((t) => <li key={t.id}>{t.text}</li>)}</ul></div> : null}
@@ -79,7 +101,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
 
       {s.status === "briefed" ? (
-        <div className="panel"><span className="eyebrow">Step 2 of 4 · Consent</span><h2>Ask your coachee to scan</h2>
+        <div className="panel"><span className="eyebrow">Step 2 · Consent</span><h2>Ask your coachee to scan</h2>
           {pair ? (
             <SessionConsent svg={pair.svg} inviteId={pair.inviteId} link={pair.link} startSession={usePortalConsentAction.bind(null, id)} startedByCoachee={pair.already} />
           ) : onFile ? (
