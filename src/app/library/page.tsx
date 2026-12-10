@@ -1,92 +1,66 @@
-import Shell from "@/components/Shell";
-import { requireCoach } from "@/lib/auth/session";
-import { getDb } from "@/lib/db";
-import { listLibrary } from "@/lib/library/questions";
-import { listCustom } from "@/lib/library/assessments";
-import { CHECKPOINTS, LAYERS, LAYER_LABEL } from "@/lib/model/layers";
-import { addQuestionAction, createAssessmentAction, deleteAssessmentAction, deleteQuestionAction, requestFrameworkAction, toggleQuestionAction } from "@/app/actions/library";
+import Link from "next/link";
+import MkShell from "@/components/mk/MkShell";
+import Reveal from "@/components/mk/Reveal";
+import LibraryShowcase from "@/components/mk/LibraryShowcase";
+import { CATALOGUE } from "@/lib/assessments/catalogue";
+import { ACTIVITIES } from "@/lib/model/activities";
+import { COACHING_MODELS } from "@/lib/model/coaching-models";
+import { SESSION_FLOW } from "@/lib/model/coaching-types";
 
-export const metadata = { title: "Library" };
-export const dynamic = "force-dynamic";
+export const metadata = { title: "The library", description: "Questionnaires, assessments, activities and coaching models, built in and ready to use.", robots: { index: true, follow: true } };
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string; requested?: string }> }) {
-  const { actor, name } = await requireCoach();
-  const { error, saved, requested } = await searchParams;
-  const db = getDb();
-  const qs = await listLibrary(db, actor);
-  const custom = await listCustom(db, actor.userId);
+export default function Page() {
+  const qs = CATALOGUE.filter((c) => c.kind === "questionnaire");
+  const tools = CATALOGUE.filter((c) => c.kind === "assessment");
+  const three = CATALOGUE.filter((c) => c.kind === "360");
   return (
-    <Shell name={name}>
-      <h1>Library</h1>
-      <p className="note">Your questions and assessments. Only you see what you add. Also: <a href="/models">your own coaching models</a>.</p>
-      {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
-      {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
-      {requested ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Request sent.</div> : null}
+    <MkShell>
+      <section className="mk-hero" style={{ paddingBottom: 10 }}>
+        <div className="mk-w" style={{ gridTemplateColumns: "1fr" }}>
+          <Reveal><span className="mk-eyebrow">The library</span><h1>Everything you reach for, <em>already in the box.</em></h1>
+            <p className="mk-lead">{qs.length} questionnaires, results from {tools.length} assessments, a 360 round, {ACTIVITIES.length} activities, {COACHING_MODELS.length} coaching models and a session flow. Open any session with the right tool in hand.</p></Reveal>
+        </div>
+      </section>
 
-      <div className="panel" style={{ marginTop: 16 }}>
-        <h2>Add a question</h2>
-        <form action={addQuestionAction}>
-          <label className="f" htmlFor="layer">Layer</label>
-          <select id="layer" name="layer">{LAYERS.map((l) => <option key={l} value={l}>{LAYER_LABEL[l]}</option>)}</select>
-          <label className="f" htmlFor="checkpoint">Checkpoint</label>
-          <select id="checkpoint" name="checkpoint">{LAYERS.flatMap((l) => CHECKPOINTS[l].map((c) => <option key={`${l}-${c}`} value={c}>{LAYER_LABEL[l]}: {c}</option>))}</select>
-          <p className="note">The checkpoint must belong to the layer you chose.</p>
-          <label className="f" htmlFor="text">Question</label><textarea id="text" name="text" required />
-          <label className="f" htmlFor="intent">What is it for?</label><input id="intent" name="intent" required />
-          <button className="btn" type="submit">Add question</button>
-        </form>
-      </div>
+      <section className="mk-sec">
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Questionnaires</span><h2>Sent to their phone. Read in seconds.</h2></Reveal>
+          <Reveal delay={100}><div style={{ marginTop: 22 }}><LibraryShowcase items={qs} /></div></Reveal>
+        </div>
+      </section>
 
-      <div className="panel">
-        <h2>Questions</h2>
-        {LAYERS.map((l) => {
-          const rows = qs.filter((x) => x.layer === l);
-          return (
-            <div key={l} style={{ marginBottom: 12 }}>
-              <h3>{LAYER_LABEL[l]}</h3>
-              {rows.length === 0 ? <p className="note">None.</p> : null}
-              <ul className="clean">
-                {rows.map((x) => (
-                  <li key={x.id} style={{ opacity: x.active ? 1 : 0.5 }}>
-                    {x.text} <span className="pill">{x.checkpoint}</span> {x.own ? <span className="pill">yours</span> : null}
-                    <form style={{ display: "inline" }} action={toggleQuestionAction.bind(null, x.id, x.active)}><button className="btn ghost" type="submit">{x.active ? "Hide" : "Show"}</button></form>
-                    {x.own ? <form style={{ display: "inline" }} action={deleteQuestionAction.bind(null, x.id)}><button className="btn ghost" type="submit">Delete</button></form> : null}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
+      <section className="mk-sec" style={{ background: "rgba(74,210,228,.04)", borderBlock: "1px solid var(--line)" }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Assessments</span><h2>Bring in what you already use.</h2><p className="mk-lead">Upload the report or type the scores. They sit beside the coaching, with a chart, a reading and the questions to ask. Repeat them to show change.</p></Reveal>
+          <div className="mk-grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(230px,1fr))" }}>
+            {[...tools, ...three].map((t, i) => <Reveal key={t.id} delay={(i % 4) * 60}><div className="mk-tile" style={{ borderTop: `3px solid ${t.tint}` }}><span className="tag">{t.category}</span><h3>{t.name}</h3><p>{t.blurb}</p></div></Reveal>)}
+          </div>
+        </div>
+      </section>
 
-      <div className="panel">
-        <h2>Add your own assessment</h2>
-        <p className="note">Scores per scale, 0 to 100. Until an interpretation framework is reviewed and approved you see raw scores only, with no AI interpretation.</p>
-        <form action={createAssessmentAction}>
-          <label className="f" htmlFor="name">Name</label><input id="name" name="name" required />
-          <label className="f" htmlFor="publisher">Publisher</label><input id="publisher" name="publisher" />
-          <label className="f" htmlFor="scales">Scales (commas or new lines)</label><textarea id="scales" name="scales" required />
-          <button className="btn" type="submit">Add assessment</button>
-        </form>
-        {custom.length > 0 ? (
-          <ul className="clean" style={{ marginTop: 12 }}>
-            {custom.map((a) => (
-              <li key={a.id}>{a.name} <span className="pill">{a.scales.length} scales</span> <span className="pill">raw scores only</span>
-                <form style={{ display: "inline" }} action={deleteAssessmentAction.bind(null, a.id)}><button className="btn ghost" type="submit">Remove</button></form></li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      <section className="mk-sec">
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Between sessions</span><h2>{ACTIVITIES.length} activities that make the thinking stick.</h2></Reveal>
+          <div className="mk-grid" style={{ gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))" }}>
+            {ACTIVITIES.map((a, i) => <Reveal key={a.id} delay={(i % 4) * 60}><div className="mk-tile"><span className="tag">{a.minutes} min · {a.focus}</span><h3>{a.title}</h3><p>{a.instructions.length > 130 ? a.instructions.slice(0, 127) + "…" : a.instructions}</p></div></Reveal>)}
+          </div>
+        </div>
+      </section>
 
-      <div className="panel">
-        <h2>Ask for an interpretation framework</h2>
-        <p className="note">Tell the developer which tool you want interpreted. It is reviewed by a qualified person before any interpretation is shown.</p>
-        <form action={requestFrameworkAction}>
-          <label className="f" htmlFor="toolName">Tool</label><input id="toolName" name="toolName" required />
-          <label className="f" htmlFor="note">Note</label><textarea id="note" name="note" />
-          <button className="btn" type="submit">Send request</button>
-        </form>
-      </div>
-    </Shell>
+      <section className="mk-sec" style={{ background: "rgba(74,210,228,.04)", borderBlock: "1px solid var(--line)" }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Models and flow</span><h2>Coach your way.</h2></Reveal>
+          <div className="mk-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))" }}>
+            {COACHING_MODELS.map((m, i) => <Reveal key={m.id} delay={i * 60}><div className="mk-tile"><span className="tag">Model</span><h3>{m.name}</h3><p>{m.summary}</p></div></Reveal>)}
+          </div>
+          <Reveal><h3 style={{ marginTop: 40 }}>A session, step by step</h3>
+            <div className="mk-grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))" }}>
+              {SESSION_FLOW.map((s) => <div key={s.step} className="mk-tile"><span className="tag">{s.step}</span><p>{s.detail}</p></div>)}
+            </div></Reveal>
+        </div>
+      </section>
+
+      <div className="mk-w"><Reveal><div className="mk-cta-band"><h2>All of it, from day one.</h2><p>Every coach gets the whole library.</p><div className="mk-btns" style={{ justifyContent: "center" }}><Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link></div></div></Reveal></div>
+    </MkShell>
   );
 }
