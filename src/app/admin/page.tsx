@@ -17,6 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell name={a.name}>
       <h1>Administration</h1>
+      <p className="note"><a href="/admin/checks">Check connections to outside services</a></p>
       <p className="lead">Coaches, credits and usage. You see counts only, never coachee or session content.</p>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {saved ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
