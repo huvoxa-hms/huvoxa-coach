@@ -6,7 +6,7 @@ import MatrixFace, { type FaceLive } from "./MatrixFace";
  * The practice partner's face: a fine field of about ten thousand soft dots. The face is suggested, not drawn.
  * Eyes, nose and mouth are only gentle changes in how bright and how large the dots are, so it reads as a presence
  * rather than a cartoon. The voice moves the lower face in four bands. Listening, thinking and resting each move differently.
- * Plain WebGL, no library. If the device cannot run it, the coarser dot face is shown instead.
+ * Plain WebGL, no library. Only a device with no WebGL at all falls back to the older, coarser dot face.
  */
 const COLS = 88, ROWS = 110;
 
@@ -74,6 +74,8 @@ type Props = { live: MutableRefObject<FaceLive>; mood?: string; label: string };
 export default function DotFace({ live, mood = "neutral", label }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [fallback, setFallback] = useState(false);
+  const moodRef = useRef(mood);
+  moodRef.current = mood;
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
     const gl = cv.getContext("webgl", { alpha: false, antialias: false });
@@ -90,10 +92,6 @@ export default function DotFace({ live, mood = "neutral", label }: Props) {
       const u = { t: U("u_t"), cell: U("u_cell"), listen: U("u_listen"), think: U("u_think"), breath: U("u_breath"), jit: U("u_jit"), blink: U("u_blink"), warm: U("u_warm"), open: U("u_open"), bands: U("u_bands") };
       gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.clearColor(0.024, 0.035, 0.075, 1);
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      // Mood changes how it moves, never what it says.
-      const jit = mood === "anxious" ? 2.4 : mood === "resistant" ? 0.55 : mood === "supportive" ? 0.8 : 1;
-      const warm = mood === "resistant" ? 1 : mood === "anxious" ? 0.6 : 0;
-      const breath = mood === "resistant" ? 0.5 : 1;
       let cell = 4;
       const fit = () => { const dpr = Math.min(window.devicePixelRatio || 1, 2); const r = cv.getBoundingClientRect(); const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr)); cv.width = w; cv.height = h; cell = Math.min(w / COLS, h / ROWS); gl.viewport(0, 0, w, h); };
       fit(); const ro = new ResizeObserver(fit); ro.observe(cv);
@@ -110,6 +108,11 @@ export default function DotFace({ live, mood = "neutral", label }: Props) {
         st.listen = ease(st.listen, mode === "listening" ? Math.min(1, level * 3) : 0, dt);
         st.think = ease(st.think, mode === "thinking" ? 1 : 0, dt);
         st.nextBlink -= dt; if (st.nextBlink <= 0) { st.blink = 0.15; st.nextBlink = 2.5 + Math.random() * 4; } st.blink = Math.max(0, st.blink - dt);
+        // Mood changes how it moves, never what it says. Read every frame, so changing it needs no restart.
+        const m = moodRef.current;
+        const jit = m === "anxious" ? 2.4 : m === "resistant" ? 0.55 : m === "supportive" ? 0.8 : 1;
+        const warm = m === "resistant" ? 1 : m === "anxious" ? 0.6 : 0;
+        const breath = m === "resistant" ? 0.5 : 1;
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(u.t, reduce ? 0 : t); gl.uniform1f(u.cell, cell);
         gl.uniform1f(u.listen, st.listen); gl.uniform1f(u.think, st.think); gl.uniform1f(u.breath, breath); gl.uniform1f(u.jit, jit);
@@ -119,9 +122,9 @@ export default function DotFace({ live, mood = "neutral", label }: Props) {
         raf = requestAnimationFrame(draw);
       };
       raf = requestAnimationFrame(draw);
-      return () => { cancelAnimationFrame(raf); ro.disconnect(); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
+      return () => { cancelAnimationFrame(raf); ro.disconnect(); };
     } catch (e) { console.error("Dot face failed, using the coarse dot face", e); setFallback(true); }
-  }, [live, mood]);
+  }, [live]);
   if (fallback) return <MatrixFace live={live} mood={mood} label={label} />;
   return <canvas ref={ref} role="img" aria-label={label} style={{ width: "100%", height: "100%", display: "block" }} />;
 }
