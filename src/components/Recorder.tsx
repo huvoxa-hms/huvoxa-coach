@@ -75,6 +75,37 @@ export default function Recorder({ sessionId, start, finish }: Props) {
     }
   }
 
+  /** Upload a recording made elsewhere (phone, Teams, Zoom). Same path as live recording: temporary store, transcribe, delete. */
+  async function uploadFile(file: File) {
+    setMsg(null);
+    if (!file.type.startsWith("audio/") && !file.type.startsWith("video/")) {
+      setPhase("error");
+      return setMsg("Choose an audio file (mp3, m4a, wav, webm) or a video recording.");
+    }
+    if (file.size > 500 * 1024 * 1024) {
+      setPhase("error");
+      return setMsg("That file is over 500 MB. Export the audio only and try again.");
+    }
+    setPhase("working");
+    const r = await start(sessionId);
+    if (!r.uploadUrl) {
+      setPhase("error");
+      return setMsg(r.error ?? "Could not start the upload");
+    }
+    uploadUrl.current = r.uploadUrl;
+    try {
+      // The storage address is signed for one content type. The transcriber detects the real format from the audio itself.
+      const put = await fetch(r.uploadUrl, { method: "PUT", headers: { "Content-Type": "audio/webm" }, body: file });
+      if (!put.ok) throw new Error("The upload failed. Check your connection and the storage settings.");
+      const res = await finish(sessionId, file.size, []);
+      if (!res.ok) throw new Error(res.error ?? "Processing failed");
+      router.refresh();
+    } catch (e) {
+      setPhase("error");
+      setMsg((e as Error).message);
+    }
+  }
+
   function stop() {
     if (timer.current) clearInterval(timer.current);
     rec.current?.stop();
@@ -94,8 +125,14 @@ export default function Recorder({ sessionId, start, finish }: Props) {
     return (
       <div>
         {msg ? <div className="alert bad" role="alert">{msg}</div> : null}
-        <button className="btn" onClick={begin}>Start recording</button>
-        <p className="note">Uses this device&apos;s microphone. Keep this tab open until the session ends and processing finishes.</p>
+        <div className="row">
+          <button className="btn" onClick={begin}>Start recording</button>
+          <label className="btn ghost" style={{ cursor: "pointer" }}>
+            Upload a recording
+            <input type="file" accept="audio/*,video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadFile(f); e.target.value = ""; }} />
+          </label>
+        </div>
+        <p className="note">Uses this device&apos;s microphone. Keep this tab open until the session ends and processing finishes. Already have a recording? Upload it instead. The file is deleted after transcription, the same as a live recording.</p>
       </div>
     );
   }
