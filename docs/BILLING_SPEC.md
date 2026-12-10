@@ -15,3 +15,14 @@ Design notes (my proposal, not yet agreed):
 - Invoices are immutable encrypted snapshots; printable page (print or save as PDF). Statements are generated on demand and printable.
 - Coachee invoice-to details stored encrypted.
 - New menu item: Billings (under Menu on phones).
+
+## Decisions (10 Dec 2026, later)
+- The coach sets their own price per session. There is no default rate from us. The coach runs their own business.
+- Invoices are always emailed (PDF attached or inline), never printed. Build "send invoice by email" to the invoice-to address, with a copy to the coach. Statements can be emailed the same way.
+- Huvoxa itself only sets credit costs.
+
+## Huvoxa pricing plan to design (separate from coach billing)
+- Subscription per coachee seat, with volume discounts (more seats, lower price per seat).
+- Credits are an extra fee, topped up any time, and are used for AI features only.
+- Credit purchases come with an emailed invoice if the buyer wants one.
+- Prices not yet set by Debri.
