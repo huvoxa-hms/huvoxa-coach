@@ -120,6 +120,13 @@
       "when": 1796893181584,
       "tag": "0016_fearless_queen_noir",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796901691681,
+      "tag": "0017_useful_paper_doll",
+      "breakpoints": true
     }
   ]
 }

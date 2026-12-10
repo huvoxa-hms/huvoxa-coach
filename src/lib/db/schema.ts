@@ -812,7 +812,15 @@ export const sponsorLinks = pgTable("sponsor_links", {
   coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
   coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
-  coacheeAgreedAt: timestamp("coachee_agreed_at", { withTimezone: true }).notNull(),
+  coacheeAgreedAt: timestamp("coachee_agreed_at", { withTimezone: true }),
+  /** Sections the coach asked to share, and the ones the coachee approved. Nothing is shown to the sponsor outside "approved". */
+  sections: jsonb("sections").$type<string[]>().notNull().default([]),
+  approved: jsonb("approved").$type<string[]>().notNull().default([]),
+  /** awaiting (coachee has not answered) | active | declined | stopped (coachee withdrew) */
+  status: text("status").notNull().default("awaiting"),
+  /** Coach-written themes, encrypted. Shown to the coachee before they decide. */
+  themesEnc: text("themes_enc"),
+  respondedAt: timestamp("responded_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   createdAt: createdAt(),

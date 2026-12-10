@@ -10,7 +10,7 @@ import { contactsConfigured, getContacts, looksLikeEmail } from "@/lib/contacts/
 import { threesixtyRaters } from "@/lib/db/schema";
 import { sha256Hex } from "@/lib/security/crypto";
 import { eq } from "drizzle-orm";
-import { createSponsorLink, revokeSponsorLinks } from "@/lib/sponsor/service";
+import { createSponsorLink, revokeSponsorLinks, respondToSponsorRequest, stopSponsorSharing } from "@/lib/sponsor/service";
 
 /** Email is a convenience: the link is always shown on screen too, so a failed send never blocks the work. The address is used once and not stored. */
 async function trySend(m: { to: string; subject: string; text: string }) {
@@ -323,10 +323,17 @@ export async function completeActivityAction(token: string, id: string, f: FormD
 export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   let token: string;
-  try { token = (await createSponsorLink(db(), actor, coacheeId, f.get("agreed") === "on")).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  const to = str(f, "email");
-  const sent = to ? await trySend({ to, subject: "Coaching progress summary", text: `A coaching progress summary has been shared with you, with the coachee's agreement. It shows the goal and activity counts only, no session content.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/s/${token}\n\nThe link works for 60 days.` }) : false;
-  redirect(`/coachees/${coacheeId}?tab=connect&sponsor=${token}${sent ? "&emailed=1" : ""}`);
+  try { token = (await createSponsorLink(db(), getCipher(), actor, coacheeId, { sections: f.getAll("section").map(String), themes: str(f, "themes") })).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}?tab=connect&sponsor=${token}`);
+}
+export async function respondSponsorRequestAction(token: string, linkId: string, f: FormData) {
+  const decline = f.get("decision") === "decline";
+  try { await respondToSponsorRequest(db(), token, linkId, decline ? [] : f.getAll("section").map(String)); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}?tab=home&done=sponsor`);
+}
+export async function stopSponsorSharingAction(token: string) {
+  try { await stopSponsorSharing(db(), token); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}?tab=home&done=sponsor`);
 }
 export async function revokeSponsorLinksAction(coacheeId: string) {
   const { actor } = await requireCoach();

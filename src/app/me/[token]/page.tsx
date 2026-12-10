@@ -1,4 +1,6 @@
 import InstallGuide from "@/components/InstallGuide";
+import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
+import { respondSponsorRequestAction, stopSponsorSharingAction } from "@/app/actions/phase2";
 import Avatar from "@/components/Avatar";
 import PhotoPicker from "@/components/PhotoPicker";
 import { photoOf } from "@/lib/photo/service";
@@ -44,6 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const myPhoto = (await openAccess(getDb(), token).then((o) => (o ? photoOf(getCipher(), o.coachee) : null)).catch(() => null));
   const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
+  const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
   const TABS = [["home", "Home"], ["learn", "Learn"], ["practice", "Practice"], ["messages", "Messages"], ["notes", "Notes"]] as const;
@@ -75,12 +78,40 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
-      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Thank you. Your answers are with your coach.</div> : null}
+      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : "Thank you. Your answers are with your coach."}</div> : null}
       <details className="panel"><summary style={{ cursor: "pointer", fontWeight: 600 }}>Keep this on your phone</summary><div style={{ marginTop: 12 }}><InstallGuide who="coachee" /></div></details>
       <nav className="tabs" aria-label="Sections">{TABS.map(([k, t]) => <Link key={k} href={`${base}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}</Link>)}</nav>
 
       {tab === "home" ? (
         <>
+      {sponsorAsk?.request ? (
+        <div className="panel" id="sharing"><span className="eyebrow">Your choice</span><h2>Your coach asks to share a progress report</h2>
+          <p className="note">It would go to the person sponsoring your coaching. It never holds what you say in sessions, your notes, your assessments or your messages. You choose each part. Nothing is shared unless you tick it, and you can stop at any time.</p>
+          <form action={respondSponsorRequestAction.bind(null, token, sponsorAsk.request.id)}>
+            {SECTIONS.filter((x) => sponsorAsk.request!.sections.includes(x.key)).map((x) => (
+              <label key={x.key} className="f" style={{ display: "block", margin: "10px 0" }}>
+                <input type="checkbox" name="section" value={x.key} /> <b>{x.title}</b>
+                <div className="note" style={{ marginLeft: 22 }}>{x.blurb}</div>
+                <div style={{ marginLeft: 22, marginTop: 4 }}>
+                  {x.key === "goal" ? <span>This would say: {sponsorAsk.preview.goal ?? "no goal yet"}</span> : null}
+                  {x.key === "confidence" ? <span>This would show {sponsorAsk.preview.confidence.length} rating{sponsorAsk.preview.confidence.length === 1 ? "" : "s"}{sponsorAsk.preview.confidence.length ? `, latest ${sponsorAsk.preview.confidence[sponsorAsk.preview.confidence.length - 1]!.rating} out of 10` : ""}.</span> : null}
+                  {x.key === "sessions" ? <span>This would say: {sponsorAsk.preview.sessionsHeld} sessions held.</span> : null}
+                  {x.key === "experiments" ? <span>This would say: {sponsorAsk.preview.experiments.kept} kept, {sponsorAsk.preview.experiments.notKept} not kept, {sponsorAsk.preview.experiments.open} open.</span> : null}
+                  {x.key === "activities" ? <span>This would say: {sponsorAsk.preview.activities.done} of {sponsorAsk.preview.activities.total} done.</span> : null}
+                  {x.key === "themes" ? <span>Your coach wrote: &ldquo;{sponsorAsk.preview.themes ?? ""}&rdquo;</span> : null}
+                </div>
+              </label>
+            ))}
+            <div className="row"><button className="btn" name="decision" value="approve">Share the parts I ticked</button><button className="btn ghost" name="decision" value="decline">Do not share anything</button></div>
+          </form>
+        </div>
+      ) : null}
+      {sponsorAsk?.sharing.length ? (
+        <div className="panel"><h2>What you are sharing</h2>
+          <p className="note">A progress report is visible to your sponsor: {SECTIONS.filter((x) => sponsorAsk.sharing.some((l) => l.approved.includes(x.key))).map((x) => x.title.toLowerCase()).join(", ")}. It stops on its own after 60 days.</p>
+          <form action={stopSponsorSharingAction.bind(null, token)}><button className="btn ghost">Stop sharing now</button></form>
+        </div>
+      ) : null}
       <InstallHint />
 <div id="todo">
       {pendingQs.length ? (

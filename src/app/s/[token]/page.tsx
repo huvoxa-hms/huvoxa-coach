@@ -1,26 +1,36 @@
 import { getDb } from "@/lib/db";
 import { sponsorSummary } from "@/lib/sponsor/service";
-import { Lines } from "@/components/charts";
+import { getCipher } from "@/lib/security/crypto";
+import { Lines, Ring, Segments } from "@/components/charts";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Coaching progress", robots: { index: false, follow: false } };
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-/** Read-only sponsor page. It shows progress counts and the goal only: no session content, notes, assessments or names. */
+/** Read-only sponsor page. It shows only the parts the coachee approved. Never session content, notes, assessments or names. */
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const s = await sponsorSummary(getDb(), token);
+  const s = await sponsorSummary(getDb(), getCipher(), token);
   if (!s) return <main className="wrap"><h1>This link is not valid</h1><p className="lead">It may have expired or been switched off. Ask the coach for a new one.</p></main>;
+  if (!("goal" in s) && !("sessionsHeld" in s) && !("themes" in s)) return <main className="wrap"><h1>Coaching progress</h1><p className="lead">{s.waiting ? "This report is waiting for the coachee to decide what to share. Check again later." : "The coachee has chosen not to share anything at this time."}</p></main>;
+  const conf = s.confidence ?? [];
   return (
     <main className="wrap">
       <h1>Coaching progress</h1>
-      <p className="lead">A summary shared with the coachee&apos;s agreement. It holds no session content. Valid until {fmt(s.expiresAt)}.</p>
-      <div className="panel"><h2>Goal</h2>{s.goal ? <p>{s.goal}</p> : <p className="note">No goal recorded yet.</p>}
-        {s.confidence.length > 1 ? <><h3>Coachee&apos;s confidence in reaching it (0 to 10)</h3><Lines labels={s.confidence.map((r) => fmt(r.at))} series={[{ name: "Confidence", values: s.confidence.map((r) => r.rating) }]} max={10} /></> : null}
-      </div>
-      <div className="panel"><h2>Activity</h2>
-        <p>{s.sessionsHeld} sessions held. {s.experiments.kept} experiments kept, {s.experiments.notKept} not kept, {s.experiments.open} open. {s.activities.done} of {s.activities.total} between-session activities done.</p>
-      </div>
+      <p className="lead">Shared by the coachee, part by part. It holds no session content. Valid until {fmt(s.expiresAt)}.</p>
+      {s.goal !== undefined || conf.length ? (
+        <div className="panel"><h2>Goal</h2>{s.goal ? <p>{s.goal}</p> : <p className="note">No goal recorded yet.</p>}
+          {conf.length > 1 ? <><h3>Coachee&apos;s confidence in reaching it (0 to 10)</h3><Lines labels={conf.map((r) => fmt(r.at))} series={[{ name: "Confidence", values: conf.map((r) => r.rating) }]} max={10} /><p className="note">From {conf[0]!.rating} to {conf[conf.length - 1]!.rating}.</p></> : null}
+        </div>
+      ) : null}
+      {s.sessionsHeld !== undefined || s.experiments || s.activities ? (
+        <div className="panel"><h2>Activity</h2>
+          {s.sessionsHeld !== undefined ? <p>{s.sessionsHeld} sessions held.</p> : null}
+          {s.experiments ? <><Segments parts={[{ label: "Kept", value: s.experiments.kept, color: "var(--ok)" }, { label: "Not kept", value: s.experiments.notKept, color: "var(--warn, #c98a2b)" }, { label: "Open", value: s.experiments.open, color: "var(--accent)" }]} /><p className="note">Experiments the coachee chose to try between sessions.</p></> : null}
+          {s.activities ? <div style={{ display: "flex", alignItems: "center", gap: 16 }}><Ring value={s.activities.done} total={s.activities.total} label="activities done" /></div> : null}
+        </div>
+      ) : null}
+      {s.themes ? <div className="panel"><h2>Coach&apos;s themes</h2><p>{s.themes}</p></div> : null}
     </main>
   );
 }

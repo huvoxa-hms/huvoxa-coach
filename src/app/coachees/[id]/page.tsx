@@ -1,4 +1,5 @@
 import { threadForCoach } from "@/lib/messages/service";
+import { sponsorStatus, SECTIONS } from "@/lib/sponsor/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
 import { removeContactAction, saveContactAction, sendCoachMessageAction } from "@/app/actions/messages";
 import Link from "next/link";
@@ -43,6 +44,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
   const vault = await loadVault(db, getCipher(), id);
+  const sponsorRows = await sponsorStatus(db, actor, id);
+  const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
@@ -302,12 +305,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         ) : <p className="note">The separate contacts database is not set up on this server.</p>}
       </div>
       <div className="panel">
-        <h2>Sponsor view</h2>
-        <p className="lead">A read-only page for the person sponsoring the coaching. It shows the goal, confidence over time and counts of sessions, experiments and activities. No session content, notes or assessments. Valid 60 days.</p>
-        {sponsor ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once): <code>{`${process.env.APP_URL ?? ""}/s/${sponsor}`}</code></div> : null}
+        <h2>Progress report for a sponsor</h2>
+        <p className="lead">For the person sponsoring the coaching. You choose which parts to ask about. The coachee sees exactly what each part would say, in their own app, and approves each one. The sponsor sees nothing until then. No session content, notes or assessments, ever. Valid 60 days.</p>
+        {sponsor ? <div className="alert" style={{ marginBottom: 12 }}>Link for the sponsor (shown once, it shows nothing until the coachee approves): <code>{`${process.env.APP_URL ?? ""}/s/${sponsor}`}</code></div> : null}
+        {sponsorRows.length ? <div style={{ marginBottom: 12 }}>{sponsorRows.map((r) => <p key={r.id} className="note" style={{ margin: "4px 0" }}>{r.status === "awaiting" ? "Waiting for the coachee to answer." : r.status === "active" ? `Approved by the coachee: ${r.approved.join(", ")}.` : r.status === "declined" ? "The coachee declined." : "Withdrawn."} Asked {fmtDate(r.createdAt)}.</p>)}</div> : null}
         <form action={createSponsorLinkAction.bind(null, id)}>
-          <label className="f"><input type="checkbox" name="agreed" /> The coachee has agreed to share a progress summary with their sponsor.</label>
-          <div className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to the sponsor (optional)" style={{ width: 260 }} /><button className="btn ghost">Create sponsor link</button></div>
+          {SECTIONS.map((x) => <label key={x.key} className="f" style={{ display: "block" }}><input type="checkbox" name="section" value={x.key} defaultChecked={x.key !== "themes"} /> <b>{x.title}</b> <span className="note">{x.blurb}</span></label>)}
+          <label className="f" style={{ display: "block", marginTop: 8 }}>Themes note (only if you ticked it; the coachee reads it first, so leave out names)<textarea name="themes" rows={3} maxLength={600} style={{ width: "100%" }} /></label>
+          <div className="row"><button className="btn ghost">Ask the coachee to approve</button></div>
         </form>
         <form action={revokeSponsorLinksAction.bind(null, id)} style={{ marginTop: 8 }}><button className="btn ghost">Switch off sponsor links</button></form>
       </div>
