@@ -1,19 +1,14 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import MatrixFace, { type FaceLive } from "./MatrixFace";
+import { type FaceLive } from "./MatrixFace";
+import ParticleFace from "./ParticleFace";
+import { bandsOf, levelOf } from "./face-audio";
 
 /**
  * The live practice screen. The phone talks straight to OpenAI over WebRTC using a short-lived key from our server.
  * Audio never passes through our server and nothing is recorded. The face is driven by the loudness of the two voices.
  */
 type Phase = "ready" | "connecting" | "live" | "wrapping" | "review" | "done" | "error";
-
-function levelOf(an: AnalyserNode, buf: Uint8Array<ArrayBuffer>): number {
-  an.getByteTimeDomainData(buf);
-  let s = 0;
-  for (let i = 0; i < buf.length; i++) { const v = (buf[i]! - 128) / 128; s += v * v; }
-  return Math.sqrt(s / buf.length);
-}
 
 const SUMMARY_ASK =
   "Step out of the role now. In four short lines, written about 'the practitioner' (never use any names), say what they did well, what looked hard, and one thing to try next time. Plain text only.";
@@ -72,10 +67,10 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   function begin() {
     const s = r.current;
-    const mb = new Uint8Array(new ArrayBuffer(1024)), ob = new Uint8Array(new ArrayBuffer(1024));
+    const mb = new Uint8Array(new ArrayBuffer(1024)), ob = new Uint8Array(new ArrayBuffer(1024)), fb = new Uint8Array(new ArrayBuffer(512));
     s.tick = window.setInterval(() => {
       const mic = s.micAn ? levelOf(s.micAn, mb) : 0, out = s.outAn ? levelOf(s.outAn, ob) : 0;
-      if (out > 0.015) live.current = { mode: "speaking", level: out };
+      if (out > 0.015) live.current = { mode: "speaking", level: out, bands: s.outAn ? bandsOf(s.outAn, fb) : undefined };
       else if (s.waiting) live.current = { mode: "thinking", level: 0 };
       else if (s.userTalking && mic > 0.02) live.current = { mode: "listening", level: mic };
       else live.current = { mode: "idle", level: 0 };
@@ -138,7 +133,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   return (
     <div>
       <div style={{ background: "#060913", borderRadius: 20, border: "1px solid var(--line)", aspectRatio: "4 / 5", maxHeight: "58vh", margin: "0 auto", overflow: "hidden", position: "relative" }}>
-        <MatrixFace live={live} mood={mood} label={`${persona}, a practice partner`} />
+        <ParticleFace live={live} mood={mood} label={`${persona}, a practice partner`} />
         {phase === "live" ? <div style={{ position: "absolute", top: 10, insetInlineEnd: 12, fontFamily: "var(--f-mono)", fontSize: 13, color: left <= 60 ? "var(--warn)" : "#9fb0c0" }} aria-live="off">{mm}</div> : null}
       </div>
       <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{persona} · practice partner (AI)</p>

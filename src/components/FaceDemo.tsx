@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import MatrixFace, { type FaceLive } from "./MatrixFace";
+import ParticleFace from "./ParticleFace";
 
 /** Try the face without any voice service. The microphone drives "listening" and the phone's own voice drives "speaking". Nothing leaves the device. */
 export default function FaceDemo() {
   const live = useRef<FaceLive>({ mode: "idle", level: 0 });
   const [mood, setMood] = useState("neutral");
+  const [style, setStyle] = useState<"particle" | "dots">("particle");
   const [mic, setMic] = useState(false);
   const [msg, setMsg] = useState("");
   const st = useRef<{ stream?: MediaStream; ctx?: AudioContext; timer?: number; speaking: boolean; thinkUntil: number }>({ speaking: false, thinkUntil: 0 });
@@ -36,7 +38,7 @@ export default function FaceDemo() {
     const u = new SpeechSynthesisUtterance("Thanks for coming in. I have read your note, and I want to be honest: I am worried about how this was handled. Can you tell me what you were thinking?");
     let pulse = 0;
     const iv = window.setInterval(() => { pulse = 0.12 + Math.random() * 0.22; }, 90);
-    const drive = window.setInterval(() => { live.current = { mode: "speaking", level: pulse }; pulse *= 0.85; }, 40);
+    const drive = window.setInterval(() => { const j = () => 0.6 + Math.random() * 0.8; live.current = { mode: "speaking", level: pulse, bands: [pulse * 1.6 * j(), pulse * 1.3 * j(), pulse * 1.0 * j(), pulse * 0.6 * j()] }; pulse *= 0.85; }, 40);
     u.onstart = () => { pulse = 0.2; };
     u.onboundary = () => { pulse = 0.3; };
     const done = () => { window.clearInterval(iv); window.clearInterval(drive); s.speaking = false; live.current = { mode: "idle", level: 0 }; };
@@ -47,11 +49,12 @@ export default function FaceDemo() {
   return (
     <div>
       <div style={{ background: "#060913", borderRadius: 20, border: "1px solid var(--line)", aspectRatio: "4 / 5", maxHeight: "58vh", margin: "0 auto", overflow: "hidden" }}>
-        <MatrixFace live={live} mood={mood} label="Practice partner face, demo" />
+        {style === "particle" ? <ParticleFace live={live} mood={mood} label="Practice partner face, demo" /> : <MatrixFace live={live} mood={mood} label="Practice partner face, demo" />}
       </div>
       <div className="row" style={{ gap: 8, justifyContent: "center", flexWrap: "wrap", marginTop: 12 }}>
         <button className="btn" onClick={speak}>Make it speak</button>
         <button className="btn ghost" onClick={mic ? stopMic : startMic}>{mic ? "Stop listening" : "Let it listen"}</button>
+        <select value={style} onChange={(e) => setStyle(e.target.value as "particle" | "dots")} aria-label="Style"><option value="particle">Particle bust</option><option value="dots">Dot matrix (old)</option></select>
         <select value={mood} onChange={(e) => setMood(e.target.value)} aria-label="Mood">
           {["supportive", "neutral", "sceptical", "resistant", "anxious"].map((m) => <option key={m} value={m}>{m}</option>)}
         </select>

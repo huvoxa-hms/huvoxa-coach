@@ -8,7 +8,8 @@ import { useEffect, useRef, type MutableRefObject } from "react";
  * The caller updates `live.current` (mode and level) as often as it likes. Nothing here re-renders React.
  */
 export type FaceMode = "idle" | "listening" | "thinking" | "speaking";
-export type FaceLive = { mode: FaceMode; level: number };
+/** bands: optional four-band voice spectrum (low to high), used by the particle face for a richer response. */
+export type FaceLive = { mode: FaceMode; level: number; bands?: number[] };
 
 const COLS = 31, ROWS = 39;
 
