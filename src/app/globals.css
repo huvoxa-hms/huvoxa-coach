@@ -430,3 +430,4 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
   .mk-nav .mk-links a { padding: 16px 6px; font-size: 19px; border-radius: 0; border-bottom: 1px solid var(--line); color: var(--ink); }
   .mk-nav .mk-links a.mk-cta { margin-top: 14px; border: 0; text-align: center; border-radius: 999px; color: #fff; }
 }
+@media (max-width: 760px) { .au-card { background: rgba(255,255,255,.72); } .au-or span { background: transparent; } }
