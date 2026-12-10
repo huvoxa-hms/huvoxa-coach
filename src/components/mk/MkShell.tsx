@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MkMenu from "./MkMenu";
 
 /** Frame for the public pages: light, airy, with its own navigation. Product visuals sit on dark "islands" (.isl). Not used inside the app. */
 export default function MkShell({ children }: { children: React.ReactNode }) {
@@ -7,13 +8,7 @@ export default function MkShell({ children }: { children: React.ReactNode }) {
       <header className="mk-nav">
         <div className="mk-w">
           <Link href="/" className="mk-brand" aria-label="huvoxa Coach"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><b>Coach</b></Link>
-          <nav className="mk-links" aria-label="Main">
-            <Link href="/for-coaches" className="hide-s">For coaches</Link>
-            <Link href="/for-coachees" className="hide-s">For coachees</Link>
-            <Link href="/library" className="hide-s">Library</Link>
-            <Link href="/login">Sign in</Link>
-            <Link href="/contact" className="mk-cta">Contact us</Link>
-          </nav>
+          <MkMenu />
         </div>
       </header>
       {children}

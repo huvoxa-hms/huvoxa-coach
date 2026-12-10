@@ -24,6 +24,7 @@ const I = {
   practice: <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" /></svg>,
   settings: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   team: <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>,
+  rec: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" /></svg>,
   admin: <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" /></svg>,
 };
 
@@ -39,15 +40,16 @@ export default async function Shell({ children, name, supervisor, active }: { ch
     unread = rows.length;
   }
   const MATCH: Record<string, string[]> = {
-    today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], assessments: ["/assessments"], resources: ["/resources"],
+    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
   };
   void active;
-  const link = (href: string, label: string, icon: React.ReactNode, key: string, badge = 0) => (
-    <NavLink href={href} match={MATCH[key] ?? [href]} badge={badge}>{icon}<span>{label}</span></NavLink>
+  const link = (href: string, label: string, icon: React.ReactNode, key: string, badge = 0, cls = "") => (
+    <NavLink href={href} match={MATCH[key] ?? [href]} badge={badge} cls={cls}>{icon}<span>{label}</span></NavLink>
   );
   return (
     <div className="app">
+      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b">huvoxa<b>.</b><small>Coach</small></Link><Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
       <aside className="side" aria-label="Main">
         <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand">huvoxa<b>.</b><small>Coach</small></Link>
         {supervisor ? null : (
@@ -55,18 +57,19 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             <div className="navgroup">Your day</div>
             {link("/dashboard", "Today", I.today, "today")}
             {link("/coachees", "Coachees", I.people, "coachees", unread)}
+            {link("/record", "Record", I.rec, "record", 0, "rec")}
             {link("/insights", "Insights", I.insights, "insights")}
-            {link("/assessments", "Assessments", I.assess, "assessments")}
             {link("/resources", "Resources", I.resources, "resources")}
+            {link("/assessments", "Assessments", I.assess, "assessments", 0, "more")}
             <div className="navgroup">My practice</div>
-            {link("/practice", "Grow as a coach", I.practice, "practice")}
+            {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
             <div className="navgroup">Account</div>
-            {link("/settings", "Settings", I.settings, "settings")}
-            {link("/install", "Get the app", I.practice, "install")}
-            {inTeam ? link("/team", "Team", I.team, "team") : null}
+            {link("/settings", "Settings", I.settings, "settings", 0, "more")}
+            {link("/install", "Get the app", I.practice, "install", 0, "more")}
+            {inTeam ? link("/team", "Team", I.team, "team", 0, "more") : null}
           </>
         )}
-        {admin ? link("/admin", "Admin", I.admin, "admin") : null}
+        {admin ? link("/admin", "Admin", I.admin, "admin", 0, "more") : null}
         <div className="who"><ThemeToggle />{name ? <div style={{ fontWeight: 600 }}>{name}</div> : null}<SignOut /></div>
       </aside>
       <main className="main"><div className="wrap">{children}</div></main>

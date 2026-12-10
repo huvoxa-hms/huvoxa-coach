@@ -1,3 +1,2 @@
-import ForgotForm from "@/components/ForgotForm";
-export const metadata = { title: "Reset your password" };
-export default function Page() { return <ForgotForm mode="request" />; }
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/login"); }

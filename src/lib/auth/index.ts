@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { passkey } from "@better-auth/passkey";
+import { magicLink } from "better-auth/plugins/magic-link";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb, schema, type Db } from "@/lib/db";
@@ -48,7 +49,9 @@ export function createAuth(db: Db) {
         },
       },
     },
-    plugins: [passkey({ rpID: new URL(process.env.APP_URL ?? "http://localhost:3000").hostname, rpName: "Huvoxa Coach", origin: process.env.APP_URL ?? "http://localhost:3000" }), nextCookies()],
+    plugins: [magicLink({ expiresIn: 60 * 10, sendMagicLink: async ({ email, url }) => {
+      await sendEmail({ to: email, subject: "Your Huvoxa Coach sign-in link", text: `Tap to sign in to Huvoxa Coach:\n\n${url}\n\nThe link works once and expires in 10 minutes. If you did not ask for it, ignore this email.` });
+    } }), passkey({ rpID: new URL(process.env.APP_URL ?? "http://localhost:3000").hostname, rpName: "Huvoxa Coach", origin: process.env.APP_URL ?? "http://localhost:3000" }), nextCookies()],
   });
 }
 
