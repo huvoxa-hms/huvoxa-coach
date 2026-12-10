@@ -39,3 +39,9 @@ export async function saveAiSettings(f: FormData) {
   }
   redirect("/settings?saved=1");
 }
+
+export async function saveBrandAction(f: FormData) {
+  const { actor } = await requireCoach();
+  try { const { saveBrand } = await import("@/lib/brand/service"); await saveBrand(db(), actor, { name: str(f, "name"), colour: str(f, "colour"), welcome: str(f, "welcome") }); } catch (e) { return fail("/settings", e); }
+  redirect("/settings?saved=1");
+}

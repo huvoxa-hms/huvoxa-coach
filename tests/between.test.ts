@@ -6,8 +6,8 @@ import { MockProvider } from "@/lib/ai/provider";
 import { MemoryStorage } from "@/lib/pipeline/storage";
 import { MockTranscription } from "@/lib/pipeline/transcription";
 import { createPairing, submitPortalConsent, mintAppAccessFromInvite } from "@/lib/phase2/consent-portal";
-import { addNote, coacheeHome } from "@/lib/phase2/coachee-app";
-import { deleteAdvice, draftReflectionReply, draftTips, listAdvice, saveAdvice } from "@/lib/phase2/between";
+import { getCoacheeFeedback, saveCoacheeFeedback, addNote, coacheeHome } from "@/lib/phase2/coachee-app";
+import { deleteAdvice, draftRecap, draftReflectionReply, draftTips, listAdvice, saveAdvice } from "@/lib/phase2/between";
 import { voiceToNote } from "@/lib/phase2/voice";
 import { savePushSubscription, sendDueReminders, type PushSender } from "@/lib/phase2/push";
 
@@ -130,5 +130,25 @@ describe("push reminders", () => {
     expect(await w.db.select().from(pushSubscriptions)).toHaveLength(0);
     await expect(savePushSubscription(w.db, w.app, { endpoint: "http://insecure", keys: { p256dh: "k", auth: "a" } })).rejects.toThrow(/Invalid/);
     await expect(savePushSubscription(w.db, "bogus", sub)).rejects.toThrow(/not valid/);
+  });
+});
+
+describe("session recap draft", () => {
+  const ok = JSON.stringify({ text: "You worked on handing the weekly report to your team. You agreed to try one hand-over before Friday and notice what happens." });
+  it("saves an unapproved draft that the coachee cannot see, and sends no real names to the AI", async () => {
+    const w = await world();
+    const provider = new MockProvider(ok);
+    await draftRecap({ db: w.db, cipher: w.cipher, providerOverride: provider }, w.coach.actor, w.sessionId);
+    expect(provider.received[0]!.user).not.toMatch(/Thandi|Meridian|Anna/);
+    const f = await getCoacheeFeedback(w.db, w.cipher, w.coach.actor, w.sessionId);
+    expect(f).toMatchObject({ approved: false });
+    expect(f!.text).toMatch(/weekly report/);
+  });
+  it("will not overwrite an approved recap, and rejects labels and other coaches", async () => {
+    const w = await world(); const other = await makeCoach(w.db);
+    await expect(draftRecap({ db: w.db, cipher: w.cipher, providerOverride: new MockProvider(ok) }, other.actor, w.sessionId)).rejects.toThrow();
+    await expect(draftRecap({ db: w.db, cipher: w.cipher, providerOverride: new MockProvider(JSON.stringify({ text: "Coachee A should delegate the weekly report to the team this week." })) }, w.coach.actor, w.sessionId)).rejects.toThrow();
+    await saveCoacheeFeedback(w.db, w.cipher, w.coach.actor, w.sessionId, "My own words.", true);
+    await expect(draftRecap({ db: w.db, cipher: w.cipher, providerOverride: new MockProvider(ok) }, w.coach.actor, w.sessionId)).rejects.toThrow(/already approved/);
   });
 });

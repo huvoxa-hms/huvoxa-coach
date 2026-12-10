@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { brandOf } from "@/lib/brand/service";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, experimentCheckins, goals, sessions, user } from "@/lib/db/schema";
@@ -135,7 +136,9 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   for (const k of checkins) if (!lastBy.has(k.commitmentId)) lastBy.set(k.commitmentId, k);
   const nudges = await computeNudges(db, id);
   const advice = await releasedAdvice(db, cipher, id);
+  const brand = await brandOf(db, o.access.coachId);
   return {
+    brand,
     coachName: coach?.name ?? "Your coach",
     goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
     experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null })),

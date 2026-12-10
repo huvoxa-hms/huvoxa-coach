@@ -1,7 +1,7 @@
 import { and, desc, eq, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
-import { coacheeNotes, coacheeTips, commitments, debriefs, goals, sessions } from "@/lib/db/schema";
+import { coacheeFeedback, coacheeNotes, coacheeTips, commitments, debriefs, goals, sessions } from "@/lib/db/schema";
 import { deidentify, finalise } from "@/lib/privacy/deidentify";
 import { loadVault } from "@/lib/privacy/vault";
 import { makeStructured, runAi } from "@/lib/ai/gateway";
@@ -26,6 +26,10 @@ Return JSON only: {"tips":[{"day":1-6,"text":"..."}]} where day is how many days
 const REPLY_INSTRUCTION = `A coachee wrote or spoke a short reflection after a work meeting (see <data>.reflection). Write feedback for them on their own approach, in plain business language, spoken to "you", at most 120 words.
 Cover: what worked, one thing to try next time, and how it links to their goal or an agreed experiment if one fits.
 Do not use labels such as "Coachee A". Do not diagnose, give therapy or medical advice, or invent facts.
+Return JSON only: {"text":"..."}`;
+
+const RECAP_INSTRUCTION = `You help a coach write a short recap of a coaching session for the coachee to read afterwards. Use <data> only. Write at most 150 words in plain business language, spoken to "you".
+Cover: what you worked on, one thing that stood out, and what you agreed to try before the next session. Do not use labels such as "Coachee A". Do not diagnose, give therapy or medical advice, quote the conversation, or invent facts that are not in <data>.
 Return JSON only: {"text":"..."}`;
 
 function json(raw: string): unknown {
@@ -112,4 +116,29 @@ export async function deleteAdvice(db: Db, actor: Actor, tipId: string) {
 export async function releasedAdvice(db: Db, cipher: Cipher, coacheeId: string) {
   const rows = await db.select().from(coacheeTips).where(and(eq(coacheeTips.coacheeId, coacheeId), lte(coacheeTips.releaseOn, new Date()))).orderBy(desc(coacheeTips.releaseOn)).limit(40);
   return rows.filter((r) => r.approvedAt).map((r) => ({ id: r.id, kind: r.kind, sourceNoteId: r.sourceNoteId, text: cipher.decrypt(r.textEnc), at: r.releaseOn }));
+}
+
+
+/** The AI drafts a session recap for the coachee. It is saved as an unapproved draft, so the coachee sees nothing until the coach edits and approves it. */
+export async function draftRecap(deps: Deps, actor: Actor, sessionId: string) {
+  const { db, cipher } = deps;
+  const s = await requireOwnSession(db, actor, sessionId);
+  if (!["analysed", "closed"].includes(s.status)) throw new Error("A recap can be drafted once the debrief is ready");
+  const [d] = await db.select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
+  if (!d) throw new Error("No debrief for this session");
+  const [existing] = await db.select().from(coacheeFeedback).where(eq(coacheeFeedback.sessionId, sessionId)).limit(1);
+  if (existing?.approvedAt) throw new Error("This recap is already approved. Edit the text directly.");
+  const { entities, clean } = await cleaner(deps, s.coacheeId);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
+  const cms = await db.select().from(commitments).where(eq(commitments.sessionId, sessionId));
+  const payload = makeStructured({
+    summary: d.summary, nextFocus: d.nextFocus,
+    goal: goal ? clean(goal.text) : null,
+    experiments: cms.map((c) => ({ when: clean(c.trigger), do: clean(c.action) })),
+  }, entities);
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, sessionId, purpose: "coachee_feedback", instruction: RECAP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 700 }, { class: "structured_labels", payload });
+  const out = z.object({ text: z.string().min(30).max(1200) }).safeParse(json(text));
+  if (!out.success || LABEL.test(out.data.text)) throw new Error("The AI returned nothing usable. Try again.");
+  await db.insert(coacheeFeedback).values({ sessionId, coacheeId: s.coacheeId, textEnc: cipher.encrypt(out.data.text), approvedAt: null }).onConflictDoUpdate({ target: coacheeFeedback.sessionId, set: { textEnc: cipher.encrypt(out.data.text), approvedAt: null } });
+  await audit(db, { actorId: actor.userId, action: "recap.drafted", entity: "session", entityId: sessionId, coacheeId: s.coacheeId });
 }

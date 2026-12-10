@@ -144,6 +144,10 @@ export const coachProfiles = pgTable("coach_profiles", {
   aiTermsConfirmedAt: timestamp("ai_terms_confirmed_at", { withTimezone: true }),
   aiTermsProvider: text("ai_terms_provider"),
   storageMode: text("storage_mode").notNull().default("managed"), // managed | byo (phase 2)
+  /** How the coachee app looks for this coach: a practice name, one colour from a fixed set and a short welcome line. */
+  brandName: text("brand_name"),
+  brandColour: text("brand_colour"),
+  brandWelcome: text("brand_welcome"),
   createdAt: createdAt(),
 });
 

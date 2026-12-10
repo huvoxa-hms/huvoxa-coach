@@ -127,6 +127,13 @@
       "when": 1796901691681,
       "tag": "0017_useful_paper_doll",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796902431903,
+      "tag": "0018_robust_alex_power",
+      "breakpoints": true
     }
   ]
 }

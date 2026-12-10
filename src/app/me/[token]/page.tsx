@@ -64,12 +64,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tips = h.advice.filter((a) => a.kind === "tip");
   const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   return (
-    <main className="wrap" style={{ maxWidth: 720 }}>
+    <main className="wrap" style={{ maxWidth: 720, ...(h.brand.colour ? ({ "--accent": h.brand.colour, "--accent-ink": "#ffffff" } as React.CSSProperties) : {}) }}>
       <div className="hero">
         <div className="row" style={{ gap: 14, marginBottom: 10 }}><Avatar photo={myPhoto} label="Me" size={64} /><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
-        <span className="eyebrow">Huvoxa Coach</span>
+        <span className="eyebrow">{h.brand.name ?? "Huvoxa Coach"}</span>
         <h1>Your coaching space</h1>
-        <p className="lead" style={{ maxWidth: "46ch" }}>With {h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.</p>
+        <p className="lead" style={{ maxWidth: "46ch" }}>{h.brand.welcome ?? `With ${h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.`}</p>
         <div className="insight" style={{ background: "rgba(255,255,255,.1)", borderColor: "rgba(255,255,255,.2)", marginBottom: 0 }}>
           <div className="ico" style={{ background: "var(--aqua)", color: "#04302c" }}>→</div>
           <div style={{ flex: 1 }}><b>{nextStep.t}</b><div className="why" style={{ color: "rgba(238,250,248,.8)" }}>{nextStep.d}</div></div>

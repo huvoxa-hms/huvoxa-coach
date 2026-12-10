@@ -193,11 +193,16 @@ export async function checkInAction(token: string, commitmentId: string, outcome
 }
 
 /* ---------- Between-session advice ---------- */
-import { deleteAdvice, draftReflectionReply, draftTips, saveAdvice } from "@/lib/phase2/between";
+import { deleteAdvice, draftRecap, draftReflectionReply, draftTips, saveAdvice } from "@/lib/phase2/between";
 
 export async function draftTipsAction(sessionId: string) {
   const { actor } = await requireCoach();
   try { await draftTips({ db: db(), cipher: getCipher() }, actor, sessionId); } catch (e) { return fail(`/sessions/${sessionId}`, e); }
+  redirect(`/sessions/${sessionId}`);
+}
+export async function draftRecapAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  try { await draftRecap({ db: db(), cipher: getCipher() }, actor, sessionId); } catch (e) { return fail(`/sessions/${sessionId}`, e); }
   redirect(`/sessions/${sessionId}`);
 }
 export async function draftReplyAction(coacheeId: string, noteId: string) {

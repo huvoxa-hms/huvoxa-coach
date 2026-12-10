@@ -18,7 +18,7 @@ import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
-import { deleteAdviceAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { deleteAdviceAction, draftRecapAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
 import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
@@ -293,6 +293,7 @@ async function FeedbackEditor({ sessionId }: { sessionId: string }) {
   return (
     <div className="panel"><h3>Feedback for the coachee</h3>
       <p className="note">Write a short developmental note in plain language, about their goal and the four layers. The coachee sees it only after you approve it, and never sees your own scores or this analysis.</p>
+      <form action={draftRecapAction.bind(null, sessionId)} style={{ marginBottom: 8 }}><button className="btn ghost">Draft a recap with AI</button> <span className="note">From the de-identified debrief. You edit it, and nothing shows until you approve.</span></form>
       <form action={saveFeedbackAction.bind(null, sessionId)}>
         <textarea name="text" rows={5} aria-label="Feedback for the coachee" defaultValue={f?.text ?? ""} />
         <label className="f"><input type="checkbox" name="approve" defaultChecked={f?.approved} /> Approved: show it on the coachee&apos;s page</label>
