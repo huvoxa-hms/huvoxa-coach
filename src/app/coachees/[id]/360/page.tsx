@@ -51,6 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <>
               <form action={addRaterAction.bind(null, id, r.id)} className="row" style={{ marginTop: 10 }}>
                 <select name="group" aria-label="Group">{GROUPS.map((g) => <option key={g.id} value={g.id}>{g.label}</option>)}</select>
+                <input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 200 }} />
                 <input name="label" aria-label="Your note on who this is" placeholder="Note for you (not in the report)" style={{ width: 260 }} />
                 <button className="btn">Add rater and create link</button>
               </form>

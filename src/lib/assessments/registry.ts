@@ -20,6 +20,13 @@ export const hoganMvpi = createPercentilePlugin({
   scales: ["Aesthetic", "Affiliation", "Altruistic", "Commercial", "Hedonistic", "Power", "Recognition", "Science", "Security", "Tradition"],
 });
 
+export const hoganHpi = createPercentilePlugin({
+  id: "hogan-hpi",
+  name: "Hogan Personality Inventory (HPI)",
+  publisher: "Hogan Assessments",
+  scales: ["Adjustment", "Ambition", "Sociability", "Interpersonal Sensitivity", "Prudence", "Inquisitive", "Learning Approach"],
+});
+
 const registry = new Map<string, AssessmentPlugin>();
 export function registerAssessment(p: AssessmentPlugin) {
   registry.set(p.id, p);
@@ -28,6 +35,7 @@ export const getAssessment = (id: string) => registry.get(id);
 export const listAssessments = () => [...registry.values()];
 registerAssessment(hoganHds);
 registerAssessment(hoganMvpi);
+registerAssessment(hoganHpi);
 
 /** "No evidence = no interpretation": the app explains only what an approved framework says. */
 export function interpret(plugin: AssessmentPlugin, scores: Record<string, number>): Interpretation {

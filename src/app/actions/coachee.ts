@@ -10,6 +10,8 @@ import { requireOwnCoachee } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { addVaultEntity } from "@/lib/privacy/vault";
 import { confirmLicence, importAssessment } from "@/lib/assessments/import";
+import { resolveAssessment } from "@/lib/library/assessments";
+import { extractScalesFromText, pdfToText } from "@/lib/assessments/pdf-extract";
 import { R2Storage } from "@/lib/pipeline/storage";
 import { deleteCoachee } from "@/lib/retention/coachee";
 import { audit } from "@/lib/security/audit";
@@ -106,6 +108,28 @@ export async function setMilestones(coacheeId: string, f: FormData) {
   redirect(`/coachees/${coacheeId}`);
 }
 
+export type PdfRead = { error?: string; assessmentId?: string; rows?: { id: string; name: string; value: number | null }[]; found?: number; total?: number };
+
+/** Step 1 of the PDF import: read the numbers out of the report in memory, then show them for checking. The PDF is never stored. */
+export async function readPdfAction(_prev: PdfRead, f: FormData): Promise<PdfRead> {
+  const { actor } = await requireCoach();
+  try {
+    const assessmentId = str(f, "assessment");
+    const plugin = await resolveAssessment(db(), actor.userId, assessmentId);
+    if (!plugin) return { error: "Unknown assessment" };
+    const file = f.get("file");
+    if (!(file instanceof File) || file.size === 0) return { error: "Choose the PDF report" };
+    if (file.size > 15 * 1024 * 1024) return { error: "That PDF is too large (limit 15 MB)" };
+    const text = await pdfToText(new Uint8Array(await file.arrayBuffer()));
+    if (text.trim().length < 50) return { error: "No readable text found. A scanned (image) PDF cannot be read: type the scores in instead." };
+    const r = extractScalesFromText(text, plugin);
+    if (r.found === 0) return { error: "No scale scores were found in this PDF. Type the scores in instead." };
+    return { assessmentId, found: r.found, total: r.total, rows: plugin.scales.map((s) => ({ id: s.id, name: s.name, value: r.scores[s.id] ?? null })) };
+  } catch {
+    return { error: "This PDF could not be read. Type the scores in instead." };
+  }
+}
+
 export async function importAssessmentAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   try {
@@ -197,4 +221,22 @@ export async function removeExampleAction(coacheeId: string) {
     return fail("/dashboard", e);
   }
   redirect("/dashboard");
+}
+
+/** Step 2: the coach has checked or corrected the numbers; they are saved as a normal import. */
+export async function confirmPdfImportAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const assessmentId = str(f, "assessment");
+    const plugin = await resolveAssessment(db(), actor.userId, assessmentId);
+    if (!plugin) throw new Error("Unknown assessment");
+    if (f.get("licence") === "on") await confirmLicence(db(), actor.userId, assessmentId);
+    const lines = plugin.scales.map((s) => `${s.name},${str(f, `s_${s.id}`)}`).filter((l) => !l.endsWith(","));
+    if (!lines.length) throw new Error("No scores to save");
+    await importAssessment(db(), actor.userId, coacheeId, assessmentId, "scale,score\n" + lines.join("\n"));
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/coachees/${coacheeId}`);
 }

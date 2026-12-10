@@ -5,14 +5,22 @@ import { requireCoach, requireSupervisor, requireUser } from "@/lib/auth/session
 import { createConsentInvite, submitPortalConsent, usePortalConsent, withdrawPortalConsent } from "@/lib/phase2/consent-portal";
 import { acceptSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor } from "@/lib/phase2/supervision";
 import { db, fail, str } from "./common";
+import { sendEmail } from "@/lib/email";
+
+/** Email is a convenience: the link is always shown on screen too, so a failed send never blocks the work. The address is used once and not stored. */
+async function trySend(m: { to: string; subject: string; text: string }) {
+  try { if (!process.env.RESEND_API_KEY) return false; await sendEmail(m); return true; } catch { return false; }
+}
 
 const baseUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
-export async function createConsentLinkAction(coacheeId: string) {
+export async function createConsentLinkAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createConsentInvite(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}?link=${token}`);
+  const to = str(f, "email");
+  const sent = to ? await trySend({ to, subject: "Your coaching consent", text: `Your coach has asked you to review and agree how your coaching sessions are handled. Nothing starts until you agree, and you can change your mind at any time.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/consent/${token}\n\nThe link works for 14 days.` }) : false;
+  redirect(`/coachees/${coacheeId}?link=${token}${sent ? "&emailed=1" : ""}`);
 }
 
 export async function usePortalConsentAction(sessionId: string) {
@@ -74,8 +82,10 @@ import { grantCredits, inviteCoach, revokeCoachInvite, setFrameworkRequestStatus
 
 export async function inviteCoachAction(f: FormData) {
   const a = await requireAdmin();
-  try { await inviteCoach(db(), a, str(f, "email"), Number(str(f, "credits") || 0)); } catch (e) { return fail("/admin", e); }
-  redirect("/admin?saved=1");
+  const to = str(f, "email");
+  try { await inviteCoach(db(), a, to, Number(str(f, "credits") || 0)); } catch (e) { return fail("/admin", e); }
+  const sent = await trySend({ to, subject: "You are invited to Huvoxa Coach", text: `You have been invited to Huvoxa Coach, a coaching workspace with private session preparation and debriefs.\n\nCreate your account with this email address:\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/signup\n\nIf you were not expecting this, ignore this email.` });
+  redirect(`/admin?saved=1${sent ? "&emailed=1" : ""}`);
 }
 export async function revokeCoachInviteAction(email: string) {
   const a = await requireAdmin();
@@ -97,11 +107,13 @@ export async function suspendAction(coachId: string, suspend: boolean) {
 import { addNote, createCoacheeAccess, deleteNote, revokeCoacheeAccess, saveCoacheeFeedback, shareNote } from "@/lib/phase2/coachee-app";
 import { getCipher } from "@/lib/security/crypto";
 
-export async function createCoacheeLinkAction(coacheeId: string) {
+export async function createCoacheeLinkAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createCoacheeAccess(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}?app=${token}`);
+  const to = str(f, "email");
+  const sent = to ? await trySend({ to, subject: "Your coaching space", text: `Your coach has set up a private space for your coaching: your goal, experiments, questionnaires and notes. Your notes stay private unless you send them.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/me/${token}\n\nOn your phone, open the link and add it to your home screen. The link works for 90 days. Please do not forward it.` }) : false;
+  redirect(`/coachees/${coacheeId}?app=${token}${sent ? "&emailed=1" : ""}`);
 }
 export async function revokeCoacheeLinkAction(coacheeId: string) {
   const { actor } = await requireCoach();
@@ -235,7 +247,10 @@ export async function createRoundAction(coacheeId: string, f: FormData) {
 }
 export async function addRaterAction(coacheeId: string, roundId: string, f: FormData) {
   const { actor } = await requireCoach();
-  try { await addRater(db(), getCipher(), actor, coacheeId, roundId, str(f, "group"), str(f, "label")); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  let token = "";
+  try { token = await addRater(db(), getCipher(), actor, coacheeId, roundId, str(f, "group"), str(f, "label")); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  const to = str(f, "email");
+  if (to) await trySend({ to, subject: "Your confidential feedback is requested", text: `You have been asked to give honest, confidential feedback on a leader as part of their development. It takes about 10 minutes. Your answers are combined with others in your group and never shown on their own.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/r/${token}\n\nThis link is for you only. Please do not forward it.` });
   redirect(`/coachees/${coacheeId}/360#${roundId}`);
 }
 export async function removeRaterAction(coacheeId: string, roundId: string, raterId: string) {

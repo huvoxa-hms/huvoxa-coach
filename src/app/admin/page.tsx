@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
       <div className="panel">
         <h2>Invite a coach</h2>
-        <p className="note">The coach then opens <b>{(process.env.APP_URL ?? "").replace(/\/$/, "")}/signup</b> and signs up with the invited email address. No one else can sign up. Email invitations are not sent yet, so send them this address yourself.</p>
+        <p className="note">The coach then opens <b>{(process.env.APP_URL ?? "").replace(/\/$/, "")}/signup</b> and signs up with the invited email address. No one else can sign up. An invitation email is sent for you.</p>
         <form action={inviteCoachAction} className="row">
           <input name="email" type="email" aria-label="Email" placeholder="coach@example.com" style={{ width: 260 }} />
           <input name="credits" type="number" min={0} aria-label="Starting credits" placeholder="Starting credits" style={{ width: 150 }} />

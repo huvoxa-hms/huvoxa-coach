@@ -1,3 +1,4 @@
+import { PdfImport } from "@/components/PdfImport";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import Shell from "@/components/Shell";
@@ -25,9 +26,9 @@ import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAc
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; emailed?: string }> }) {
   const { id } = await params;
-  const { error, link, app } = await searchParams;
+  const { error, link, app, emailed } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -61,10 +62,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel" style={{ marginTop: 16 }}>
         <h2>Coachee consent link</h2>
         <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>
-        {link ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
+        {link ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
         <div className="row">
           <form action={startPairingAction.bind(null, id)}><button className="btn">Pair in person (QR)</button></form>
-          <form action={createConsentLinkAction.bind(null, id)}><button className="btn ghost">Create a consent link</button></form>
+          <form action={createConsentLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a consent link</button></form>
         </div>
         <p className="note">In person: show the QR, the coachee scans it with their phone camera, reads and agrees, and your screen updates at once.</p>
       </div>
@@ -75,8 +76,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel">
         <h2>Coachee&apos;s own page</h2>
         <p className="lead">A private phone page for goals, experiments, notes and your approved feedback. Valid 90 days.</p>
-        {app ? <div className="alert" style={{ marginBottom: 12 }}>Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
-        <div className="row"><form action={createCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
+        {app ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
+        <div className="row"><form action={createCoacheeLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
         {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : n.kind === "reflection" ? "Reflection" : "Note"}</span> {n.text}
           {n.kind === "reflection" ? (() => {
             const r = advice.find((a) => a.sourceNoteId === n.id);
@@ -161,11 +162,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           );
         })}
+        <h3>Import from a report PDF</h3>
+        <PdfImport coacheeId={id} assessments={allAssessments.map((a) => ({ id: a.id, name: a.name }))} allLicensed={allAssessments.every((a) => licensed.get(a.id))} />
+        <h3 style={{ marginTop: 20 }}>Or type or paste the scores</h3>
         <form action={importAssessmentAction.bind(null, id)} encType="multipart/form-data">
           <label className="f" htmlFor="assessment">Assessment</label>
           <select id="assessment" name="assessment">{allAssessments.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
           <label className="f"><input type="checkbox" name="licence" /> I hold the licence or certification to use this assessment{allAssessments.every((a) => licensed.get(a.id)) ? " (already confirmed)" : ""}.</label>
-          <label className="f" htmlFor="file">Results file (CSV)</label><input id="file" name="file" type="file" accept=".csv,text/csv" />
+          <label className="f" htmlFor="file">Or a results file (CSV)</label><input id="file" name="file" type="file" accept=".csv,text/csv" />
           <label className="f" htmlFor="pasted">Or paste the results</label><textarea id="pasted" name="pasted" placeholder={"scale,score\nExcitable,34\n..."} />
           <div className="row" style={{ marginTop: 12 }}><button className="btn">Import</button></div>
         </form>

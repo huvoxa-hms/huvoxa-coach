@@ -30,6 +30,7 @@ export async function addRater(db: Db, cipher: Cipher, actor: Actor, coacheeId: 
   if (!groupOk(group)) throw new Error("Choose a rater group");
   const token = randomBytes(18).toString("base64url");
   await db.insert(threesixtyRaters).values({ roundId: r.id, group, tokenHash: sha256Hex(token), tokenEnc: cipher.encrypt(token), labelEnc: label.trim() ? cipher.encrypt(label.trim()) : null });
+  return token;
 }
 
 export async function removeRater(db: Db, actor: Actor, coacheeId: string, roundId: string, raterId: string) {

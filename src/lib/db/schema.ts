@@ -756,3 +756,23 @@ export const coacheeActivities = pgTable("coachee_activities", {
   createdAt: createdAt(),
   doneAt: timestamp("done_at", { withTimezone: true }),
 });
+
+/** A coach's own competency set (the built-in ones live in code). */
+export const competencyFrameworks = pgTable("competency_frameworks", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  competencies: jsonb("competencies").$type<{ key: string; name: string; hint: string }[]>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("competency_frameworks_coach_idx").on(t.coachId)]);
+
+/** The coach's own 1-5 rating of a session on one competency. Private to the coach; holds no coachee content. */
+export const competencyRatings = pgTable("competency_ratings", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  frameworkId: text("framework_id").notNull(),
+  competencyKey: text("competency_key").notNull(),
+  rating: integer("rating").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("competency_ratings_unique").on(t.sessionId, t.frameworkId, t.competencyKey), index("competency_ratings_coach_idx").on(t.coachId, t.frameworkId)]);

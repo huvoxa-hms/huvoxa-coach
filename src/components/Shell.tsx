@@ -15,6 +15,7 @@ export default async function Shell({ children, name, supervisor }: { children: 
           {supervisor ? null : <><Link href="/dashboard">Coachees</Link>
           <Link href="/library">Library</Link>
           <Link href="/guide">Guide</Link>
+          <Link href="/competencies">Competencies</Link>
           <Link href="/supervision">Supervision</Link>
           <Link href="/settings">Settings</Link></>}
           {admin ? <Link href="/admin">Admin</Link> : null}
