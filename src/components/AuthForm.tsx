@@ -41,7 +41,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {mode === "signup" ? <p className="note">At least 12 characters. Sign-up is by invitation only.</p> : null}
           <div className="row" style={{ marginTop: 16 }}>
             <button className="btn" disabled={busy}>{mode === "login" ? "Sign in" : "Create account"}</button>
-            {mode === "login" ? <Link href="/signup">Create an account</Link> : <Link href="/login">I already have an account</Link>}
+            {mode === "login" ? <><Link href="/forgot-password">Forgot password?</Link><Link href="/signup">Create an account</Link></>  : <Link href="/login">I already have an account</Link>}
           </div>
         </form>
       </div>
