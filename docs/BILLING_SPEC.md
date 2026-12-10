@@ -26,3 +26,14 @@ Design notes (my proposal, not yet agreed):
 - Credits are an extra fee, topped up any time, and are used for AI features only.
 - Credit purchases come with an emailed invoice if the buyer wants one.
 - Prices not yet set by Debri.
+
+## Seat pricing (agreed direction, 10 Dec 2026)
+Follow the CoachAccountable per-seat tiers, each $1 per seat lower. Credits are priced separately for AI use.
+Draft per-seat price by plan size (competitor implied per-seat minus $1): 2 seats $9, 5 seats $7, 10 seats $6, 20 seats $5, 35 seats about $4.70, 50 seats $4, 100 seats $3.
+Confirm exact tiers before building.
+
+## Credit pricing method
+1. Test every AI function with realistic inputs and record real tokens and audio minutes (briefing, debrief, coachee feedback, insight, resource search, plan, transcription, voice practice).
+2. Cost per use from current provider price lists.
+3. Credit price so that margin is 60% (price = cost / 0.4).
+4. Add usage logging for voice practice, which is not recorded today.
