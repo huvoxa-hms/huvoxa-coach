@@ -4,6 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Huvoxa Coach", template: "%s · Huvoxa Coach" },
   description: "Your voice, your coaching.",
+  icons: { apple: "/icons/apple-touch-icon.png" },
   robots: { index: false, follow: false },
 };
 

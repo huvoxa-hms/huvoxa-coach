@@ -14,8 +14,8 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
     start_url: `/me/${token}`,
     scope: `/me/${token}`,
     display: "standalone",
-    background_color: "#070b14",
-    theme_color: "#070b14",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     icons: [
       { src: "/icons/coachee-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/coachee-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
