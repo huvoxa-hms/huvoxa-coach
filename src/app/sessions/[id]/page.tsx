@@ -1,17 +1,19 @@
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import Recorder from "@/components/Recorder";
 import AutoRefresh from "@/components/AutoRefresh";
 import { latestJob } from "@/lib/jobs/queue";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { briefings, coachees, debriefs, questions } from "@/lib/db/schema";
+import { briefings, coachees, consents, debriefs, questions } from "@/lib/db/schema";
 import { requireOwnSession } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
 import { reidentify } from "@/lib/privacy/deidentify";
-import { CONSENT_TEXT } from "@/lib/pipeline/consent";
+import SessionConsent from "@/components/SessionConsent";
+import { qrArtSvg } from "@/lib/qr/art";
+import { pairingStatus } from "@/lib/phase2/consent-portal";
 import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { getStorage } from "@/lib/pipeline/byo-storage";
@@ -21,7 +23,7 @@ import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
   addNameDuringReviewAction, approveAndAnalyseAction, buildBriefingAction, confirmSpeakersAction, finishRecordingAction,
-  grantConsentAction, saveNotesAction, retryProcessingAction, setLayerAction, startRecordingAction, withdrawConsentAction,
+  continueWithoutRecordingAction, startSessionPairingAction, saveNotesAction, retryProcessingAction, setLayerAction, startRecordingAction, withdrawConsentAction,
 } from "@/app/actions/session";
 
 export const dynamic = "force-dynamic";
@@ -38,9 +40,9 @@ type Briefing = {
   boundaryReminder: string | null;
 };
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; i?: string; t?: string }> }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, i, t } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const s = await requireOwnSession(db, actor, id);
@@ -48,6 +50,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [b] = await db.select().from(briefings).where(eq(briefings.sessionId, id)).limit(1);
   const brief = b?.content as Briefing | undefined;
   const topics = (await sharedFromCoachee(db, getCipher(), actor, s.coacheeId)).filter((n) => n.kind === "topic").slice(0, 8);
+
+  // Consent state: has the coachee already agreed on their phone, and is a scan in progress?
+  const [given] = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, s.coacheeId), eq(consents.kind, "recording"), eq(consents.method, "portal"), isNull(consents.withdrawnAt))).limit(1);
+  const onFile = !!given;
+  let pair: { svg: string; inviteId: string; link: string; already: boolean } | null = null;
+  if (s.status === "briefed" && i && t) {
+    const link = `${process.env.APP_URL ?? ""}/consent/${t}`;
+    const st = await pairingStatus(db, actor, i).catch(() => "waiting" as const);
+    pair = { svg: qrArtSvg(link, { id: "sq" }), inviteId: i, link, already: st === "consented" };
+  }
 
   return (
     <Shell name={name}>
@@ -67,15 +79,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
 
       {s.status === "briefed" ? (
-        <div className="panel"><h2>Consent</h2>
-          <p className="lead">Read this to the coachee and confirm in the room. It is stored with the session.</p>
-          <div className="card" style={{ whiteSpace: "pre-line", marginBottom: 12 }}>{CONSENT_TEXT}</div>
-          <form action={grantConsentAction.bind(null, id)}>
-            <label className="f"><input type="checkbox" name="consent" /> The coachee has agreed to every point above.</label>
-            <div className="row" style={{ marginTop: 12 }}><button className="btn">Confirm consent</button></div>
-          </form>
-          <form action={usePortalConsentAction.bind(null, id)} style={{ marginTop: 8 }}><button className="btn ghost">Use the coachee&apos;s consent link instead</button></form>
-          <p className="note">If the coachee declines, do not record. Continue the session and use your own notes.</p></div>
+        <div className="panel"><span className="eyebrow">Step 2 of 4 · Consent</span><h2>Ask your coachee to scan</h2>
+          {pair ? (
+            <SessionConsent svg={pair.svg} inviteId={pair.inviteId} link={pair.link} startSession={usePortalConsentAction.bind(null, id)} startedByCoachee={pair.already} />
+          ) : onFile ? (
+            <>
+              <p className="lead">{c?.label} already agreed to recording on their phone. You can start now. They can withdraw at any time from their own link.</p>
+              <div className="row"><form action={usePortalConsentAction.bind(null, id)}><button className="btn">Start the session</button></form></div>
+            </>
+          ) : (
+            <>
+              <p className="lead">Nothing is recorded until your coachee agrees on their own phone. They scan a code, read what is recorded and who sees it, and tap agree. This screen then unlocks.</p>
+              <form action={startSessionPairingAction.bind(null, id)}><button className="btn">Show the consent code</button></form>
+            </>
+          )}
+          <div className="note" style={{ marginTop: 16 }}>Coachee says no, or cannot scan? <form action={continueWithoutRecordingAction.bind(null, id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "4px 12px" }}>Continue without recording</button></form> You keep your own notes and nothing is kept.</div></div>
       ) : null}
 
       {s.status === "consented" || s.status === "recording" ? (

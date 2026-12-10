@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
 import SignOut from "./SignOut";
 import NavLink from "./NavLink";
+import ThemeToggle from "./ThemeToggle";
 import { getAuth } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin/admin";
 import { getDb } from "@/lib/db";
@@ -63,7 +64,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
           </>
         )}
         {admin ? link("/admin", "Admin", I.admin, "admin") : null}
-        <div className="who">{name ? <div style={{ fontWeight: 600 }}>{name}</div> : null}<SignOut /></div>
+        <div className="who"><ThemeToggle />{name ? <div style={{ fontWeight: 600 }}>{name}</div> : null}<SignOut /></div>
       </aside>
       <main className="main"><div className="wrap">{children}</div></main>
     </div>

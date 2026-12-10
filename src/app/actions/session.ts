@@ -6,7 +6,9 @@ import { briefings, sessions } from "@/lib/db/schema";
 import { requireCoach } from "@/lib/auth/session";
 import { requireOwnSession } from "@/lib/security/access";
 import { buildBriefing } from "@/lib/pipeline/briefing";
-import { grantRecordingConsent, withdrawConsent } from "@/lib/pipeline/consent";
+import { withdrawConsent } from "@/lib/pipeline/consent";
+import { moveSession } from "@/lib/pipeline/session";
+import { createPairing } from "@/lib/phase2/consent-portal";
 import { enqueueProcessSession, retryJob, runDueJobs } from "@/lib/jobs/queue";
 import { approveForAi, confirmSpeakers, finishRecording, startRecording } from "@/lib/pipeline/process";
 import { redraft } from "@/lib/pipeline/review";
@@ -56,11 +58,30 @@ export async function setLayerAction(sessionId: string, f: FormData) {
   redirect(page(sessionId));
 }
 
-export async function grantConsentAction(sessionId: string, f: FormData) {
+/**
+ * Recording consent is only ever given by the coachee, on their own phone, through the QR pairing.
+ * There is no coach-ticks-a-box path any more. This creates the QR for this session and comes back here.
+ */
+export async function startSessionPairingAction(sessionId: string) {
+  const { actor } = await requireCoach();
+  let r: { token: string; inviteId: string };
+  try {
+    const s = await requireOwnSession(db(), actor, sessionId);
+    if (!["planned", "briefed"].includes(s.status)) throw new Error("This session is already past the consent step");
+    r = await createPairing(db(), actor, s.coacheeId);
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(`${page(sessionId)}?i=${r.inviteId}&t=${r.token}`);
+}
+
+/** The coachee did not scan or declined: the session carries on with the coach's own notes and nothing is recorded. */
+export async function continueWithoutRecordingAction(sessionId: string) {
   const { actor } = await requireCoach();
   try {
-    if (f.get("consent") !== "on") throw new Error("Consent must be confirmed in the room before recording");
-    await grantRecordingConsent(db(), actor, sessionId);
+    const s = await requireOwnSession(db(), actor, sessionId);
+    await moveSession(db(), sessionId, "notes_only");
+    await audit(db(), { actorId: actor.userId, action: "session.notes_only_chosen", entity: "session", entityId: sessionId, coacheeId: s.coacheeId, ip: actor.ip });
   } catch (e) {
     return fail(page(sessionId), e);
   }
