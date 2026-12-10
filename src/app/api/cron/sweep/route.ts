@@ -1,5 +1,6 @@
 import { getDb } from "@/lib/db";
-import { R2Storage } from "@/lib/pipeline/storage";
+import { getStorage } from "@/lib/pipeline/byo-storage";
+import { getCipher } from "@/lib/security/crypto";
 import { sweepDueRecordings } from "@/lib/retention/audio";
 import { safeEqual } from "@/lib/security/crypto";
 
@@ -10,6 +11,6 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   const given = (req.headers.get("authorization") ?? "").replace(/^Bearer /, "");
   if (!secret || !safeEqual(given, secret)) return new Response("Unauthorized", { status: 401 });
-  const result = await sweepDueRecordings(getDb(), R2Storage.fromEnv());
+  const result = await sweepDueRecordings(getDb(), getStorage(getDb(), getCipher()));
   return Response.json(result);
 }

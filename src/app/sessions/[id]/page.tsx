@@ -14,7 +14,7 @@ import { reidentify } from "@/lib/privacy/deidentify";
 import { CONSENT_TEXT } from "@/lib/pipeline/consent";
 import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
-import { R2Storage } from "@/lib/pipeline/storage";
+import { getStorage } from "@/lib/pipeline/byo-storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
 import { deleteAdviceAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
 import { listAdvice } from "@/lib/phase2/between";
@@ -155,7 +155,7 @@ async function ProcessingPanel({ sessionId }: { sessionId: string }) {
 async function ReviewPanel({ sessionId }: { sessionId: string }) {
   const { actor } = await requireCoach();
   const { getTranscriptionProvider } = await import("@/lib/pipeline/transcription");
-  const review = await getReview({ db: getDb(), cipher: getCipher(), storage: R2Storage.fromEnv(), transcriber: getTranscriptionProvider() }, actor, sessionId);
+  const review = await getReview({ db: getDb(), cipher: getCipher(), storage: getStorage(getDb(), getCipher()), transcriber: getTranscriptionProvider() }, actor, sessionId);
   if (!review) return <div className="panel"><p>Nothing to review.</p></div>;
   const mm = (n: number) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(Math.floor(n % 60)).padStart(2, "0")}`;
   const unknown = review.segments.filter((x) => x.speaker === "unknown");

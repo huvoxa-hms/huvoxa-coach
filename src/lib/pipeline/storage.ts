@@ -12,14 +12,17 @@ export interface AudioStorage {
   put(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+  /** Where this coach's audio goes: a key prefix that routes to their own bucket, or "" for the platform bucket. */
+  prefixFor?(coachId: string): Promise<string>;
 }
 
 export class R2Storage implements AudioStorage {
   private s3: S3Client;
-  constructor(private bucket: string, accountId: string, accessKeyId: string, secretAccessKey: string) {
+  constructor(private bucket: string, accountId: string, accessKeyId: string, secretAccessKey: string, custom?: { endpoint: string; region: string }) {
     this.s3 = new S3Client({
-      region: "auto",
-      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      region: custom?.region ?? "auto",
+      endpoint: custom?.endpoint ?? `https://${accountId}.r2.cloudflarestorage.com`,
+      forcePathStyle: !!custom,
       credentials: { accessKeyId, secretAccessKey },
     });
   }

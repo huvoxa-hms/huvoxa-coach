@@ -24,7 +24,8 @@ export async function startRecording(deps: PipelineDeps, actor: Actor, sessionId
   const [c] = await deps.db.select().from(consents).where(eq(consents.id, s.consentId)).limit(1);
   if (!c || c.withdrawnAt) throw new Error("The coachee has withdrawn consent. Do not record this session.");
   await moveSession(deps.db, sessionId, "recording");
-  const key = `audio/${sessionId}/${randomUUID()}.webm`;
+  const prefix = (await deps.storage.prefixFor?.(actor.userId)) ?? "";
+  const key = `${prefix}audio/${sessionId}/${randomUUID()}.webm`;
   const [rec] = await deps.db.insert(recordings).values({ sessionId, r2Key: key }).returning();
   const uploadUrl = await deps.storage.presignUpload(key, "audio/webm");
   await audit(deps.db, { actorId: actor.userId, action: "recording.started", entity: "recording", entityId: rec!.id, coacheeId: s.coacheeId, ip: actor.ip });

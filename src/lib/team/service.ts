@@ -115,3 +115,15 @@ export async function orgIdsForEmail(db: Db, email: string) {
   return (await orgsForEmail(db, email)).map((o) => o.id);
 }
 void inArray; void sql;
+
+/** Administrator adds or removes credits in a team's shared pool (gifts, test credits, corrections). Always with a reason. */
+export async function adjustPool(db: Db, admin: Person, orgId: string, amount: number, reason: string) {
+  if (!isAdminEmail(admin.email)) throw new NotAdmin();
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > 100_000) throw new Error("Enter a whole number of credits, not zero");
+  if (!reason.trim()) throw new Error("Give a reason, so the pool can be explained later");
+  const [o] = await db.select().from(organisations).where(eq(organisations.id, orgId)).limit(1);
+  if (!o) throw new Error("Team not found");
+  if (o.creditsPool + amount < 0) throw new Error("That would take the pool below zero");
+  await db.update(organisations).set({ creditsPool: sql`${organisations.creditsPool} + ${amount}` }).where(eq(organisations.id, orgId));
+  await audit(db, { actorId: admin.id, action: "pool.adjusted", entity: "organisation", entityId: orgId, meta: { amount, reason: reason.trim().slice(0, 200) } });
+}

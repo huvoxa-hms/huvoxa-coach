@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { requireAdmin, requireCoach } from "@/lib/auth/session";
-import { createOrganisation, inviteMember, removeMember, setSeatLimit } from "@/lib/team/service";
+import { adjustPool, createOrganisation, inviteMember, removeMember, setSeatLimit } from "@/lib/team/service";
 import { sendEmail } from "@/lib/email";
 import { db, fail, str } from "./common";
 
@@ -13,6 +13,12 @@ export async function createOrganisationAction(f: FormData) {
 export async function setSeatsAction(orgId: string, f: FormData) {
   const a = await requireAdmin();
   try { await setSeatLimit(db(), a, orgId, Number(str(f, "seats"))); } catch (e) { return fail("/admin", e); }
+  redirect("/admin?saved=1");
+}
+
+export async function adjustPoolAction(orgId: string, f: FormData) {
+  const a = await requireAdmin();
+  try { await adjustPool(db(), a, orgId, Number(str(f, "amount")), str(f, "reason")); } catch (e) { return fail("/admin", e); }
   redirect("/admin?saved=1");
 }
 

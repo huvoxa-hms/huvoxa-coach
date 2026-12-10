@@ -833,3 +833,22 @@ export const customCoachingModels = pgTable("custom_coaching_models", {
   stages: jsonb("stages").$type<{ id: string; label: string; layer: string; purpose: string; prompts: string[] }[]>().notNull(),
   createdAt: createdAt(),
 }, (t) => [index("custom_coaching_models_coach_idx").on(t.coachId)]);
+
+/**
+ * Bring-your-own temporary audio storage (any S3-compatible bucket). Audio still lives there only until it is transcribed,
+ * then it is deleted, exactly as with the platform bucket. A coach has one of their own; a team owner can set one for the team.
+ * Keys are encrypted. Never holds anything except short-lived audio in the customer's bucket.
+ */
+export const storageConnections = pgTable("storage_connections", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  orgId: text("org_id"), // set for a team connection (created by the team owner)
+  endpoint: text("endpoint").notNull(),
+  region: text("region").notNull().default("auto"),
+  bucket: text("bucket").notNull(),
+  accessKeyEnc: text("access_key_enc").notNull(),
+  secretEnc: text("secret_enc").notNull(),
+  verifiedAt: timestamp("verified_at", { withTimezone: true }),
+  createdAt: createdAt(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [index("storage_connections_coach_idx").on(t.coachId)]);

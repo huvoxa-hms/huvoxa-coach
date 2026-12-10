@@ -13,7 +13,7 @@ import { redraft } from "@/lib/pipeline/review";
 import { runDebrief } from "@/lib/pipeline/debrief";
 import { addVaultEntity } from "@/lib/privacy/vault";
 import { getCipher } from "@/lib/security/crypto";
-import { R2Storage } from "@/lib/pipeline/storage";
+import { getStorage } from "@/lib/pipeline/byo-storage";
 import { audit } from "@/lib/security/audit";
 import { db, fail, pipelineDeps, str } from "./common";
 
@@ -70,7 +70,7 @@ export async function grantConsentAction(sessionId: string, f: FormData) {
 export async function withdrawConsentAction(sessionId: string) {
   const { actor } = await requireCoach();
   try {
-    await withdrawConsent(db(), R2Storage.fromEnv(), actor, sessionId);
+    await withdrawConsent(db(), getStorage(db(), getCipher()), actor, sessionId);
   } catch (e) {
     return fail(page(sessionId), e);
   }

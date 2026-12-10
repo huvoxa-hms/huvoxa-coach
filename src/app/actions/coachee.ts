@@ -12,7 +12,8 @@ import { addVaultEntity } from "@/lib/privacy/vault";
 import { confirmLicence, importAssessment } from "@/lib/assessments/import";
 import { resolveAssessment } from "@/lib/library/assessments";
 import { extractScalesFromText, pdfToText } from "@/lib/assessments/pdf-extract";
-import { R2Storage } from "@/lib/pipeline/storage";
+import { getStorage } from "@/lib/pipeline/byo-storage";
+
 import { deleteCoachee } from "@/lib/retention/coachee";
 import { audit } from "@/lib/security/audit";
 import { applyInviteOnOnboarding } from "@/lib/admin/admin";
@@ -164,7 +165,7 @@ export async function deleteCoacheeAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   try {
     if (str(f, "confirm") !== "DELETE") throw new Error('Type DELETE to confirm');
-    await deleteCoachee(db(), R2Storage.fromEnv(), actor.userId, coacheeId);
+    await deleteCoachee(db(), getStorage(db(), getCipher()), actor.userId, coacheeId);
   } catch (e) {
     return fail(`/coachees/${coacheeId}`, e);
   }

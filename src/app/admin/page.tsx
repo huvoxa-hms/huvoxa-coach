@@ -2,7 +2,7 @@ import Shell from "@/components/Shell";
 import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { listCoaches, listFrameworkRequests, listInvites } from "@/lib/admin/admin";
-import { createOrganisationAction, setSeatsAction } from "@/app/actions/team";
+import { adjustPoolAction, createOrganisationAction, setSeatsAction } from "@/app/actions/team";
 import { listOrganisations } from "@/lib/team/service";
 import { frameworkStatusAction, grantCreditsAction, inviteCoachAction, revokeCoachInviteAction, suspendAction } from "@/app/actions/phase2";
 
@@ -46,8 +46,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <button className="btn">Create team</button>
         </form>
         {orgs.length ? <table className="t"><tbody>{orgs.map((o) => (
-          <tr key={o.id}><td>{o.name}<br /><span className="note">{o.ownerEmail}</span></td><td>{o.used} of {o.seatLimit} seats</td>
-            <td><form action={setSeatsAction.bind(null, o.id)} className="row" style={{ flexWrap: "nowrap" }}><input name="seats" type="number" min={1} defaultValue={o.seatLimit} aria-label="Seats" style={{ width: 80 }} /><button className="btn ghost">Set seats</button></form></td></tr>
+          <tr key={o.id}><td>{o.name}<br /><span className="note">{o.ownerEmail}</span></td><td>{o.used} of {o.seatLimit} seats<br /><span className="note">Pool: {o.creditsPool} credits</span></td>
+            <td><form action={setSeatsAction.bind(null, o.id)} className="row" style={{ flexWrap: "nowrap" }}><input name="seats" type="number" min={1} defaultValue={o.seatLimit} aria-label="Seats" style={{ width: 80 }} /><button className="btn ghost">Set seats</button></form><form action={adjustPoolAction.bind(null, o.id)} className="row" style={{ flexWrap: "nowrap", marginTop: 6 }}><input name="amount" type="number" aria-label="Pool credits to add (negative removes)" placeholder="+/- credits" style={{ width: 100 }} required /><input name="reason" type="text" aria-label="Reason" placeholder="Reason" style={{ width: 160 }} required /><button className="btn ghost">Adjust pool</button></form></td></tr>
         ))}</tbody></table> : null}
       </div>
 
