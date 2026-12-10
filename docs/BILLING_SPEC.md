@@ -37,3 +37,7 @@ Confirm exact tiers before building.
 2. Cost per use from current provider price lists.
 3. Credit price so that margin is 60% (price = cost / 0.4).
 4. Add usage logging for voice practice, which is not recorded today.
+
+## Confirmed (10 Dec 2026)
+- Margin: credit price = 2.5 x measured cost (60% of the price is margin).
+- Costing must include voice practice (OpenAI realtime plus transcription) and report generation, as well as every other AI function, and transcription of recorded sessions.
