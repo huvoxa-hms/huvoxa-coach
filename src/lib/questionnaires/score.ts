@@ -10,7 +10,9 @@ export type Answers = {
 export type Band = "lower" | "middle" | "higher";
 export type ScaleScore = { id: string; name: string; score: number; band: Band; starter: string | null };
 export type DomainScore = { id: string; name: string; importance: number; satisfaction: number; gap: number; starter: string | null };
+export type AreaScore = { id: string; name: string; satisfaction: number };
 export type Scores = {
+  areas?: AreaScore[];
   questionnaireId: string;
   scales: ScaleScore[];
   domains?: DomainScore[];
@@ -32,7 +34,7 @@ export function parseAnswers(def: Questionnaire, raw: Partial<Answers>): Answers
   const likert: Answers["likert"] = {};
   const wheel: Answers["wheel"] = {};
   const text: Answers["text"] = {};
-  const items: LikertItem[] = def.kind === "needs" ? def.readiness : def.items;
+  const items: LikertItem[] = def.kind === "needs" ? def.readiness : def.kind === "likert" ? def.items : [];
   for (const it of items) {
     const v = Number(raw.likert?.[it.id]);
     if (!Number.isInteger(v) || v < 1 || v > 5) issues.push(`Please answer: "${it.text}"`);
@@ -46,7 +48,15 @@ export function parseAnswers(def: Questionnaire, raw: Partial<Answers>): Answers
       else wheel[d.id] = { importance: imp, satisfaction: sat };
     }
   }
-  for (const q of def.kind === "needs" ? def.open : def.open ?? []) {
+  if (def.kind === "wheel") {
+    for (const a of def.areas) {
+      const w = raw.wheel?.[a.id];
+      const sat = Number(w?.satisfaction);
+      if (!Number.isInteger(sat) || sat < 1 || sat > 10) issues.push(`Please rate "${a.name}"`);
+      else wheel[a.id] = { importance: sat, satisfaction: sat };
+    }
+  }
+  for (const q of def.open ?? []) {
     const t = String(raw.text?.[q.id] ?? "").trim();
     if (t.length > 2000) issues.push("Keep each written answer under 2000 characters");
     if (t) text[q.id] = t;
@@ -56,6 +66,9 @@ export function parseAnswers(def: Questionnaire, raw: Partial<Answers>): Answers
 }
 
 export function scoreQuestionnaire(def: Questionnaire, a: Answers): Scores {
+  if (def.kind === "wheel") {
+    return { questionnaireId: def.id, scales: [], areas: def.areas.map((x) => ({ id: x.id, name: x.name, satisfaction: a.wheel[x.id]!.satisfaction })) };
+  }
   if (def.kind === "likert") {
     const scales = def.scales.map((s) => {
       const its = def.items.filter((i) => i.scale === s.id);

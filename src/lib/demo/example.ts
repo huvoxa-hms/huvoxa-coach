@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  coacheeNotes, coacheeTips, questionnaireResponses, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
+  coacheeActivities, coacheeNotes, coacheeTips, goalRatings, questionnaireResponses, threesixtyRaters, threesixtyResponses, threesixtyRounds, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
 } from "@/lib/db/schema";
 import type { Cipher } from "@/lib/security/crypto";
 import { sha256Hex } from "@/lib/security/crypto";
@@ -242,6 +242,35 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
   await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: CHANGE_READINESS.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(rdAns)), scores: scoreQuestionnaire(CHANGE_READINESS, rdAns), assignedAt: days(21), completedAt: days(21) });
   const enAns: Ans = { likert: Object.fromEntries(ENERGY_CHECK.items.map((it) => [it.id, it.id.startsWith("e") ? (it.reverse ? 4 : 2) : (it.reverse ? 2 : 5)])), wheel: {}, text: { load: "Month end. Everything lands in the same four days." } };
   await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: ENERGY_CHECK.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(enAns)), scores: scoreQuestionnaire(ENERGY_CHECK, enAns), assignedAt: days(8), completedAt: days(7) });
+
+  // HDS 360: observers compared with the HDS percentiles imported above. Invented ratings; Diligent and Cautious are
+  // acknowledged, Leisurely is a blind spot.
+  {
+    const { DERAILERS, itemKey } = await import("@/lib/hds360/items");
+    const target: Record<string, number> = { Excitable: 1.8, Skeptical: 2.2, Cautious: 4.2, Reserved: 2.1, Leisurely: 4.3, Bold: 1.6, Mischievous: 1.7, Colorful: 1.4, Imaginative: 1.9, Diligent: 4.2, Dutiful: 2.6 };
+    const [round] = await db.insert(threesixtyRounds).values({ coacheeId: id, coachId: actor.userId, title: "HDS 360 (example)", status: "closed", createdAt: days(12), closedAt: days(5) }).returning();
+    const groups: ("line" | "peer" | "direct")[] = ["line", "peer", "peer", "peer", "direct", "direct", "direct"];
+    for (let r = 0; r < groups.length; r++) {
+      const token = `example-${id}-${r}`;
+      const [rater] = await db.insert(threesixtyRaters).values({ roundId: round!.id, group: groups[r]!, tokenHash: sha256Hex(token), tokenEnc: cipher.encrypt(token), labelEnc: cipher.encrypt(`Rater ${r + 1} (example)`), submittedAt: days(6) }).returning();
+      const rows = DERAILERS.flatMap((d) => d.items.map((_, n) => {
+        const jitter = ((r * 7 + n * 3 + d.scale.length) % 3) - 1; // -1, 0 or +1, fixed so the example is stable
+        const v = Math.max(1, Math.min(5, Math.round(target[d.scale]! + jitter * 0.6)));
+        return { raterId: rater!.id, itemKey: itemKey(d.scale, n), value: v };
+      }));
+      await db.insert(threesixtyResponses).values(rows);
+    }
+  }
+
+  // Progress: confidence in the goal over time, and two activities.
+  await db.insert(goalRatings).values([
+    { coacheeId: id, rating: 4, source: "coachee", createdAt: days(20) }, { coacheeId: id, rating: 5, source: "coachee", createdAt: days(13) },
+    { coacheeId: id, rating: 6, source: "coachee", createdAt: days(6) }, { coacheeId: id, rating: 7, source: "coachee", createdAt: days(1) },
+  ]);
+  await db.insert(coacheeActivities).values([
+    { coacheeId: id, coachId: actor.userId, activityId: "delegation-map", status: "done", dueOn: days(10), doneAt: days(11), reflectionEnc: cipher.encrypt("Four tasks I hold that the team could own. The month-end review is the hardest to hand over because I do not trust the reconciliations yet."), createdAt: days(14) },
+    { coacheeId: id, coachId: actor.userId, activityId: "energy-audit", status: "assigned", dueOn: new Date(now + 4 * 86_400_000), createdAt: days(1) },
+  ]);
 
   // The next session: planned for tomorrow at two, with its briefing already prepared from everything above.
   const [next] = await db.insert(sessions).values({ coachId: actor.userId, coacheeId: id, number: 4, status: "planned", scheduledAt: new Date(now + 86_400_000) }).returning();

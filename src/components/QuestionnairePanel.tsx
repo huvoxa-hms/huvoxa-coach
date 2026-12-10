@@ -13,7 +13,17 @@ function Result({ r, all }: { r: CompletedResponse; all: CompletedResponse[] }) 
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="row" style={{ justifyContent: "space-between" }}><strong>{def.name}</strong><span className="note">Completed {fmt(r.completedAt)}</span></div>
-      {def.kind === "needs" && s.domains ? (
+      {def.kind === "wheel" && s.areas ? (
+        <div className="grid" style={{ marginTop: 10 }}>
+          <Radar points={s.areas.map((a) => ({ label: a.name, a: a.satisfaction }))} aName="Satisfaction" />
+          <div>
+            <h3 style={{ margin: "0 0 4px" }}>Lowest areas</h3>
+            <ol style={{ margin: 0, paddingLeft: 20 }}>{[...s.areas].sort((a, b) => a.satisfaction - b.satisfaction).slice(0, 3).map((a) => <li key={a.id}>{a.name} <span className="note">{a.satisfaction} of 10</span></li>)}</ol>
+            <p className="note">Ask: which of these matters most to you right now, and what would one point higher look like?</p>
+            {sameKind.length > 1 ? <Lines labels={sameKind.map((x) => fmt(x.completedAt))} max={10} series={[{ name: "Average satisfaction", values: sameKind.map((x) => Math.round(((x.scores.areas ?? []).reduce((t, a) => t + a.satisfaction, 0) / Math.max(1, (x.scores.areas ?? []).length)) * 10) / 10) }]} /> : null}
+          </div>
+        </div>
+      ) : def.kind === "needs" && s.domains ? (
         <>
           <div className="grid" style={{ marginTop: 10 }}>
             <Radar points={s.domains.map((d) => ({ label: d.name, a: d.satisfaction, b: d.importance }))} />
@@ -37,7 +47,7 @@ function Result({ r, all }: { r: CompletedResponse; all: CompletedResponse[] }) 
           <ul className="clean">{s.scales.filter((x) => x.starter).map((x) => <li key={x.id} className="note"><strong>{x.name}:</strong> {x.starter}</li>)}</ul>
         </>
       )}
-      {sameKind.length > 1 ? (
+      {sameKind.length > 1 && def.kind !== "wheel" ? (
         <div style={{ marginTop: 12 }}>
           <h3 style={{ margin: "0 0 4px" }}>Over time</h3>
           <Lines labels={sameKind.map((x) => fmt(x.completedAt))} max={def.kind === "needs" ? 10 : 100}

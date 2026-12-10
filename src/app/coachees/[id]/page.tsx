@@ -10,6 +10,10 @@ import { loadVault } from "@/lib/privacy/vault";
 import { highlights, listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
+import ProgressPanel from "@/components/ProgressPanel";
+import { activitiesForCoach, listGoalRatings } from "@/lib/progress/service";
+import { listRounds } from "@/lib/hds360/service";
+import { commitments as commitmentsTable } from "@/lib/db/schema";
 import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
@@ -39,6 +43,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
   const qdata = await listForCoach(db, getCipher(), actor, id);
+  const cms = await db.select().from(commitmentsTable).where(eq(commitmentsTable.coacheeId, id));
+  const progress = {
+    ratings: await listGoalRatings(db, id),
+    commitments: { open: cms.filter((x) => x.status === "open").length, kept: cms.filter((x) => x.status === "kept").length, notKept: cms.filter((x) => x.status === "not_kept").length },
+    activities: await activitiesForCoach(db, getCipher(), actor, id),
+    rounds: (await listRounds(db, getCipher(), actor, id)).length,
+  };
   return (
     <Shell name={name}>
       <h1>{c.label}</h1>
@@ -59,6 +70,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <QuestionnairePanel coacheeId={id} data={qdata} />
+      <ProgressPanel coacheeId={id} data={progress} />
 
       <div className="panel">
         <h2>Coachee&apos;s own page</h2>

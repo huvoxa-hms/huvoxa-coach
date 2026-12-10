@@ -6,6 +6,9 @@ import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import Link from "next/link";
+import { activitiesForCoachee, ratingsForCoachee } from "@/lib/progress/service";
+import { Lines } from "@/components/charts";
+import { completeActivityAction, rateGoalAction } from "@/app/actions/phase2";
 import { pendingForCoachee } from "@/lib/questionnaires/service";
 import { getQuestionnaire } from "@/lib/questionnaires/defs";
 
@@ -28,6 +31,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
   const pendingQs = await pendingForCoachee(getDb(), token);
+  const myRatings = await ratingsForCoachee(getDb(), token);
+  const myActivities = await activitiesForCoachee(getDb(), token);
   const topics = h.notes.filter((n) => n.kind === "topic");
   const notes = h.notes.filter((n) => n.kind === "note");
   const reflections = h.notes.filter((n) => n.kind === "reflection");
@@ -68,6 +73,33 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it.</p>}
       </div>
+
+      <div className="panel" id="goal"><h2>How confident am I?</h2>
+        <p className="note">How confident are you that you will reach your goal? 0 is not at all, 10 is certain. Rate it now and again every week or two.</p>
+        {myRatings.length > 1 ? <Lines labels={myRatings.map((r) => r.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }))} series={[{ name: "Confidence", values: myRatings.map((r) => r.rating) }]} max={10} /> : null}
+        <form action={rateGoalAction.bind(null, token)} className="row">
+          <select name="rating" aria-label="Confidence from 0 to 10" defaultValue={String(myRatings.at(-1)?.rating ?? 5)}>{Array.from({ length: 11 }, (_, i) => <option key={i} value={i}>{i}</option>)}</select>
+          <button className="btn">Save</button>
+        </form>
+      </div>
+
+      {myActivities.length ? (
+        <div className="panel" id="activities"><h2>Activities from my coach</h2>
+          {myActivities.map((a) => (
+            <div key={a.id} className="card" style={{ marginBottom: 8 }}>
+              <strong>{a.def!.title}</strong> <span className="note">about {a.def!.minutes} min{a.dueOn ? `, due ${a.dueOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</span>
+              <p style={{ margin: "6px 0" }}>{a.def!.instructions}</p>
+              {a.status === "done" ? <span className="pill ok">Done</span> : (
+                <form action={completeActivityAction.bind(null, token, a.id)}>
+                  <label className="f" htmlFor={`r-${a.id}`}>{a.def!.reflect}</label>
+                  <textarea id={`r-${a.id}`} name="reflection" rows={3} />
+                  <div className="row" style={{ marginTop: 6 }}><button className="btn">Mark done and send to my coach</button></div>
+                </form>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       <div className="panel"><h2>My experiments</h2>
         {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}

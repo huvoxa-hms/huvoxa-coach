@@ -701,3 +701,58 @@ export const questionnaireResponses = pgTable("questionnaire_responses", {
   assignedAt: createdAt(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
 }, (t) => [index("questionnaire_responses_coachee_idx").on(t.coacheeId, t.assignedAt)]);
+
+/**
+ * HDS 360 (observer layer). The coachee does not answer this. Raters (line manager, peers, direct reports) answer 55
+ * business-language items by private link, and the coach compares the result with the coachee's own Hogan HDS
+ * percentiles (assessment "hogan-hds"). Group means are hidden until a group has enough raters.
+ */
+export const threesixtyRounds = pgTable("threesixty_rounds", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  status: text("status").notNull().default("open"), // open | closed
+  createdAt: createdAt(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+});
+
+export const threesixtyRaters = pgTable("threesixty_raters", {
+  id: id(),
+  roundId: text("round_id").notNull().references(() => threesixtyRounds.id, { onDelete: "cascade" }),
+  group: text("rater_group").notNull(), // line | peer | direct
+  tokenHash: text("token_hash").notNull().unique(),
+  tokenEnc: text("token_enc").notNull(),
+  labelEnc: text("label_enc"), // the coach's own note on who this is. Never shown in the report.
+  submittedAt: timestamp("submitted_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export const threesixtyResponses = pgTable("threesixty_responses", {
+  id: id(),
+  raterId: text("rater_id").notNull().references(() => threesixtyRaters.id, { onDelete: "cascade" }),
+  itemKey: text("item_key").notNull(),
+  value: integer("value").notNull(),
+}, (t) => [uniqueIndex("threesixty_responses_unique").on(t.raterId, t.itemKey)]);
+
+/** The coachee's confidence in reaching their goal, 0 to 10, over time (progress tracking). */
+export const goalRatings = pgTable("goal_ratings", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull(),
+  source: text("source").notNull().default("coachee"), // coachee | coach
+  createdAt: createdAt(),
+}, (t) => [index("goal_ratings_coachee_idx").on(t.coacheeId, t.createdAt)]);
+
+/** Between-session activities the coach sets from the activity library. Reflection is encrypted. */
+export const coacheeActivities = pgTable("coachee_activities", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  activityId: text("activity_id").notNull(),
+  dueOn: timestamp("due_on", { withTimezone: true }),
+  status: text("status").notNull().default("assigned"), // assigned | done
+  reflectionEnc: text("reflection_enc"),
+  createdAt: createdAt(),
+  doneAt: timestamp("done_at", { withTimezone: true }),
+});

@@ -2,6 +2,7 @@ import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { COACHING_TYPES, COMPETENCY_AREAS, SESSION_FLOW, BOUNDARIES } from "@/lib/model/coaching-types";
 import { COACHING_MODELS } from "@/lib/model/coaching-models";
+import { ACTIVITIES } from "@/lib/model/activities";
 import { QUESTIONNAIRES, getQuestionnaire } from "@/lib/questionnaires/defs";
 
 export const metadata = { title: "Coaching guide" };
@@ -42,6 +43,11 @@ export default async function Page() {
       <div className="panel"><h2>Questionnaires you can send</h2>
         <ul className="clean">{QUESTIONNAIRES.map((q) => <li key={q.id}><strong>{q.name}</strong> (~{q.minutes} min). {q.purpose}</li>)}</ul>
         <p className="note">These are starting points for conversation. They are not validated tests. For a validated instrument, use the assessment library.</p>
+      </div>
+
+      <div className="panel"><h2>Activity library</h2>
+        <p className="note">Set any of these for a coachee from their page. They answer a reflection question when done.</p>
+        <div className="grid">{ACTIVITIES.map((a) => <div key={a.id} className="card"><strong>{a.title}</strong> <span className="note">{a.minutes} min, {a.focus}</span><p style={{ margin: "6px 0 0" }}>{a.instructions}</p></div>)}</div>
       </div>
 
       <div className="panel"><h2>What good coaching looks like</h2>

@@ -105,3 +105,34 @@ export function ScaleBars({ rows }: { rows: { label: string; score: number; low:
     </div>
   );
 }
+
+export type MatrixPoint = { label: string; self: number; others: number; status: "blind" | "acknowledged" | "selfCritical" | "none" };
+const MCOL = { blind: "#B42318", acknowledged: "#B54708", selfCritical: "#4F46B5", none: "#4B6B57" } as const;
+
+/** Self (HDS percentile, vertical) against observers (mean 1-5, horizontal). Dashed lines are the risk thresholds. */
+export function RiskMatrix({ points }: { points: MatrixPoint[] }) {
+  const W = 560, H = 420, L = 50, R = 16, T = 16, B = 40;
+  const x = (v: number) => L + ((v - 1) / 4) * (W - L - R);
+  const y = (v: number) => T + (1 - v / 100) * (H - T - B);
+  const tx = x(3.5), ty = y(65);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Self against observers: ${points.map((p) => `${p.label} self ${p.self}, others ${p.others}`).join("; ")}`} style={{ width: "100%", maxWidth: W, display: "block", margin: "0 auto" }}>
+      <rect x={L} y={T} width={tx - L} height={ty - T} fill="#EEEDFB" /><rect x={tx} y={T} width={W - R - tx} height={ty - T} fill="#FEF0E1" />
+      <rect x={L} y={ty} width={tx - L} height={H - B - ty} fill="#EEF4EF" /><rect x={tx} y={ty} width={W - R - tx} height={H - B - ty} fill="#FDE8E6" />
+      <text x={L + 6} y={T + 14} fontSize={11} fill="#4F46B5">SELF-CRITICAL</text><text x={W - R - 6} y={T + 14} fontSize={11} textAnchor="end" fill="#B54708">ACKNOWLEDGED</text>
+      <text x={L + 6} y={H - B - 8} fontSize={11} fill="#4B6B57">NO SIGNAL</text><text x={W - R - 6} y={H - B - 8} fontSize={11} textAnchor="end" fill="#B42318">BLIND SPOT</text>
+      <line x1={tx} x2={tx} y1={T} y2={H - B} stroke="#667" strokeDasharray="5 4" /><line x1={L} x2={W - R} y1={ty} y2={ty} stroke="#667" strokeDasharray="5 4" />
+      <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="none" stroke="#99A" />
+      {[1, 2, 3, 4, 5].map((v) => <text key={v} x={x(v)} y={H - B + 16} fontSize={10} textAnchor="middle" fill="#556">{v}</text>)}
+      {[0, 25, 50, 75, 100].map((v) => <text key={v} x={L - 6} y={y(v) + 3} fontSize={10} textAnchor="end" fill="#556">{v}</text>)}
+      <text x={(L + W - R) / 2} y={H - 6} fontSize={11} textAnchor="middle" fill="#334">Observers: mean frequency (1 to 5)</text>
+      <text x={12} y={(T + H - B) / 2} fontSize={11} textAnchor="middle" fill="#334" transform={`rotate(-90 12 ${(T + H - B) / 2})`}>HDS self percentile</text>
+      {points.map((p) => (
+        <g key={p.label}>
+          <circle cx={x(p.others)} cy={y(p.self)} r={6} fill={MCOL[p.status]} stroke="#fff" strokeWidth={1.5} />
+          <text x={x(p.others) + 9} y={y(p.self) + 4} fontSize={10.5} fill="#111">{p.label}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}

@@ -50,3 +50,12 @@ mark { background: var(--warn-bg); color: var(--warn); padding: 0 3px; border-ra
 .quote { border-left: 3px solid var(--accent); padding: 4px 12px; margin: 8px 0; background: var(--soft); border-radius: 0 6px 6px 0; font-size: 14px; }
 .tw { overflow-x: auto; }
 ul.clean { margin: 0; padding-left: 18px; } ul.clean li { margin: 4px 0; }
+
+/* Print-safe: white page, no navigation, no buttons. */
+@media print {
+  .no-print, nav, header.shell, footer { display: none !important; }
+  body { background: #fff !important; color: #000 !important; }
+  .panel, .card { break-inside: avoid; box-shadow: none !important; }
+  .wrap { max-width: none !important; padding: 0 !important; }
+  .page-break { break-before: page; }
+}

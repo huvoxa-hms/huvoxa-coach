@@ -5,6 +5,7 @@ import { AnswersInvalid, parseAnswers, scoreQuestionnaire } from "@/lib/question
 describe("questionnaires", () => {
   it("every item belongs to a declared scale and ids are unique", () => {
     for (const q of QUESTIONNAIRES) {
+      if (q.kind === "wheel") { expect(q.areas.length).toBe(8); continue; }
       if (q.kind === "likert") {
         const ids = q.items.map((i) => i.id);
         expect(new Set(ids).size).toBe(ids.length);

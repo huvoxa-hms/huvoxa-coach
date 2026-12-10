@@ -54,6 +54,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
             <div className="panel"><h2>Readiness</h2>{def.readiness.map((it) => <Likert key={it.id} it={it} />)}</div>
           </>
+        ) : def.kind === "wheel" ? (
+          <div className="panel">
+            <h2>How satisfied are you with each area?</h2>
+            <p className="note">1 = very unsatisfied, 10 = fully satisfied.</p>
+            {def.areas.map((a) => <div key={a.id} className="card" style={{ marginBottom: 10 }}><strong>{a.name}</strong><div style={{ marginTop: 6 }}><Rating name={`sat_${a.id}`} label="Satisfaction" /></div></div>)}
+          </div>
         ) : <div className="panel">{def.items.map((it) => <Likert key={it.id} it={it} />)}</div>}
         {def.open?.length ? (
           <div className="panel"><h2>In your own words</h2>

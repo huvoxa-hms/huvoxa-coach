@@ -1,0 +1,19 @@
+/** Between-session activity library. Original exercises the coach can set; the coachee reflects in their own words. */
+export type Activity = { id: string; title: string; minutes: number; focus: string; instructions: string; reflect: string };
+
+export const ACTIVITIES: Activity[] = [
+  { id: "energy-audit", title: "Energy audit", minutes: 15, focus: "Energy, resilience", instructions: "For three working days, note each time your energy rises or drops. Write what you were doing and who was there.", reflect: "What pattern do you see, and what would you change first?" },
+  { id: "values-compass", title: "Values compass", minutes: 20, focus: "Direction, decisions", instructions: "Pick your five most important values from a list you create. Rank them. Write one sentence on how each shows up at work.", reflect: "Where is your week out of line with your top two values?" },
+  { id: "feedback-ask", title: "Two feedback requests", minutes: 20, focus: "Self-awareness, influence", instructions: "Ask two people you trust: what should I do more of, and what should I do less of? Listen without defending.", reflect: "What did you hear twice, and what surprised you?" },
+  { id: "decision-log", title: "Decision log", minutes: 10, focus: "Decisions", instructions: "For one week, write each decision you make: what, when, how sure you were, and what you expect to happen.", reflect: "Which decision took longest, and was the delay worth it?" },
+  { id: "stop-start-continue", title: "Stop, start, continue", minutes: 15, focus: "Habits, change", instructions: "List one thing to stop, start and continue in how you work. Make each one small and specific.", reflect: "Which of the three will you try first, and when?" },
+  { id: "delegation-map", title: "Delegation map", minutes: 20, focus: "Delegation, ownership", instructions: "List your current tasks. Mark each: only I can do it, I could hand it over with coaching, or someone else should own it.", reflect: "What are you holding that someone else should own, and what stops you handing it over?" },
+  { id: "difficult-conversation", title: "Prepare one hard conversation", minutes: 25, focus: "Trust, influence", instructions: "Write what you want from the conversation, what the other person may want, and the first two sentences you will say.", reflect: "What is the real risk, and what is the cost of not having it?" },
+  { id: "wins-journal", title: "Wins journal", minutes: 5, focus: "Confidence, momentum", instructions: "Each evening for a week, write one thing that went well and what you did to cause it.", reflect: "What strengths show up across the week?" },
+  { id: "boundary-reset", title: "Boundary reset", minutes: 15, focus: "Balance, workload", instructions: "Choose one boundary (a time, a channel, a type of request). Write it down and tell one person.", reflect: "What happened when you held it?" },
+  { id: "stakeholder-map", title: "Stakeholder map", minutes: 25, focus: "Influence, relationships", instructions: "Draw the five people who most affect your goal. For each, write what they want from you and how strong the relationship is.", reflect: "Which relationship deserves attention this month?" },
+  { id: "weekly-review", title: "Weekly review", minutes: 15, focus: "Focus, accountability", instructions: "At the end of the week: what did I plan, what did I do, what did I learn, what will I do next week?", reflect: "What is one change to next week's plan?" },
+  { id: "future-self", title: "Letter from your future self", minutes: 20, focus: "Career, direction", instructions: "Write a page from yourself one year from now, describing what you did, how it felt and what mattered.", reflect: "What is the first step the letter suggests?" },
+];
+
+export const getActivity = (id: string) => ACTIVITIES.find((a) => a.id === id);

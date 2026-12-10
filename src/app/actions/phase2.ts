@@ -222,3 +222,63 @@ export async function submitQuestionnaireAction(token: string, responseId: strin
   redirect(`/me/${token}?done=1`);
 }
 void getQuestionnaire;
+
+/* ---------- HDS 360 ---------- */
+import { addRater, closeRound, createRound, removeRater, submitRater } from "@/lib/hds360/service";
+import { ALL_ITEMS } from "@/lib/hds360/items";
+
+export async function createRoundAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  let id = "";
+  try { id = await createRound(db(), actor, coacheeId, str(f, "title")); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  redirect(`/coachees/${coacheeId}/360#${id}`);
+}
+export async function addRaterAction(coacheeId: string, roundId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try { await addRater(db(), getCipher(), actor, coacheeId, roundId, str(f, "group"), str(f, "label")); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  redirect(`/coachees/${coacheeId}/360#${roundId}`);
+}
+export async function removeRaterAction(coacheeId: string, roundId: string, raterId: string) {
+  const { actor } = await requireCoach();
+  try { await removeRater(db(), actor, coacheeId, roundId, raterId); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  redirect(`/coachees/${coacheeId}/360#${roundId}`);
+}
+export async function closeRoundAction(coacheeId: string, roundId: string) {
+  const { actor } = await requireCoach();
+  try { await closeRound(db(), actor, coacheeId, roundId); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
+  redirect(`/coachees/${coacheeId}/360/${roundId}`);
+}
+export async function submitRaterAction(token: string, f: FormData) {
+  const answers: Record<string, number> = {};
+  for (const i of ALL_ITEMS) answers[i.key] = Number(f.get(`i_${i.key}`));
+  try { await submitRater(db(), token, answers); } catch (e) { return fail(`/r/${token}`, e); }
+  redirect(`/r/${token}?done=1`);
+}
+
+/* ---------- Progress, activities ---------- */
+import { assignActivity, completeActivity, rateGoalByCoach, rateGoalByLink, removeActivity } from "@/lib/progress/service";
+
+export async function rateGoalAction(token: string, f: FormData) {
+  try { await rateGoalByLink(db(), token, Number(f.get("rating"))); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}#goal`);
+}
+export async function coachRateGoalAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try { await rateGoalByCoach(db(), actor, coacheeId, Number(f.get("rating"))); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}#progress`);
+}
+export async function assignActivityAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  const days = Number(f.get("days"));
+  try { await assignActivity(db(), actor, coacheeId, str(f, "activity"), days > 0 ? days : null); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}#progress`);
+}
+export async function removeActivityAction(coacheeId: string, id: string) {
+  const { actor } = await requireCoach();
+  try { await removeActivity(db(), actor, coacheeId, id); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}#progress`);
+}
+export async function completeActivityAction(token: string, id: string, f: FormData) {
+  try { await completeActivity(db(), getCipher(), token, id, str(f, "reflection")); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}#activities`);
+}

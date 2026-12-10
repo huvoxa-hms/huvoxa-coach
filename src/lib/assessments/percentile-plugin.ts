@@ -1,6 +1,7 @@
 import type { AssessmentPlugin, FrameworkStatus, ScaleDef } from "./types";
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** UK spellings of the two HDS scales whose names differ are accepted as well. */
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "").replace("sceptical", "skeptical").replace("colourful", "colorful");
 
 /** Splits one CSV line, honouring double quotes. */
 function splitCsv(line: string): string[] {
