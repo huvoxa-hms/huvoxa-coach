@@ -6,14 +6,13 @@ export default function MkShell({ children }: { children: React.ReactNode }) {
     <div className="mk mx">
       <header className="mk-nav">
         <div className="mk-w">
-          <Link href="/" className="mk-brand">huvoxa<b>Coach</b></Link>
+          <Link href="/" className="mk-brand" aria-label="huvoxa Coach"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><b>Coach</b></Link>
           <nav className="mk-links" aria-label="Main">
             <Link href="/for-coaches" className="hide-s">For coaches</Link>
             <Link href="/for-coachees" className="hide-s">For coachees</Link>
             <Link href="/library" className="hide-s">Library</Link>
-            <Link href="/contact" className="hide-s">Contact</Link>
             <Link href="/login">Sign in</Link>
-            <Link href="/contact?kind=coach_access" className="mk-cta">Request access</Link>
+            <Link href="/contact" className="mk-cta">Contact us</Link>
           </nav>
         </div>
       </header>
@@ -24,7 +23,7 @@ export default function MkShell({ children }: { children: React.ReactNode }) {
           <Link href="/for-coaches">For coaches</Link>
           <Link href="/for-coachees">For coachees</Link>
           <Link href="/library">Library</Link>
-          <Link href="/contact">Contact</Link>
+          <Link href="/contact">Contact us</Link>
           <Link href="/login">Sign in</Link>
         </div>
       </footer>

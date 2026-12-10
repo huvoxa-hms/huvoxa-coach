@@ -376,3 +376,26 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 .mx .isl .mx-row { border-top-color: rgba(255,255,255,.4); }
 .mx .mk-marq { border-color: var(--line); } .mx .mk-marq span { color: var(--mute); }
 .mx .mk-ticks li { color: var(--ink); }
+
+.mx .mk-brand { display: inline-flex; align-items: center; }
+.mx .mk-brand img { height: 30px; width: auto; display: block; }
+.mx .mk-brand b { font-size: 20px; }
+
+/* Sign-in: pale backdrop photo, frosted-glass card. */
+.au { position: fixed; inset: 0; z-index: 60; overflow: auto; display: flex; align-items: center; padding: 24px clamp(20px, 9vw, 150px); background: #e8f3f0 url(/brand/login-bg.webp) center / cover no-repeat; color: #0c2220; }
+@media (max-width: 760px) { .au { background-image: url(/brand/login-bg-m.webp); background-position: center bottom; align-items: flex-start; padding-top: 9vh; justify-content: center; } }
+.au-card { width: min(440px, 100%); padding: 34px 32px 30px; border-radius: 28px; background: rgba(255,255,255,.52); backdrop-filter: blur(22px) saturate(1.4); -webkit-backdrop-filter: blur(22px) saturate(1.4); border: 1px solid rgba(255,255,255,.75); box-shadow: 0 30px 80px -30px rgba(12,34,32,.35), inset 0 1px 0 rgba(255,255,255,.8); }
+.au-logo { height: 36px; width: auto; display: inline-block; vertical-align: middle; }
+.au-sub { font-size: 22px; margin-inline-start: 12px; padding-inline-start: 12px; border-inline-start: 1px solid rgba(12,34,32,.25); vertical-align: middle; }
+.au-card h1 { font-size: 30px; letter-spacing: -.03em; margin: 26px 0 4px; color: #0c2220; font-weight: 800; }
+.au-card .lead { color: #4a625f; margin: 0 0 18px; }
+.au-card label.f { color: #28403d; font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+.au-card input { background: rgba(255,255,255,.7); border: 1px solid rgba(12,34,32,.16); border-radius: 14px; color: #0c2220; padding: 13px 14px; }
+.au-card input:focus { outline: 2px solid #0b8a7d; outline-offset: 1px; background: #fff; }
+.au-card .btn { background: #0c2220; color: #fff; border: 0; border-radius: 999px; padding: 13px 22px; font-weight: 600; }
+.au-card .btn.ghost { background: rgba(255,255,255,.55); color: #0c2220; border: 1px solid rgba(12,34,32,.25); }
+.au-card a { color: #0b6f65; font-weight: 600; text-decoration: none; }
+.au-card a:hover { text-decoration: underline; }
+.au-card .alert { border-radius: 14px; }
+.au-actions { margin-top: 20px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.au-actions a { text-align: center; font-size: 14.5px; }

@@ -16,7 +16,7 @@ export default function Page() {
             <span className="mk-eyebrow">For coaches</span>
             <h1>Do the coaching. <em>We do the rest.</em></h1>
             <p className="mk-lead">The evening of prep, the note-taking, the follow-up emails, the chasing, the report for the sponsor. Gone. What is left is the part only you can do.</p>
-            <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link></div>
+            <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link></div>
           </Reveal>
         </div>
       </section>
@@ -74,7 +74,7 @@ export default function Page() {
       </section>
 
       <div className="mk-w" style={{ paddingBottom: 80 }}>
-        <Reveal><div className="mx-cta"><h2>Ready when you are.</h2><p>Ask for access and we will set you up personally.</p><div className="mk-btns" style={{ justifyContent: "center" }}><Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link></div></div></Reveal>
+        <Reveal><div className="mx-cta"><h2>Ready when you are.</h2><p>Ask for access and we will set you up personally.</p><div className="mk-btns" style={{ justifyContent: "center" }}><Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link></div></div></Reveal>
       </div>
     </MkShell>
   );

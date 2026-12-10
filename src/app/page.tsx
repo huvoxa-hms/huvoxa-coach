@@ -35,7 +35,7 @@ export default async function Home() {
             <h1>The session is one hour. <em>The change is the other 167.</em></h1>
             <p className="mk-lead">Huvoxa Coach carries your coaching through the whole week: preparation for you, an app for your coachee, and an AI coach that rehearses their hardest conversations with them, out loud.</p>
             <div className="mk-btns">
-              <Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link>
+              <Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link>
               <Link className="mk-btn" href="#ai-coach">Meet the AI coach</Link>
             </div>
           </div>
@@ -115,7 +115,7 @@ export default async function Home() {
             <h2>Coach better. Prove it.</h2>
             <p>Ask for access. We set you up personally, with credits to try everything and your first coachee in a short call.</p>
             <div className="mk-btns" style={{ justifyContent: "center" }}>
-              <Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link>
+              <Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link>
               <Link className="mk-btn" href="/contact?kind=find_coach">I am looking for a coach</Link>
             </div>
           </div>

@@ -67,7 +67,7 @@ export default function Page() {
       </section>
 
       <div className="mk-w" style={{ paddingBottom: 80 }}>
-        <Reveal><div className="mx-cta"><h2>All of it, from day one.</h2><div className="mk-btns" style={{ justifyContent: "center", marginTop: 22 }}><Link className="mk-btn p" href="/contact?kind=coach_access">Request access</Link></div></div></Reveal>
+        <Reveal><div className="mx-cta"><h2>All of it, from day one.</h2><div className="mk-btns" style={{ justifyContent: "center", marginTop: 22 }}><Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link></div></div></Reveal>
       </div>
     </MkShell>
   );
