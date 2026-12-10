@@ -405,7 +405,7 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 /* Phone app menu: four tabs and a red Record button. Everything else lives under Menu. */
 .mtop { display: none; }
 .navlink.rec { color: #fff; }
-.side .navlink.rec { background: #e5322d; border-color: #e5322d; margin-top: 6px; } .side .navlink.rec svg { color: #fff; } .navlink.rec.on { background: #c9241f; }
+.side .navlink.rec { display: none; background: #e5322d; border-color: #e5322d; } .side .navlink.rec svg { color: #fff; } .navlink.rec.on { background: #c9241f; }
 .recpick { display: flex; align-items: center; gap: 14px; width: 100%; text-align: start; cursor: pointer; font: inherit; color: var(--ink); } .recpick span:nth-of-type(1) { flex: 1; font-weight: 600; font-size: 18px; }
 .recdot { width: 16px; height: 16px; border-radius: 50%; background: #e5322d; box-shadow: 0 0 0 5px rgba(229,50,45,.18); }
 .morelink { display: flex; justify-content: space-between; text-decoration: none; color: var(--ink); font-weight: 600; font-size: 17px; }
@@ -415,7 +415,7 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
   .side { justify-content: space-evenly; align-items: center; overflow: visible; }
   .navlink { flex: 1; min-width: 0; font-size: 12px; padding: 8px 4px; }
   .navlink.more { display: none; }
-  .side .navlink.rec { flex: none; min-width: 0; width: 64px; height: 64px; border-radius: 50%; margin: -26px 4px 0; padding: 0; justify-content: center; box-shadow: 0 8px 22px rgba(229,50,45,.5), 0 0 0 5px var(--side-bg); font-size: 11px; font-weight: 600; }
+  .side .navlink.rec { display: flex; flex: none; min-width: 0; width: 64px; height: 64px; border-radius: 50%; margin: -26px 4px 0; padding: 0; justify-content: center; box-shadow: 0 8px 22px rgba(229,50,45,.5), 0 0 0 5px var(--side-bg); font-size: 11px; font-weight: 600; }
   .side .navlink.rec svg { width: 22px; height: 22px; }
 }
 
