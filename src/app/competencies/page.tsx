@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coachees, sessions } from "@/lib/db/schema";
+import { orgsForEmail } from "@/lib/team/service";
 import { listFrameworks, trend } from "@/lib/competencies/service";
 import { RATING_SCALE } from "@/lib/competencies/frameworks";
 import { Lines } from "@/components/charts";
@@ -12,7 +13,8 @@ import { createFrameworkAction, saveRatingsAction } from "@/app/actions/competen
 export const metadata = { title: "Coaching competencies" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ fw?: string; error?: string; saved?: string }> }) {
-  const { actor, name } = await requireCoach();
+  const { actor, name, email } = await requireCoach();
+  const ownedOrgs = (await orgsForEmail(getDb(), email)).filter((o) => o.isOwner);
   const { fw, error, saved } = await searchParams;
   const db = getDb();
   const frameworks = await listFrameworks(db, actor.userId);
@@ -67,6 +69,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ f
         <form action={createFrameworkAction}>
           <label className="f" htmlFor="name">Name</label><input id="name" name="name" type="text" required />
           <label className="f" htmlFor="competencies">Competencies</label><textarea id="competencies" name="competencies" rows={6} required />
+          {ownedOrgs.length ? <><label className="f" htmlFor="org">Share with</label><select id="org" name="org"><option value="">Only me</option>{ownedOrgs.map((o) => <option key={o.id} value={o.id}>Everyone in {o.name}</option>)}</select></> : null}
           <div className="row" style={{ marginTop: 12 }}><button className="btn ghost">Create set</button></div>
         </form>
       </div>

@@ -762,6 +762,7 @@ export const competencyFrameworks = pgTable("competency_frameworks", {
   id: id(),
   coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
+  orgId: text("org_id"), // set when the owner shares the set with the whole team
   competencies: jsonb("competencies").$type<{ key: string; name: string; hint: string }[]>().notNull(),
   createdAt: createdAt(),
 }, (t) => [index("competency_frameworks_coach_idx").on(t.coachId)]);
@@ -799,3 +800,22 @@ export const coachMessages = pgTable("coach_messages", {
   readAt: timestamp("read_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [index("coach_messages_coachee_idx").on(t.coacheeId, t.createdAt)]);
+
+/** A team or practice. Created by an administrator, who sets the number of seats. The organisation sees counts only, never coachee data. */
+export const organisations = pgTable("organisations", {
+  id: id(),
+  name: text("name").notNull(),
+  ownerEmail: text("owner_email").notNull(),
+  seatLimit: integer("seat_limit").notNull().default(3),
+  createdAt: createdAt(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+});
+
+/** A seat. The owner holds one too. Membership is by email, so it follows the coach's account once they sign up. */
+export const organisationMembers = pgTable("organisation_members", {
+  id: id(),
+  orgId: text("org_id").notNull().references(() => organisations.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  createdAt: createdAt(),
+  removedAt: timestamp("removed_at", { withTimezone: true }),
+}, (t) => [uniqueIndex("organisation_members_unique").on(t.orgId, t.email)]);

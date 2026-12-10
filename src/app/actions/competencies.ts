@@ -7,7 +7,7 @@ import { db, fail, str } from "./common";
 export async function createFrameworkAction(f: FormData) {
   const { actor } = await requireCoach();
   let id = "";
-  try { id = (await createFramework(db(), actor.userId, str(f, "name"), str(f, "competencies"))).id; } catch (e) { return fail("/competencies", e); }
+  try { id = (await createFramework(db(), actor.userId, str(f, "name"), str(f, "competencies"), str(f, "org") || null)).id; } catch (e) { return fail("/competencies", e); }
   redirect(`/competencies?fw=${id}`);
 }
 

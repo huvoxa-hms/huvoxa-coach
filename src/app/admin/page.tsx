@@ -2,6 +2,8 @@ import Shell from "@/components/Shell";
 import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { listCoaches, listFrameworkRequests, listInvites } from "@/lib/admin/admin";
+import { createOrganisationAction, setSeatsAction } from "@/app/actions/team";
+import { listOrganisations } from "@/lib/team/service";
 import { frameworkStatusAction, grantCreditsAction, inviteCoachAction, revokeCoachInviteAction, suspendAction } from "@/app/actions/phase2";
 
 export const metadata = { title: "Admin" };
@@ -11,7 +13,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const a = await requireAdmin();
   const { error, saved } = await searchParams;
   const db = getDb();
-  const [coaches, invites, requests] = await Promise.all([listCoaches(db, a), listInvites(db, a), listFrameworkRequests(db, a)]);
+  const [coaches, invites, requests, orgs] = await Promise.all([listCoaches(db, a), listInvites(db, a), listFrameworkRequests(db, a), listOrganisations(db, a)]);
   return (
     <Shell name={a.name}>
       <h1>Administration</h1>
@@ -30,6 +32,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
         {invites.length ? <table className="t"><tbody>{invites.map((i) => (
           <tr key={i.id}><td>{i.email}</td><td className="note">{i.startingCredits} credits</td><td>{i.usedAt ? <span className="pill ok">Joined</span> : <span className="pill">Waiting</span>}</td>
             <td><form action={revokeCoachInviteAction.bind(null, i.email)}><button className="btn ghost">Revoke</button></form></td></tr>
+        ))}</tbody></table> : null}
+      </div>
+
+      <div className="panel">
+        <h2>Teams</h2>
+        <p className="note">A team has an owner (a coach) and a number of seats. The owner invites coaches into the seats and sees counts only. Each coach keeps their own coachees and credits.</p>
+        <form action={createOrganisationAction} className="row">
+          <input name="name" aria-label="Team name" placeholder="Team name" style={{ width: 200 }} required />
+          <input name="owner" type="email" aria-label="Owner email" placeholder="owner@example.com" style={{ width: 240 }} required />
+          <input name="seats" type="number" min={1} aria-label="Seats" placeholder="Seats" style={{ width: 90 }} required />
+          <button className="btn">Create team</button>
+        </form>
+        {orgs.length ? <table className="t"><tbody>{orgs.map((o) => (
+          <tr key={o.id}><td>{o.name}<br /><span className="note">{o.ownerEmail}</span></td><td>{o.used} of {o.seatLimit} seats</td>
+            <td><form action={setSeatsAction.bind(null, o.id)} className="row" style={{ flexWrap: "nowrap" }}><input name="seats" type="number" min={1} defaultValue={o.seatLimit} aria-label="Seats" style={{ width: 80 }} /><button className="btn ghost">Set seats</button></form></td></tr>
         ))}</tbody></table> : null}
       </div>
 

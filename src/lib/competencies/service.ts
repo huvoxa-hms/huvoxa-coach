@@ -1,19 +1,28 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { competencyFrameworks, competencyRatings, sessions } from "@/lib/db/schema";
+import { competencyFrameworks, competencyRatings, sessions, user } from "@/lib/db/schema";
+import { orgIdsForEmail, orgsForEmail } from "@/lib/team/service";
 import { audit } from "@/lib/security/audit";
 import { BUILT_IN, hints, parseCustom, type Framework } from "./frameworks";
 
 export async function listFrameworks(db: Db, coachId: string): Promise<Framework[]> {
   const custom = await db.select().from(competencyFrameworks).where(eq(competencyFrameworks.coachId, coachId)).orderBy(asc(competencyFrameworks.createdAt));
-  return [...BUILT_IN, ...custom.map((c) => ({ id: c.id, name: c.name, builtIn: false, competencies: c.competencies }))];
+  // Sets the team owner has shared with every member of the coach's team(s).
+  const [u] = await db.select({ email: user.email }).from(user).where(eq(user.id, coachId)).limit(1);
+  const orgIds = u ? await orgIdsForEmail(db, u.email) : [];
+  const shared = orgIds.length ? await db.select().from(competencyFrameworks).where(and(inArray(competencyFrameworks.orgId, orgIds), ne(competencyFrameworks.coachId, coachId))).orderBy(asc(competencyFrameworks.createdAt)) : [];
+  return [...BUILT_IN, ...custom.map((c) => ({ id: c.id, name: c.orgId ? `${c.name} (team)` : c.name, builtIn: false, competencies: c.competencies })), ...shared.map((c) => ({ id: c.id, name: `${c.name} (team)`, builtIn: false, competencies: c.competencies }))];
 }
 
-export async function createFramework(db: Db, coachId: string, name: string, text: string) {
+export async function createFramework(db: Db, coachId: string, name: string, text: string, orgId: string | null = null) {
   const n = name.trim().slice(0, 80);
   if (!n) throw new Error("Give the set a name");
   const competencies = parseCustom(text);
-  const [row] = await db.insert(competencyFrameworks).values({ coachId, name: n, competencies }).returning();
+  if (orgId) {
+    const [me] = await db.select({ email: user.email }).from(user).where(eq(user.id, coachId)).limit(1);
+    if (!me || !(await orgsForEmail(db, me.email)).some((o) => o.id === orgId && o.isOwner)) throw new Error("Only the team owner can share a set with the team");
+  }
+  const [row] = await db.insert(competencyFrameworks).values({ coachId, name: n, competencies, orgId }).returning();
   await audit(db, { actorId: coachId, action: "competency_framework.created", entity: "competency_framework", entityId: row!.id });
   return row!;
 }
