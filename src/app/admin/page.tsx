@@ -3,6 +3,9 @@ import { requireAdmin } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { listCoaches, listFrameworkRequests, listInvites } from "@/lib/admin/admin";
 import { adjustPoolAction, createOrganisationAction, setSeatsAction } from "@/app/actions/team";
+import { listContactRequests, KINDS, MODES } from "@/lib/contact/service";
+import { getCipher } from "@/lib/security/crypto";
+import { handleContactAction } from "@/app/actions/contact";
 import { listOrganisations } from "@/lib/team/service";
 import { frameworkStatusAction, grantCreditsAction, inviteCoachAction, revokeCoachInviteAction, suspendAction } from "@/app/actions/phase2";
 
@@ -14,6 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const { error, saved } = await searchParams;
   const db = getDb();
   const [coaches, invites, requests, orgs] = await Promise.all([listCoaches(db, a), listInvites(db, a), listFrameworkRequests(db, a), listOrganisations(db, a)]);
+  const enquiries = await listContactRequests(db, getCipher());
   return (
     <Shell name={a.name}>
       <h1>Administration</h1>
@@ -22,6 +26,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {saved ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
 
+      <div className="panel" id="enquiries">
+        <h2>Enquiries from the website ({enquiries.filter((e) => e.status === "new").length} new)</h2>
+        <p className="note">Requests for a coach and requests for access. Only you can read these. Reply by email, then mark them handled.</p>
+        {enquiries.length ? <ul className="clean">{enquiries.map((e) => (
+          <li key={e.id} style={{ margin: "12px 0" }}>
+            <span className="pill">{e.status}</span> <b>{KINDS.find(([k]) => k === e.kind)?.[1]}</b> · {e.at.toLocaleDateString("en-GB")}
+            <div>{e.name} · <a href={`mailto:${e.email}`}>{e.email}</a>{e.phone ? ` · ${e.phone}` : ""}</div>
+            {e.kind === "find_coach" ? <div className="note">{[e.city, e.country].filter(Boolean).join(", ")} · {MODES.find(([m]) => m === e.mode)?.[1]}{e.language ? ` · ${e.language}` : ""}{e.topic ? ` · ${e.topic}` : ""}</div> : e.org || e.country ? <div className="note">{[e.org, e.country].filter(Boolean).join(" · ")}</div> : null}
+            {e.message ? <div className="note" style={{ whiteSpace: "pre-wrap" }}>{e.message}</div> : null}
+            <form action={handleContactAction.bind(null, e.id, e.status === "new" ? "handled" : "new")}><button className="btn ghost">{e.status === "new" ? "Mark handled" : "Reopen"}</button></form>
+          </li>))}</ul> : <p className="note">Nothing yet.</p>}
+      </div>
       <div className="panel">
         <h2>Invite a coach</h2>
         <p className="note">The coach then opens <b>{(process.env.APP_URL ?? "").replace(/\/$/, "")}/signup</b> and signs up with the invited email address. No one else can sign up. An invitation email is sent for you.</p>

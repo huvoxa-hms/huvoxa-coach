@@ -986,3 +986,14 @@ export const voiceSamples = pgTable("voice_samples", {
   mime: text("mime").notNull().default("audio/mpeg"),
   createdAt: createdAt(),
 });
+
+/** Enquiries from the public site: a coach asking for access, someone looking for a coach, or a general question. The details are encrypted; only the type, the mode and the status are readable without the key. */
+export const contactRequests = pgTable("contact_requests", {
+  id: id(),
+  kind: text("kind").notNull(), // coach_access | find_coach | other
+  mode: text("mode"), // online | in_person | either (find_coach only)
+  status: text("status").notNull().default("new"), // new | handled
+  payloadEnc: text("payload_enc").notNull(),
+  emailHash: text("email_hash").notNull(), // for rate limiting only
+  createdAt: createdAt(),
+}, (t) => [index("contact_requests_created_idx").on(t.createdAt)]);
