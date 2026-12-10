@@ -31,17 +31,17 @@ void main(){
   float cy=cos(u_yaw), sy=sin(u_yaw);
   p = vec3(cy*p.x+sy*p.z, p.y, -sy*p.x+cy*p.z);
   float s = 2.6/(3.0-p.z);
-  gl_Position = vec4(p.x*s*0.55/u_aspect, (p.y+0.12)*s*0.55, -p.z*0.1, 1.0);
+  gl_Position = vec4(p.x*s*0.8/u_aspect, (p.y+0.02)*s*0.8, -p.z*0.1, 1.0);
   float front = smoothstep(-0.25,0.75,p.z);
   float rim = pow(1.0-clamp(p.z/0.7,0.0,1.0),2.0)*0.22*step(kind,0.5);
-  float a = fade*(0.30+0.36*front+rim) + band*(0.18+amp*1.3) + sweep*0.9;
+  float a = fade*(0.40+0.40*front+rim) + band*(0.10+amp*0.85) + sweep*0.9;
   if(kind>2.5) a = 0.95+0.2*u_blink;
   v_a = clamp(a,0.0,1.6);
   vec3 dim = vec3(0.10,0.42,0.72), hot = vec3(0.50,0.93,1.0);
   v_col = mix(dim,hot,clamp(v_a,0.0,1.0));
   v_col = mix(v_col, vec3(1.0,0.74,0.42), u_warm*0.35);
   if(kind>2.5) v_col = vec3(0.85,0.98,1.0);
-  gl_PointSize = (2.0 + (kind>2.5?1.8:0.0) + band*amp*2.4 + sweep*1.2) * s * u_px;
+  gl_PointSize = (2.1 + (kind>2.5?0.9:0.0) + band*amp*1.3 + sweep*1.0) * s * u_px;
 }`;
 const FRAG = `
 precision mediump float; varying float v_a; varying vec3 v_col;
@@ -67,13 +67,13 @@ function buildCloud(): Float32Array {
     push(x, y, z, 0, 1, band, Math.max(0, Math.min(1, (x + 0.42) / 0.84)));
   }
   // The voice band: a dense line across the lower face, always faintly lit, opens up with the voice.
-  for (let n = 0; n < 700; n++) {
+  for (let n = 0; n < 420; n++) {
     const x = (R() * 2 - 1) * 0.4, y = -0.1 + gauss() * 0.035, z = surfaceZ(x, y) + 0.01;
     push(x, y, z, 0, 0.9, 1, Math.max(0, Math.min(1, (x + 0.42) / 0.84)));
   }
   // Eyes: two small clusters of bright points.
   for (const ex of [-0.25, 0.25]) for (let n = 0; n < 90; n++) {
-    const x = ex + gauss() * 0.045, y = 0.5 + gauss() * 0.014; push(x, y, surfaceZ(x, y) + 0.012, 3, 1);
+    const x = ex + gauss() * 0.035, y = 0.5 + gauss() * 0.010; push(x, y, surfaceZ(x, y) + 0.012, 3, 1);
   }
   // Neck.
   for (let n = 0; n < 700; n++) { const a = R() * Math.PI * 2, y = -0.62 + R() * 0.45; push(0.25 * Math.sin(a), y, 0.22 * Math.cos(a), 1, 0.7 * (1 - smooth(-0.6, -0.15, y) * 0.0)); }
