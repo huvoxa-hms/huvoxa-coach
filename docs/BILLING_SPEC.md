@@ -1,0 +1,17 @@
+# Billings (requested 10 Dec 2026, to build next session)
+
+Debri's request, kept as he wrote it in substance:
+
+1. **Billable** column on the Sessions table (per coachee). Ticking it creates an item under a new **Billings** menu.
+2. **Billings** menu shows all billable sessions, viewable per coachee, with date and session number.
+3. **Statements**: coach creates a session statement for a period (monthly, or date from/to). For billable sessions the coach can mark one or more as **paid**; the statement reflects paid and outstanding.
+4. **Invoices** created in the system. Invoice setup (once): bank details, currency, extra fixed fields (VAT number etc.), coach can add more fields. Fields marked "ask every time" (e.g. Purchase order nr) are requested when an invoice is generated; everything else stays the same.
+5. **Coachee details** gain optional invoice details (skip if the coach uses their own billing system): Invoice to (company name and details, can be the coachee), email, VAT/tax nr. These feed the invoice.
+6. **Credits invoices**: once PayPal credit purchase is built (not built yet), offer an invoice for credits bought, if the buyer wants one.
+
+Design notes (my proposal, not yet agreed):
+- Sessions get billable, amount (defaults to a coach rate), paidAt, invoiceId.
+- Per-coach billing profile (currency, default rate, from-details, bank details encrypted, fixed fields, ask-each-time fields, invoice prefix and next number).
+- Invoices are immutable encrypted snapshots; printable page (print or save as PDF). Statements are generated on demand and printable.
+- Coachee invoice-to details stored encrypted.
+- New menu item: Billings (under Menu on phones).
