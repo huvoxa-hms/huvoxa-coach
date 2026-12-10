@@ -2,9 +2,10 @@ import Link from "next/link";
 import MkShell from "@/components/mk/MkShell";
 import Reveal from "@/components/mk/Reveal";
 import PhoneApp from "@/components/mk/PhoneApp";
+import HeroFace from "@/components/mk/HeroFace";
 import ChatDemo from "@/components/mk/ChatDemo";
 
-export const metadata = { title: "For coachees", description: "Your own coaching space on your phone, a voice partner to practise with, and a way to find the right coach.", robots: { index: true, follow: true } };
+export const metadata = { title: "For coachees", description: "Your coach in the room, and an AI coach in your pocket to practise the hard conversations with.", robots: { index: true, follow: true } };
 
 export default function Page() {
   return (
@@ -13,35 +14,60 @@ export default function Page() {
         <div className="mk-w">
           <Reveal>
             <span className="mk-eyebrow">For coachees</span>
-            <h1>The change happens <em>between</em> the sessions.</h1>
-            <p className="mk-lead">Your coach gives you your own space: your goals, your experiments, your reflections, and a practice partner for the conversation you are dreading. Private by default. Yours to use all week.</p>
-            <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=find_coach">Find me a coach</Link><Link className="mk-btn" href="#steps">How finding a coach works</Link></div>
+            <h1>A coach in the room. <em>Another in your pocket.</em></h1>
+            <p className="mk-lead">Between sessions is where change happens. Your coach gives you an app with your goals, your experiments and an AI coach you can practise the hard conversations with, whenever you need to.</p>
+            <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=find_coach">Find me a coach</Link></div>
           </Reveal>
-          <Reveal delay={120}><PhoneApp /></Reveal>
+          <div className="mk-stage"><HeroFace /><div className="mk-chip"><b>Say it out loud first.</b> Then say it for real.</div></div>
         </div>
       </section>
 
-      <section className="mk-sec" style={{ background: "rgba(74,210,228,.04)", borderBlock: "1px solid var(--line)" }}>
-        <div className="mk-w mk-split">
-          <Reveal><ChatDemo /></Reveal>
-          <Reveal delay={100}>
-            <span className="mk-eyebrow">Practice partner</span><h2>Say it out loud first.</h2>
-            <p className="mk-lead">Pick a character, take a breath and talk it through. No audience, no pressure. Afterwards you get a few practical pointers, and your coach can pick it up with you at your next session.</p>
-          </Reveal>
-        </div>
-      </section>
-
-      <section className="mk-sec" id="steps">
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
-          <Reveal><span className="mk-eyebrow">Looking for a coach?</span><h2>Three steps, no sales call.</h2></Reveal>
-          <div className="mk-grid">
-            <Reveal><div className="mk-card hl"><span className="n">Step 1</span><h3>Tell us what you need</h3><p>Your goal, your city or country, your language, and whether you prefer online or in person.</p></div></Reveal>
-            <Reveal delay={80}><div className="mk-card hl"><span className="n">Step 2</span><h3>We reply personally</h3><p>A person reads your request and sends options that fit. Your details are shared with a coach only when you say yes.</p></div></Reveal>
-            <Reveal delay={160}><div className="mk-card hl"><span className="n">Step 3</span><h3>Meet and begin</h3><p>Choose the coach you click with. Your own space is ready before your first session.</p></div></Reveal>
-          </div>
-          <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=find_coach">Find me a coach</Link></div>
+          <Reveal>
+            <div className="isl">
+              <div className="mx-split">
+                <div>
+                  <span className="mk-eyebrow">Your AI coach</span>
+                  <h2>Practise the conversation before it counts.</h2>
+                  <p className="mk-lead">Pick the situation. Pick who you are talking to. Then just talk. They answer like a real person would, and when you stop, your AI coach tells you what worked and what to try next.</p>
+                  <ul className="mk-ticks"><li>The feedback you have been avoiding</li><li>Saying no to your boss</li><li>Announcing the change to your team</li></ul>
+                </div>
+                <div><ChatDemo /></div>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
+
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
+        <div className="mk-w mx-split">
+          <Reveal><div className="isl" style={{ display: "grid", placeItems: "center" }}><PhoneApp /></div></Reveal>
+          <Reveal delay={100}>
+            <span className="mk-eyebrow">Your app</span>
+            <h2>Everything for your goal, in one place.</h2>
+            <p className="mk-lead">Your goal, this week&rsquo;s experiment, your reflections, the questionnaires your coach sends and a direct line to your coach. It installs on your phone like any app and opens with a fingerprint.</p>
+            <p className="mk-lead">It is yours. You choose what your coach sees.</p>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
+          <Reveal><h2 style={{ maxWidth: "16ch" }}>Looking for a coach?</h2></Reveal>
+          <Reveal delay={80}>
+            <div style={{ marginTop: 30 }}>
+              <div className="mx-row"><span className="n">1</span><h3>Tell us what you need.</h3><p>Your goal, your country and city, and whether you prefer online or in person.</p></div>
+              <div className="mx-row"><span className="n">2</span><h3>We find the right coach.</h3><p>We reply personally with a coach who fits.</p></div>
+              <div className="mx-row"><span className="n">3</span><h3>You start with everything ready.</h3><p>Your app, your first questionnaire and your AI coach are waiting.</p></div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <div className="mk-w" style={{ paddingBottom: 80 }}>
+        <Reveal><div className="mx-cta"><h2>Start with a coach who fits.</h2><div className="mk-btns" style={{ justifyContent: "center", marginTop: 22 }}><Link className="mk-btn p" href="/contact?kind=find_coach">Request a coach</Link></div></div></Reveal>
+      </div>
     </MkShell>
   );
 }
