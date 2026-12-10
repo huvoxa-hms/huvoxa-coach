@@ -6,6 +6,10 @@ import { createConsentInvite, submitPortalConsent, usePortalConsent, withdrawPor
 import { acceptSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor } from "@/lib/phase2/supervision";
 import { db, fail, str } from "./common";
 import { sendEmail } from "@/lib/email";
+import { contactsConfigured, getContacts, looksLikeEmail } from "@/lib/contacts/store";
+import { threesixtyRaters } from "@/lib/db/schema";
+import { sha256Hex } from "@/lib/security/crypto";
+import { eq } from "drizzle-orm";
 import { createSponsorLink, revokeSponsorLinks } from "@/lib/sponsor/service";
 
 /** Email is a convenience: the link is always shown on screen too, so a failed send never blocks the work. The address is used once and not stored. */
@@ -251,7 +255,12 @@ export async function addRaterAction(coacheeId: string, roundId: string, f: Form
   let token = "";
   try { token = await addRater(db(), getCipher(), actor, coacheeId, roundId, str(f, "group"), str(f, "label")); } catch (e) { return fail(`/coachees/${coacheeId}/360`, e); }
   const to = str(f, "email");
-  if (to) await trySend({ to, subject: "Your confidential feedback is requested", text: `You have been asked to give honest, confidential feedback on a leader as part of their development. It takes about 10 minutes. Your answers are combined with others in your group and never shown on their own.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/r/${token}\n\nThis link is for you only. Please do not forward it.` });
+  if (to && contactsConfigured() && looksLikeEmail(to)) {
+    // Keep the address (encrypted, in the separate contacts database) only so up to a few reminders can go out until they answer.
+    const [r] = await db().select({ id: threesixtyRaters.id }).from(threesixtyRaters).where(eq(threesixtyRaters.tokenHash, sha256Hex(token))).limit(1);
+    if (r) await getContacts().put("rater", r.id, to);
+  }
+  if (to) await trySend({ to, subject: "Your confidential feedback is requested", text: `You have been asked to give honest, confidential feedback on a leader as part of their development. It takes about 10 minutes, and we may send a couple of reminders until you have answered. Your answers are combined with others in your group and never shown on their own.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/r/${token}\n\nThis link is for you only. Please do not forward it.` });
   redirect(`/coachees/${coacheeId}/360#${roundId}`);
 }
 export async function removeRaterAction(coacheeId: string, roundId: string, raterId: string) {

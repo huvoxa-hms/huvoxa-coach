@@ -1,4 +1,7 @@
 import { PdfImport } from "@/components/PdfImport";
+import { threadForCoach } from "@/lib/messages/service";
+import { contactsConfigured, getContacts } from "@/lib/contacts/store";
+import { removeContactAction, saveContactAction, sendCoachMessageAction } from "@/app/actions/messages";
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
 import Shell from "@/components/Shell";
@@ -43,6 +46,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
   for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
+  const thread = await threadForCoach(db, getCipher(), actor, id);
+  const hasEmail = contactsConfigured() ? await getContacts().has("coachee", id) : false;
   const qdata = await listForCoach(db, getCipher(), actor, id);
   const cms = await db.select().from(commitmentsTable).where(eq(commitmentsTable.coacheeId, id));
   const progress = {
@@ -79,6 +84,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to the sponsor (optional)" style={{ width: 260 }} /><button className="btn ghost">Create sponsor link</button></div>
         </form>
         <form action={revokeSponsorLinksAction.bind(null, id)} style={{ marginTop: 8 }}><button className="btn ghost">Switch off sponsor links</button></form>
+      </div>
+
+      <div className="panel" id="messages">
+        <h2>Messages</h2>
+        <p className="lead">Short messages between you and this coachee, in their coaching space. They get a generic notification (push, and email if you add an address below). Not for urgent or crisis matters.</p>
+        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><span className="pill">{m.from === "coach" ? "You" : "Coachee"}</span> {m.text} <span className="note">{new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></li>)}</ul> : <p className="note">No messages yet.</p>}
+        <form action={sendCoachMessageAction.bind(null, id)}>
+          <label className="f" htmlFor="msg">Message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
+          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
+        </form>
+        <h3 style={{ marginTop: 20 }}>Reminder emails</h3>
+        {hasEmail ? (
+          <div className="row"><span className="pill">Address saved</span><form action={removeContactAction.bind(null, id)}><button className="btn ghost">Remove the address</button></form></div>
+        ) : contactsConfigured() ? (
+          <form action={saveContactAction.bind(null, id)}>
+            <p className="note">The address is kept encrypted in a separate database, used only for reminders and message notices, never shown here again, and deleted with the coachee. Emails never mention the coaching itself and carry an unsubscribe link.</p>
+            <input name="email" type="email" aria-label="Coachee email for reminders" placeholder="Coachee email" style={{ width: 260 }} />
+            <label className="f"><input type="checkbox" name="agreed" /> The coachee agreed to get reminder emails.</label>
+            <div className="row"><button className="btn ghost">Save address</button></div>
+          </form>
+        ) : <p className="note">The separate contacts database is not set up on this server.</p>}
       </div>
 
       <QuestionnairePanel coacheeId={id} data={qdata} />

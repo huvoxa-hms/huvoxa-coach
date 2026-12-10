@@ -43,6 +43,13 @@
       "when": 1796880064235,
       "tag": "0005_nervous_squadron_sinister",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796882050653,
+      "tag": "0006_simple_jack_murdock",
+      "breakpoints": true
     }
   ]
 }

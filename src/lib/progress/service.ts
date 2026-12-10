@@ -6,6 +6,7 @@ import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
 import { openAccess } from "@/lib/phase2/coachee-app";
 import { getActivity } from "@/lib/model/activities";
+import { unreadFromCoachees } from "@/lib/messages/service";
 
 const DAY = 86_400_000;
 
@@ -70,9 +71,11 @@ export async function needsAttention(db: Db, coachId: string, now = new Date()):
     db.select().from(coacheeActivities).where(and(inArray(coacheeActivities.coacheeId, ids), eq(coacheeActivities.status, "assigned"), lt(coacheeActivities.dueOn, now))),
     db.select().from(sessions).where(and(inArray(sessions.coacheeId, ids), eq(sessions.status, "planned"))),
   ]);
+  const unread = await unreadFromCoachees(db, coachId);
   const out: Attention[] = [];
   for (const c of cs) {
     const items: string[] = [];
+    if (unread[c.id]) items.push(`${unread[c.id]} unread message${unread[c.id]! > 1 ? "s" : ""}`);
     const oc = cms.filter((x) => x.coacheeId === c.id).length;
     if (oc) items.push(`${oc} experiment${oc > 1 ? "s" : ""} past due`);
     const oq = qs.filter((x) => x.coacheeId === c.id).length;

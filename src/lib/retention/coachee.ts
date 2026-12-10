@@ -2,11 +2,12 @@ import { eq, inArray } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
   assessmentResults, commitments, consents, coachees, debriefs, deletionRequests, goals, missedItems,
-  coacheeFeedback, coacheeNotes, experimentCheckins, recordings, sessions, supervisorShares, transcripts, vaultEntities,
+  coacheeFeedback, coacheeNotes, experimentCheckins, recordings, sessions, supervisorShares, transcripts, vaultEntities, threesixtyRaters, threesixtyRounds,
 } from "@/lib/db/schema";
 import type { AudioStorage } from "@/lib/pipeline/storage";
 import { audit } from "@/lib/security/audit";
 import { deleteRecording } from "./audio";
+import { getContacts } from "@/lib/contacts/store";
 
 /**
  * Deletion on request (spec s9, s22). One call removes everything held about a coachee: any audio still in
@@ -34,6 +35,11 @@ export async function deleteCoachee(db: Db, storage: AudioStorage, coachId: stri
       audio++;
     }
   }
+
+  // Reminder email addresses live in a separate database. Remove them first: it is safe to repeat if a later step fails.
+  const raterRows = await db.select({ id: threesixtyRaters.id }).from(threesixtyRaters).innerJoin(threesixtyRounds, eq(threesixtyRounds.id, threesixtyRaters.roundId)).where(eq(threesixtyRounds.coacheeId, coacheeId));
+  await getContacts().removeSubjects("coachee", [coacheeId]);
+  await getContacts().removeSubjects("rater", raterRows.map((r) => r.id));
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const count = async (table: any, col: any, ids: string[]): Promise<number> => {

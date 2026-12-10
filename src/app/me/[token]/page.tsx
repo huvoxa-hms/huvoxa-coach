@@ -9,6 +9,8 @@ import Link from "next/link";
 import { activitiesForCoachee, ratingsForCoachee } from "@/lib/progress/service";
 import { Lines } from "@/components/charts";
 import { completeActivityAction, rateGoalAction } from "@/app/actions/phase2";
+import { threadForCoachee } from "@/lib/messages/service";
+import { sendCoacheeMessageAction } from "@/app/actions/messages";
 import { pendingForCoachee } from "@/lib/questionnaires/service";
 import { getQuestionnaire } from "@/lib/questionnaires/defs";
 
@@ -30,6 +32,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { error, welcome, done } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
+  const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
@@ -52,6 +55,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {pendingQs.map((q) => { const d = getQuestionnaire(q.questionnaireId); return d ? <p key={q.id} style={{ margin: "6px 0" }}><Link className="btn" href={`/me/${token}/q/${q.id}`}>{d.name}</Link> <span className="note">about {d.minutes} min</span></p> : null; })}
         </div>
       ) : null}
+
+      <div className="panel" id="messages">
+        <h2>Messages with {h.coachName}</h2>
+        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><strong>{m.from === "coach" ? h.coachName : "You"}:</strong> {m.text}</li>)}</ul> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
+        <form action={sendCoacheeMessageAction.bind(null, token)}>
+          <label className="f" htmlFor="msg">Write a message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
+          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
+        </form>
+        <p className="note">Not for emergencies. If you are in crisis, contact local emergency services.</p>
+      </div>
 
       {h.nudges.length ? (
         <div className="panel"><h2>Since your last session</h2>

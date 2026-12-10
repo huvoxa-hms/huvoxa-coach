@@ -54,3 +54,12 @@ export async function sendDueReminders(db: Db, sender: PushSender, now = new Dat
   }
   return { sent, removed, skipped };
 }
+
+/** Immediate generic push to one coachee's devices, for a new message. */
+export async function pushToCoachee(db: Db, sender: PushSender, coacheeId: string, payload: { title: string; body: string }) {
+  const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.coacheeId, coacheeId));
+  for (const s of subs) {
+    try { await sender.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload)); }
+    catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id)); }
+  }
+}

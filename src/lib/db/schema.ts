@@ -788,3 +788,14 @@ export const sponsorLinks = pgTable("sponsor_links", {
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/** Messages between a coach and one coachee. Body encrypted. Deleted with the coachee. */
+export const coachMessages = pgTable("coach_messages", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  sender: text("sender").notNull(), // coach | coachee
+  bodyEnc: text("body_enc").notNull(),
+  readAt: timestamp("read_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [index("coach_messages_coachee_idx").on(t.coacheeId, t.createdAt)]);
