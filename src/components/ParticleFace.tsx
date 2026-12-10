@@ -34,7 +34,7 @@ void main(){
   gl_Position = vec4(p.x*s*0.8/u_aspect, (p.y+0.02)*s*0.8, -p.z*0.1, 1.0);
   float front = smoothstep(-0.25,0.75,p.z);
   float rim = pow(1.0-clamp(p.z/0.7,0.0,1.0),2.0)*0.22*step(kind,0.5);
-  float a = fade*(0.40+0.40*front+rim) + band*(0.10+amp*0.85) + sweep*0.9;
+  float a = fade*(0.40+0.40*front+rim) + band*(0.32+amp*0.8) + sweep*0.9;
   if(kind>2.5) a = 0.95+0.2*u_blink;
   v_a = clamp(a,0.0,1.6);
   vec3 dim = vec3(0.10,0.42,0.72), hot = vec3(0.50,0.93,1.0);
