@@ -44,14 +44,16 @@ export type GatewayContext = {
   cipher: Cipher;
   coachId: string;
   sessionId?: string;
-  purpose: "briefing" | "debrief" | "coachee_feedback";
+  purpose: "briefing" | "debrief" | "coachee_feedback" | "insight" | "resource_search";
+  /** Allow web search for this call (resource finding only). */
+  search?: boolean;
   instruction: string;
   /** For tests only. In production the provider is built from the coach's settings. */
   providerOverride?: AiProvider;
   maxTokens?: number;
 };
 
-export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text: string; requestId: string }> {
+export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text: string; requestId: string; sources: { url: string; title: string }[] }> {
   const { db } = ctx;
   const [profile] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, ctx.coachId)).limit(1);
   if (!profile) throw new GatewayBlocked("No coach profile");
@@ -96,7 +98,7 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
   const inputHash = sha256Hex(userContent);
   let res;
   try {
-    res = await provider.complete({ model, system: SYSTEM_GUARDRAILS, user: userContent, maxTokens: ctx.maxTokens ?? 4096 });
+    res = await provider.complete({ model, system: SYSTEM_GUARDRAILS, user: userContent, maxTokens: ctx.maxTokens ?? 4096, search: ctx.search });
   } catch (err) {
     await db.insert(aiRequests).values({
       coachId: ctx.coachId, sessionId: ctx.sessionId ?? null, purpose: ctx.purpose, inputClass: input.class, deidRunId,
@@ -124,5 +126,5 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
       tokensIn: res.tokensIn, tokensOut: res.tokensOut, creditsCharged: cost, chargedOrgId,
     })
     .returning({ id: aiRequests.id });
-  return { text: res.text, requestId: row!.id };
+  return { text: res.text, requestId: row!.id, sources: res.sources ?? [] };
 }

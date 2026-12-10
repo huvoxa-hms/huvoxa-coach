@@ -73,10 +73,10 @@ export async function addName(coacheeId: string, f: FormData) {
     if (!str(f, "value")) throw new Error("Enter the name");
     await addVaultEntity(db(), getCipher(), coacheeId, { kind, value: str(f, "value") });
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=setup`, e);
   }
   revalidatePath(`/coachees/${coacheeId}`);
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=setup`);
 }
 
 export async function saveGoal(coacheeId: string, f: FormData) {
@@ -90,9 +90,9 @@ export async function saveGoal(coacheeId: string, f: FormData) {
       evidencePerception: str(f, "perception") || null, evidenceImpact: str(f, "impact") || null,
     });
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=plan`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=plan`);
 }
 
 export async function setMilestones(coacheeId: string, f: FormData) {
@@ -104,9 +104,9 @@ export async function setMilestones(coacheeId: string, f: FormData) {
       driversExploredAt: f.get("drivers") === "on" ? (c.driversExploredAt ?? new Date()) : null,
     }).where(eq(coachees.id, coacheeId));
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=plan`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=plan`);
 }
 
 export type PdfRead = { error?: string; assessmentId?: string; rows?: { id: string; name: string; value: number | null }[]; found?: number; total?: number };
@@ -142,9 +142,9 @@ export async function importAssessmentAction(coacheeId: string, f: FormData) {
     if (!content) throw new Error("Choose a results file or paste the results");
     await importAssessment(db(), actor.userId, coacheeId, assessmentId, content);
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=insights`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=insights`);
 }
 
 export async function createSessionAction(coacheeId: string) {
@@ -156,7 +156,7 @@ export async function createSessionAction(coacheeId: string) {
     const [s] = await db().insert(sessions).values({ coachId: actor.userId, coacheeId, number: Math.max(0, ...all.map((x) => x.n)) + 1 }).returning();
     id = s!.id;
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=sessions`, e);
   }
   redirect(`/sessions/${id}`);
 }
@@ -180,9 +180,9 @@ export async function setCoachingTypeAction(coacheeId: string, f: FormData) {
     if (t && !getType(t)) throw new Error("Choose a type from the list");
     await db().update(coachees).set({ coachingType: t || null }).where(eq(coachees.id, coacheeId));
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=plan`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=plan`);
 }
 
 export async function setCoachingModelAction(coacheeId: string, f: FormData) {
@@ -193,9 +193,9 @@ export async function setCoachingModelAction(coacheeId: string, f: FormData) {
     if (!(await listModels(db(), actor.userId)).some((x) => x.id === m)) throw new Error("Choose a model from the list");
     await db().update(coachees).set({ coachingModel: m }).where(eq(coachees.id, coacheeId));
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=plan`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=plan`);
 }
 
 /** Loads a filled-in example coachee so every screen can be seen with data. Marked as an example and removable in one click. */

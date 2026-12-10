@@ -24,7 +24,7 @@ export async function saveContactAction(coacheeId: string, f: FormData) {
     await getContacts().put("coachee", coacheeId, email);
     await audit(db(), { actorId: actor.userId, action: "contact.stored", entity: "coachee", entityId: coacheeId, coacheeId });
   } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}?saved=1`);
+  redirect(`/coachees/${coacheeId}?tab=connect&saved=1`);
 }
 
 export async function removeContactAction(coacheeId: string) {
@@ -34,7 +34,7 @@ export async function removeContactAction(coacheeId: string) {
     await getContacts().removeSubjects("coachee", [coacheeId]);
     await audit(db(), { actorId: actor.userId, action: "contact.removed", entity: "coachee", entityId: coacheeId, coacheeId });
   } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=connect`);
 }
 
 /** A new message reaches the coachee by push and, if they have given an address, by a generic email (at most one an hour). */
@@ -53,7 +53,7 @@ export async function sendCoachMessageAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   try { await sendFromCoach(db(), getCipher(), actor, coacheeId, str(f, "text")); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   await notifyCoacheeOfMessage(coacheeId);
-  redirect(`/coachees/${coacheeId}#messages`);
+  redirect(`/coachees/${coacheeId}?tab=connect#messages`);
 }
 
 export async function sendCoacheeMessageAction(token: string, f: FormData) {
@@ -65,5 +65,5 @@ export async function sendCoacheeMessageAction(token: string, f: FormData) {
       if (to && process.env.RESEND_API_KEY) await sendEmail({ to, subject: "A coachee sent you a message", text: `One of your coachees sent you a message. Sign in to read it:\n${base()}/dashboard` });
     } catch { /* best effort */ }
   }
-  redirect(`/me/${token}#messages`);
+  redirect(`/me/${token}?tab=messages`);
 }

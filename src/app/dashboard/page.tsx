@@ -1,77 +1,107 @@
 import Link from "next/link";
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, isNull } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { coachees, sessions } from "@/lib/db/schema";
-import { Lines } from "@/components/charts";
-import { coachGrowth, needsAttention } from "@/lib/progress/service";
-import { loadExampleAction, removeExampleAction } from "@/app/actions/coachee";
+import { coachees, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
+import { signalsForCoach } from "@/lib/watch/signals";
+import { loadExampleAction } from "@/app/actions/coachee";
 
-export const metadata = { title: "Coachees" };
+export const metadata = { title: "Today" };
 export const dynamic = "force-dynamic";
+
+const greet = () => { const h = (new Date().getUTCHours() + 4) % 24; return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; };
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const rows = await db.select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt)));
-  const recent = await db.select().from(sessions).where(eq(sessions.coachId, actor.userId)).orderBy(desc(sessions.createdAt)).limit(8);
   const label = new Map(rows.map((r) => [r.id, r.label]));
-  const attention = await needsAttention(db, actor.userId);
-  const growth = await coachGrowth(db, actor.userId);
+  const sig = await signalsForCoach(db, actor.userId);
+  const upcoming = (await db.select().from(sessions).where(and(eq(sessions.coachId, actor.userId), eq(sessions.status, "planned"), gte(sessions.scheduledAt, new Date()))).orderBy(asc(sessions.scheduledAt)).limit(5));
+  const ai = await db.select().from(coachInsights).where(and(eq(coachInsights.coachId, actor.userId), isNull(coachInsights.dismissedAt)));
+  const suggested = await db.select({ id: resourceAudience.id }).from(resourceAudience).innerJoin(resources, eq(resources.id, resourceAudience.resourceId)).where(and(eq(resources.coachId, actor.userId), eq(resourceAudience.state, "suggested")));
+  const todo = sig.filter((s) => s.tone !== "good");
+  const wins = sig.filter((s) => s.tone === "good");
+  const first = name?.split(" ")[0] ?? "";
 
   return (
     <Shell name={name}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1>Coachees</h1>
-        <Link className="btn" href="/coachees/new">Add a coachee</Link>
-      </div>
-      <p className="lead">Names stay in your secure vault. Everywhere else you see a neutral label.</p>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
-      {attention.length ? (
-        <div className="panel"><h2>Needs attention</h2>
-          <ul className="clean">{attention.map((a) => <li key={a.coacheeId} style={{ margin: "6px 0" }}><Link href={`/coachees/${a.coacheeId}`}><strong>{a.label}</strong></Link>: {a.items.join("; ")}</li>)}</ul>
+      <div className="hero">
+        <span className="eyebrow">Today</span>
+        <h1>{greet()}{first ? `, ${first}` : ""}.</h1>
+        <p className="lead" style={{ maxWidth: "56ch" }}>
+          {rows.length === 0 ? "Add your first coachee and the app will walk you through what to do next."
+            : todo.length ? `${todo.length} thing${todo.length > 1 ? "s" : ""} worth your attention today. Everything below says why it matters and what to do.`
+            : "Nothing needs you right now. Your coachees are moving and the app is watching in the background."}
+        </p>
+        <div className="row">
+          <Link className="btn" href="/coachees/new">Add a coachee</Link>
+          <Link className="btn ghost" href="/insights">See all insights</Link>
+          {suggested.length ? <Link className="btn ghost" href="/resources?tab=suggested">{suggested.length} resource{suggested.length > 1 ? "s" : ""} found for your coachees</Link> : null}
         </div>
-      ) : null}
-      {rows.length === 0 ? (
-        <div className="panel">
-          <p style={{ margin: "0 0 10px" }}>No coachees yet. Add your first one to prepare a session, or load a filled-in example to see every screen with data.</p>
-          <form action={loadExampleAction}><button className="btn ghost">Load the example coachee</button></form>
-        </div>
-      ) : (
-        <div className="grid">
-          {rows.map((c) => (
-            <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-              <h3>{c.label}{c.status === "example" ? <span className="chip">Example</span> : null}</h3>
-              <p className="note" style={{ margin: "4px 0 0" }}>Open</p>
-            </Link>
-          ))}
-        </div>
-      )}
-      {rows.some((r) => r.status === "example") ? (
-        <form action={removeExampleAction.bind(null, rows.find((r) => r.status === "example")!.id)} style={{ marginTop: 12 }}>
-          <button className="btn ghost">Remove the example coachee</button>
-        </form>
-      ) : rows.length > 0 ? (
-        <form action={loadExampleAction} style={{ marginTop: 12 }}><button className="btn ghost">Load the example coachee</button></form>
-      ) : null}
-      {growth.length > 1 ? (
-        <div className="panel" style={{ marginTop: 20 }}><h2>Your coaching over time</h2>
-          <p className="note">Counted by rule from your session transcripts. Open questions up and coach talk down usually mean more room for the coachee.</p>
-          <Lines labels={growth.map((g) => g.label)} max={100} unit="%" series={[{ name: "Open questions", values: growth.map((g) => g.openPct) }, { name: "Coach talk share", values: growth.map((g) => g.coachTalkPct), dashed: true }, { name: "Change and transfer time", values: growth.map((g) => g.change + g.transfer) }]} />
-        </div>
-      ) : null}
-      <h2 style={{ margin: "28px 0 8px" }}>Recent sessions</h2>
-      <div className="panel tw">
-        <table className="t"><thead><tr><th>Coachee</th><th>Session</th><th>Status</th><th></th></tr></thead>
-          <tbody>
-            {recent.length === 0 ? <tr><td colSpan={4}>Nothing yet.</td></tr> : recent.map((s) => (
-              <tr key={s.id}><td>{label.get(s.coacheeId) ?? "Coachee"}</td><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
-            ))}
-          </tbody>
-        </table>
       </div>
+
+      {rows.length === 0 ? (
+        <div className="panel"><h2>How this works</h2>
+          <div className="explain">
+            <div><h3>1 · Add</h3><p>Give a coachee a label. Their name stays in your vault.</p></div>
+            <div><h3>2 · Understand</h3><p>A needs analysis and goal show where coaching can help.</p></div>
+            <div><h3>3 · Coach</h3><p>Prepare, record, debrief. The app finds patterns you would miss.</p></div>
+            <div><h3>4 · Follow through</h3><p>Experiments, reflections and resources keep change moving between sessions.</p></div>
+          </div>
+          <form action={loadExampleAction}><button className="btn ghost">Load a filled-in example to explore</button></form>
+        </div>
+      ) : null}
+
+      {todo.length ? (
+        <div className="panel"><h2>What needs you</h2>
+          <p className="note">Found by the app from what your coachees did, and did not do. Newest concerns first.</p>
+          {todo.slice(0, 8).map((s) => (
+            <div key={s.coacheeId + s.code} className={`insight ${s.tone}`}>
+              <div className="ico">{s.tone === "warn" ? "!" : "i"}</div>
+              <div style={{ flex: 1 }}><b>{s.label}: {s.title}</b><div className="why">{s.why}</div></div>
+              <Link className="btn ghost" href={s.href}>{s.cta}</Link>
+            </div>
+          ))}
+          {todo.length > 8 ? <p className="note"><Link href="/insights">See all {todo.length}</Link></p> : null}
+        </div>
+      ) : null}
+
+      <div className="grid">
+        {upcoming.length ? (
+          <div className="panel"><h2>Coming up</h2>
+            {upcoming.map((s) => <p key={s.id} style={{ margin: "10px 0" }}><b>{label.get(s.coacheeId) ?? "Coachee"}</b>, session {s.number}<br /><span className="note">{s.scheduledAt?.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" })} · <Link href={`/sessions/${s.id}`}>Prepare</Link></span></p>)}
+          </div>
+        ) : null}
+        {wins.length ? (
+          <div className="panel"><h2>Worth celebrating</h2>
+            {wins.slice(0, 4).map((s) => <div key={s.coacheeId + s.code} className="insight good"><div className="ico">✓</div><div><b>{s.label}: {s.title}</b><div className="why">{s.why}</div></div></div>)}
+          </div>
+        ) : null}
+        {ai.length ? (
+          <div className="panel"><h2>Your AI coach assistant</h2>
+            {ai.slice(0, 3).map((i) => <div key={i.id} className="insight"><div className="ico">✦</div><div><b>{label.get(i.coacheeId) ?? "Coachee"}</b>{i.content.headline}<div className="why"><Link href={`/coachees/${i.coacheeId}`}>Open</Link></div></div></div>)}
+          </div>
+        ) : null}
+      </div>
+
+      {rows.length ? (
+        <>
+          <h2 style={{ margin: "26px 0 10px" }}>Your coachees</h2>
+          <div className="grid">
+            {rows.map((c) => {
+              const mine = sig.filter((x) => x.coacheeId === c.id);
+              const w = mine.filter((x) => x.tone === "warn").length;
+              return <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
+                <div className="row" style={{ justifyContent: "space-between" }}><h3>{c.label}</h3>{c.status === "example" ? <span className="pill">Example</span> : w ? <span className="pill warn">{w} to look at</span> : <span className="pill ok">On track</span>}</div>
+                <p className="note" style={{ margin: "6px 0 0" }}>{mine[0]?.title ?? "Open"}</p></Link>;
+            })}
+          </div>
+        </>
+      ) : null}
     </Shell>
   );
 }

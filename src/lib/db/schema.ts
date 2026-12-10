@@ -118,6 +118,7 @@ export const coachProfiles = pgTable("coach_profiles", {
   aiKeyEnc: text("ai_key_enc"), // coach's own API key, encrypted, never shown in full
   aiKeyLast4: text("ai_key_last4"),
   creditsBalance: integer("credits_balance").notNull().default(0),
+  weeklyAiReview: boolean("weekly_ai_review").notNull().default(false), // AI reviews coachee activity and finds resources each week
   registrationAcceptedAt: timestamp("registration_accepted_at", { withTimezone: true }),
   agreementVersion: text("agreement_version"),
   ethicsAcknowledgedAt: timestamp("ethics_acknowledged_at", { withTimezone: true }),
@@ -852,3 +853,44 @@ export const storageConnections = pgTable("storage_connections", {
   createdAt: createdAt(),
   removedAt: timestamp("removed_at", { withTimezone: true }),
 }, (t) => [index("storage_connections_coach_idx").on(t.coachId)]);
+
+/* ---------- AI watch and resource center ---------- */
+
+/** The AI's periodic review of one coachee: what changed, what to do. Built from labels and counts only, never free text. */
+export const coachInsights = pgTable("coach_insights", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  signalHash: text("signal_hash").notNull(), // what the review was based on; a new review runs only when this changes
+  content: jsonb("content").$type<{ headline: string; steps: string[]; focus: string; themes: string[] }>().notNull(),
+  createdAt: createdAt(),
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
+}, (t) => [index("coach_insights_coachee_idx").on(t.coacheeId, t.createdAt)]);
+
+/** A link the coach saved, or one the AI found. Audience decides who may see it in their coaching space. */
+export const resources = pgTable("resources", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  url: text("url").notNull(),
+  kind: text("kind").notNull().default("article"), // video | article | podcast | tool | other
+  source: text("source"), // site name, e.g. TED
+  note: text("note"), // why it is worth their time
+  topic: text("topic"), // the growth area it serves
+  origin: text("origin").notNull().default("coach"), // coach | ai
+  audience: text("audience").notNull().default("draft"), // draft | all | selected | suggested
+  createdAt: createdAt(),
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+}, (t) => [index("resources_coach_idx").on(t.coachId)]);
+
+/** Which coachee a resource is shared with, or was suggested for (and why, in labels only). */
+export const resourceAudience = pgTable("resource_audience", {
+  id: id(),
+  resourceId: text("resource_id").notNull().references(() => resources.id, { onDelete: "cascade" }),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  state: text("state").notNull().default("suggested"), // suggested | shared | dismissed
+  reason: text("reason"),
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
+  viewedAt: timestamp("viewed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("resource_audience_unique").on(t.resourceId, t.coacheeId)]);

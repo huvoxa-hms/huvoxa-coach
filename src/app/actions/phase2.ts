@@ -25,7 +25,7 @@ export async function createConsentLinkAction(coacheeId: string, f: FormData) {
   try { token = (await createConsentInvite(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   const to = str(f, "email");
   const sent = to ? await trySend({ to, subject: "Your coaching consent", text: `Your coach has asked you to review and agree how your coaching sessions are handled. Nothing starts until you agree, and you can change your mind at any time.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/consent/${token}\n\nThe link works for 14 days.` }) : false;
-  redirect(`/coachees/${coacheeId}?link=${token}${sent ? "&emailed=1" : ""}`);
+  redirect(`/coachees/${coacheeId}?tab=connect&link=${token}${sent ? "&emailed=1" : ""}`);
 }
 
 export async function usePortalConsentAction(sessionId: string) {
@@ -118,24 +118,24 @@ export async function createCoacheeLinkAction(coacheeId: string, f: FormData) {
   try { token = (await createCoacheeAccess(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   const to = str(f, "email");
   const sent = to ? await trySend({ to, subject: "Your coaching space", text: `Your coach has set up a private space for your coaching: your goal, experiments, questionnaires and notes. Your notes stay private unless you send them.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/me/${token}\n\nOn your phone, open the link and add it to your home screen. The link works for 90 days. Please do not forward it.` }) : false;
-  redirect(`/coachees/${coacheeId}?app=${token}${sent ? "&emailed=1" : ""}`);
+  redirect(`/coachees/${coacheeId}?tab=connect&app=${token}${sent ? "&emailed=1" : ""}`);
 }
 export async function revokeCoacheeLinkAction(coacheeId: string) {
   const { actor } = await requireCoach();
   try { await revokeCoacheeAccess(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=connect`);
 }
 export async function addNoteAction(token: string, f: FormData) {
   try { await addNote(db(), getCipher(), token, { text: str(f, "text"), kind: str(f, "kind") === "topic" ? "topic" : "note", share: f.get("share") === "on", reflection: str(f, "kind") === "reflection" }); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}`);
+  redirect(`/me/${token}?tab=${str(f, "kind") === "note" ? "notes" : "practice"}`);
 }
 export async function shareNoteAction(token: string, noteId: string) {
   try { await shareNote(db(), token, noteId); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}`);
+  redirect(`/me/${token}?tab=notes`);
 }
 export async function deleteNoteAction(token: string, noteId: string) {
   try { await deleteNote(db(), token, noteId); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}`);
+  redirect(`/me/${token}?tab=notes`);
 }
 export async function saveFeedbackAction(sessionId: string, f: FormData) {
   const { actor } = await requireCoach();
@@ -180,7 +180,7 @@ export async function openMyAppAction(token: string) {
 }
 export async function checkInAction(token: string, commitmentId: string, outcome: string) {
   try { await checkIn(db(), token, commitmentId, outcome); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}`);
+  redirect(`/me/${token}?tab=home`);
 }
 
 /* ---------- Between-session advice ---------- */
@@ -193,8 +193,8 @@ export async function draftTipsAction(sessionId: string) {
 }
 export async function draftReplyAction(coacheeId: string, noteId: string) {
   const { actor } = await requireCoach();
-  try { await draftReflectionReply({ db: db(), cipher: getCipher() }, actor, noteId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}`);
+  try { await draftReflectionReply({ db: db(), cipher: getCipher() }, actor, noteId); } catch (e) { return fail(`/coachees/${coacheeId}?tab=connect`, e); }
+  redirect(`/coachees/${coacheeId}?tab=connect`);
 }
 export async function saveAdviceAction(backTo: string, tipId: string, f: FormData) {
   const { actor } = await requireCoach();
@@ -215,12 +215,12 @@ import { AnswersInvalid, type Answers } from "@/lib/questionnaires/score";
 export async function assignQuestionnaireAction(coacheeId: string, formData: FormData) {
   const { actor } = await requireCoach();
   try { await assignQuestionnaire(db(), actor, coacheeId, String(formData.get("questionnaire") ?? "")); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}#questionnaires`);
+  redirect(`/coachees/${coacheeId}?tab=insights#questionnaires`);
 }
 export async function cancelQuestionnaireAction(coacheeId: string, responseId: string) {
   const { actor } = await requireCoach();
   try { await cancelQuestionnaire(db(), actor, coacheeId, responseId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}#questionnaires`);
+  redirect(`/coachees/${coacheeId}?tab=insights#questionnaires`);
 }
 /** Form fields: l_<itemId> (1-5), imp_<domain>, sat_<domain> (1-10), t_<questionId> (text). */
 export async function submitQuestionnaireAction(token: string, responseId: string, formData: FormData) {
@@ -288,27 +288,27 @@ import { assignActivity, completeActivity, rateGoalByCoach, rateGoalByLink, remo
 
 export async function rateGoalAction(token: string, f: FormData) {
   try { await rateGoalByLink(db(), token, Number(f.get("rating"))); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}#goal`);
+  redirect(`/me/${token}?tab=home#goal`);
 }
 export async function coachRateGoalAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   try { await rateGoalByCoach(db(), actor, coacheeId, Number(f.get("rating"))); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}#progress`);
+  redirect(`/coachees/${coacheeId}?tab=progress`);
 }
 export async function assignActivityAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   const days = Number(f.get("days"));
   try { await assignActivity(db(), actor, coacheeId, str(f, "activity"), days > 0 ? days : null); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}#progress`);
+  redirect(`/coachees/${coacheeId}?tab=progress`);
 }
 export async function removeActivityAction(coacheeId: string, id: string) {
   const { actor } = await requireCoach();
   try { await removeActivity(db(), actor, coacheeId, id); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}#progress`);
+  redirect(`/coachees/${coacheeId}?tab=progress`);
 }
 export async function completeActivityAction(token: string, id: string, f: FormData) {
   try { await completeActivity(db(), getCipher(), token, id, str(f, "reflection")); } catch (e) { return fail(`/me/${token}`, e); }
-  redirect(`/me/${token}#activities`);
+  redirect(`/me/${token}?tab=learn#activities`);
 }
 
 export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
@@ -317,10 +317,10 @@ export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
   try { token = (await createSponsorLink(db(), actor, coacheeId, f.get("agreed") === "on")).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   const to = str(f, "email");
   const sent = to ? await trySend({ to, subject: "Coaching progress summary", text: `A coaching progress summary has been shared with you, with the coachee's agreement. It shows the goal and activity counts only, no session content.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/s/${token}\n\nThe link works for 60 days.` }) : false;
-  redirect(`/coachees/${coacheeId}?sponsor=${token}${sent ? "&emailed=1" : ""}`);
+  redirect(`/coachees/${coacheeId}?tab=connect&sponsor=${token}${sent ? "&emailed=1" : ""}`);
 }
 export async function revokeSponsorLinksAction(coacheeId: string) {
   const { actor } = await requireCoach();
   try { await revokeSponsorLinks(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=connect`);
 }

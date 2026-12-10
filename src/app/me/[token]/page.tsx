@@ -13,6 +13,10 @@ import { threadForCoachee } from "@/lib/messages/service";
 import { sendCoacheeMessageAction } from "@/app/actions/messages";
 import { pendingForCoachee } from "@/lib/questionnaires/service";
 import { getQuestionnaire } from "@/lib/questionnaires/defs";
+import { resourcesForCoachee } from "@/lib/resources/service";
+import { resourceAudience } from "@/lib/db/schema";
+import { and, eq, isNull } from "drizzle-orm";
+import { openAccess } from "@/lib/phase2/coachee-app";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -27,45 +31,55 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export const dynamic = "force-dynamic";
 
 /** The coachee's own page. Built for a phone. Add it to the home screen from the browser menu. */
-export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; welcome?: string; done?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; welcome?: string; done?: string; tab?: string }> }) {
   const { token } = await params;
-  const { error, welcome, done } = await searchParams;
+  const { error, welcome, done, tab: tabParam } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
   const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
+  const TABS = [["home", "Home"], ["learn", "Learn"], ["practice", "Practice"], ["messages", "Messages"], ["notes", "Notes"]] as const;
+  const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "home";
+  const res = await resourcesForCoachee(getDb(), token);
+  if (tab === "learn" && res.length) { const o = await openAccess(getDb(), token); if (o) await getDb().update(resourceAudience).set({ viewedAt: new Date() }).where(and(eq(resourceAudience.coacheeId, o.coachee.id), eq(resourceAudience.state, "shared"), isNull(resourceAudience.viewedAt))); }
+  const base = `/me/${token}`;
+  const nextStep = pendingQs.length ? { t: "Answer a short questionnaire", d: "It takes a few minutes and shapes your next session.", href: `${base}?tab=home#todo`, b: "Start" }
+    : h.nudges.length ? { t: "Something is waiting for you since your last session", d: h.nudges[0]!.text, href: `${base}?tab=home#todo`, b: "Open" }
+    : res.length ? { t: `${res.length} resource${res.length > 1 ? "s" : ""} picked for you`, d: "Talks and reads chosen to help with your goal.", href: `${base}?tab=learn`, b: "Explore" }
+    : { t: "Rate your confidence", d: "A quick rating now makes your progress visible later.", href: `${base}?tab=home#goal`, b: "Rate" };
   const topics = h.notes.filter((n) => n.kind === "topic");
   const notes = h.notes.filter((n) => n.kind === "note");
   const reflections = h.notes.filter((n) => n.kind === "reflection");
   const tips = h.advice.filter((a) => a.kind === "tip");
   const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   return (
-    <main className="wrap" style={{ maxWidth: 560 }}>
-      <p className="note">Huvoxa Coach</p>
-      <h1>My coaching</h1>
-      <p className="lead">With {h.coachName}. Your notes are private unless you send them.</p>
+    <main className="wrap" style={{ maxWidth: 720 }}>
+      <div className="hero">
+        <span className="eyebrow">Huvoxa Coach</span>
+        <h1>Your coaching space</h1>
+        <p className="lead" style={{ maxWidth: "46ch" }}>With {h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.</p>
+        <div className="insight" style={{ background: "rgba(255,255,255,.1)", borderColor: "rgba(255,255,255,.2)", marginBottom: 0 }}>
+          <div className="ico" style={{ background: "var(--aqua)", color: "#04302c" }}>→</div>
+          <div style={{ flex: 1 }}><b>{nextStep.t}</b><div className="why" style={{ color: "rgba(238,250,248,.8)" }}>{nextStep.d}</div></div>
+          <a className="btn" href={nextStep.href}>{nextStep.b}</a>
+        </div>
+      </div>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
       {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Thank you. Your answers are with your coach.</div> : null}
+      <nav className="tabs" aria-label="Sections">{TABS.map(([k, t]) => <Link key={k} href={`${base}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}</Link>)}</nav>
+
+      {tab === "home" ? (
+        <>
       <InstallHint />
+<div id="todo">
       {pendingQs.length ? (
         <div className="panel"><h2>Please complete before your next session</h2>
           {pendingQs.map((q) => { const d = getQuestionnaire(q.questionnaireId); return d ? <p key={q.id} style={{ margin: "6px 0" }}><Link className="btn" href={`/me/${token}/q/${q.id}`}>{d.name}</Link> <span className="note">about {d.minutes} min</span></p> : null; })}
         </div>
       ) : null}
-
-      <div className="panel" id="messages">
-        <h2>Messages with {h.coachName}</h2>
-        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><strong>{m.from === "coach" ? h.coachName : "You"}:</strong> {m.text}</li>)}</ul> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
-        <form action={sendCoacheeMessageAction.bind(null, token)}>
-          <label className="f" htmlFor="msg">Write a message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
-          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
-        </form>
-        <p className="note">Not for emergencies. If you are in crisis, contact local emergency services.</p>
-      </div>
-
       {h.nudges.length ? (
         <div className="panel"><h2>Since your last session</h2>
           {h.nudges.map((n) => (
@@ -77,16 +91,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <form action={checkInAction.bind(null, token, n.commitmentId, "hard")}><button className="btn ghost">It was hard</button></form>
                   <form action={checkInAction.bind(null, token, n.commitmentId, "not_yet")}><button className="btn ghost">Not yet</button></form>
                 </div>
-              ) : <a className="note" href={n.kind === "topic" ? "#next" : "#notes"}>{n.kind === "topic" ? "Add a topic" : "Write a note"}</a>}
+              ) : <a className="note" href={n.kind === "topic" ? `${base}?tab=practice#next` : `${base}?tab=notes#notes`}>{n.kind === "topic" ? "Add a topic" : "Write a note"}</a>}
             </div>
           ))}
         </div>
       ) : null}
-
+</div>
+          <div className="panel"><span className="eyebrow">Why this matters</span><p style={{ margin: 0 }}>People who write down a clear goal and check in on it regularly are far more likely to reach it. Your goal and your confidence rating are the spine of everything else here.</p></div>
       <div className="panel"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it.</p>}
       </div>
-
       <div className="panel" id="goal"><h2>How confident am I?</h2>
         <p className="note">How confident are you that you will reach your goal? 0 is not at all, 10 is certain. Rate it now and again every week or two.</p>
         {myRatings.length > 1 ? <Lines labels={myRatings.map((r) => r.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }))} series={[{ name: "Confidence", values: myRatings.map((r) => r.rating) }]} max={10} /> : null}
@@ -95,7 +109,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <button className="btn">Save</button>
         </form>
       </div>
+        </>
+      ) : null}
 
+      {tab === "learn" ? (
+        <>
+      <div className="panel"><h2>Picked for you</h2>
+        <p className="note">Your coach chose these, or approved them, because they connect to your goal. Even ten minutes with one of them, then one thing you try this week, beats a long reading list.</p>
+        {res.length === 0 ? <p style={{ margin: 0 }}>Nothing here yet. When your coach shares a talk, article or video, it appears here.</p> : (
+          <div className="grid">{res.map((r) => (
+            <a key={r.id} href={r.url} target="_blank" rel="noopener noreferrer" className="card" style={{ textDecoration: "none", color: "inherit" }}>
+              <span className="pill">{r.kind === "video" ? "Watch" : r.kind === "podcast" ? "Listen" : "Read"}</span> <span className="note">{r.source}</span>
+              <h3 style={{ margin: "8px 0 4px" }}>{r.title}</h3>
+              {r.note ? <p className="note" style={{ margin: 0 }}>{r.note}</p> : null}
+              {r.topic ? <p className="note" style={{ margin: "6px 0 0" }}>For: {r.topic}</p> : null}
+            </a>))}</div>
+        )}
+      </div>
+      {tips.length ? (
+        <div className="panel"><h2>Tips from {h.coachName}</h2>
+          {tips.map((t) => <div key={t.id} className="card" style={{ marginBottom: 8 }}><p style={{ margin: 0, whiteSpace: "pre-line" }}>{t.text}</p></div>)}
+        </div>
+      ) : null}
+      <div className="panel"><h2>Feedback from my sessions</h2>
+        {h.feedback.length ? h.feedback.map((f) => <div key={f.session} className="card" style={{ marginBottom: 8 }}><p className="note" style={{ margin: 0 }}>Session {f.session}</p><p style={{ whiteSpace: "pre-line" }}>{f.text}</p></div>) : <p className="note">After each session your coach can share a short summary here.</p>}
+      </div>
       {myActivities.length ? (
         <div className="panel" id="activities"><h2>Activities from my coach</h2>
           {myActivities.map((a) => (
@@ -113,21 +151,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           ))}
         </div>
       ) : null}
+        </>
+      ) : null}
 
+      {tab === "practice" ? (
+        <>
+          <div className="panel"><span className="eyebrow">Why this matters</span><p style={{ margin: 0 }}>Change happens between sessions, in small tries. Run an experiment, then reflect on what happened. Reflection is what turns an experience into learning.</p></div>
       <div className="panel"><h2>My experiments</h2>
         {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}
       </div>
-
-      <div className="panel"><h2>Feedback from my sessions</h2>
-        {h.feedback.length ? h.feedback.map((f) => <div key={f.session} className="card" style={{ marginBottom: 8 }}><p className="note" style={{ margin: 0 }}>Session {f.session}</p><p style={{ whiteSpace: "pre-line" }}>{f.text}</p></div>) : <p className="note">After each session your coach can share a short summary here.</p>}
-      </div>
-
-      {tips.length ? (
-        <div className="panel"><h2>Tips from {h.coachName}</h2>
-          {tips.map((t) => <div key={t.id} className="card" style={{ marginBottom: 8 }}><p style={{ margin: 0, whiteSpace: "pre-line" }}>{t.text}</p></div>)}
-        </div>
-      ) : null}
-
       <div className="panel" id="reflect"><h2>Reflect on a meeting</h2>
         <p className="note">Right after a meeting, say or write how it went and what you did. Your coach sees this and can reply. Describe your own approach. Please do not record the meeting or other people.</p>
         <form action={addNoteAction.bind(null, token)}>
@@ -147,7 +179,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           );
         })}
       </div>
-
       <div className="panel" id="next"><h2>For my next session</h2>
         <p className="note">Topics and questions you want to cover. Your coach sees these.</p>
         <form action={addNoteAction.bind(null, token)}>
@@ -158,7 +189,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </form>
         <ul className="clean" style={{ marginTop: 8 }}>{topics.map((n) => <li key={n.id}>{n.text} <form action={deleteNoteAction.bind(null, token, n.id)} style={{ display: "inline" }}><button className="btn ghost">Remove</button></form></li>)}</ul>
       </div>
+        </>
+      ) : null}
 
+      {tab === "messages" ? (
+        <>
+      <div className="panel" id="messages">
+        <h2>Messages with {h.coachName}</h2>
+        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><strong>{m.from === "coach" ? h.coachName : "You"}:</strong> {m.text}</li>)}</ul> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
+        <form action={sendCoacheeMessageAction.bind(null, token)}>
+          <label className="f" htmlFor="msg">Write a message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
+          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
+        </form>
+        <p className="note">Not for emergencies. If you are in crisis, contact local emergency services.</p>
+      </div>
+        </>
+      ) : null}
+
+      {tab === "notes" ? (
+        <>
       <div className="panel" id="notes"><h2>My notes</h2>
         <p className="note">An idea, a question, something that happened. Private by default.</p>
         <form action={addNoteAction.bind(null, token)}>
@@ -181,6 +230,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         ))}
       </div>
       <p className="note">Your coach cannot see private notes. You can ask your coach to delete everything about you at any time.</p>
+        </>
+      ) : null}
       <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
     </main>
   );

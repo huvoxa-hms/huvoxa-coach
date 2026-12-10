@@ -10,5 +10,7 @@ export const CREDIT_COST: Record<string, number> = {
   briefing: 1,
   debrief: 5,
   coachee_feedback: 2,
+  insight: 2,
+  resource_search: 4,
 };
 export const creditsFor = (purpose: string) => CREDIT_COST[purpose] ?? 1;
