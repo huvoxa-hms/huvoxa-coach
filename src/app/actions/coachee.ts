@@ -225,3 +225,17 @@ export async function confirmPdfImportAction(coacheeId: string, f: FormData) {
   }
   redirect(`/coachees/${coacheeId}?tab=insights#results`);
 }
+
+export async function bookSessionAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  let id: string;
+  try {
+    const { bookSession } = await import("@/lib/schedule/service");
+    const sid = String(f.get("sessionId") ?? "") || undefined;
+    id = (await bookSession(db(), actor, coacheeId, { local: String(f.get("when") ?? ""), timezone: String(f.get("tz") ?? ""), minutes: Number(f.get("minutes") ?? 60), place: String(f.get("place") ?? ""), sessionId: sid })).sessionId;
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}?tab=sessions`, e);
+  }
+  void id;
+  redirect(`/coachees/${coacheeId}?tab=sessions&booked=1`);
+}

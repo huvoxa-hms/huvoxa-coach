@@ -1,5 +1,6 @@
 import InstallGuide from "@/components/InstallGuide";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
+import { nextSessionForCoachee } from "@/lib/schedule/service";
 import { respondSponsorRequestAction, stopSponsorSharingAction } from "@/app/actions/phase2";
 import Avatar from "@/components/Avatar";
 import PhotoPicker from "@/components/PhotoPicker";
@@ -46,6 +47,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const myPhoto = (await openAccess(getDb(), token).then((o) => (o ? photoOf(getCipher(), o.coachee) : null)).catch(() => null));
   const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
+  const nextSession = await nextSessionForCoachee(getDb(), token).catch(() => null);
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
@@ -67,6 +69,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="wrap" style={{ maxWidth: 720, ...(h.brand.colour ? ({ "--accent": h.brand.colour, "--accent-ink": "#ffffff" } as React.CSSProperties) : {}) }}>
       <div className="hero">
         <div className="row" style={{ gap: 14, marginBottom: 10 }}><Avatar photo={myPhoto} label="Me" size={64} /><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {h.brand.logo ? <img src={h.brand.logo} alt={h.brand.name ?? "Logo"} style={{ maxWidth: 200, maxHeight: 70, display: "block", marginBottom: 8 }} /> : null}
         <span className="eyebrow">{h.brand.name ?? "Huvoxa Coach"}</span>
         <h1>Your coaching space</h1>
         <p className="lead" style={{ maxWidth: "46ch" }}>{h.brand.welcome ?? `With ${h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.`}</p>
@@ -84,6 +88,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "home" ? (
         <>
+      {nextSession ? (
+        <div className="panel"><span className="eyebrow">Next session</span><h2 style={{ margin: "4px 0" }}>{nextSession.startsAt.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: nextSession.timezone })}</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>{nextSession.minutes} minutes{nextSession.place ? ` · ${nextSession.place}` : ""} · times shown in {nextSession.timezone.replace("_", " ")}</p>
+          <a className="btn ghost" href={`/api/me/${token}/ics`}>Add to calendar</a>
+        </div>
+      ) : null}
       {sponsorAsk?.request ? (
         <div className="panel" id="sharing"><span className="eyebrow">Your choice</span><h2>Your coach asks to share a progress report</h2>
           <p className="note">It would go to the person sponsoring your coaching. It never holds what you say in sessions, your notes, your assessments or your messages. You choose each part. Nothing is shared unless you tick it, and you can stop at any time.</p>

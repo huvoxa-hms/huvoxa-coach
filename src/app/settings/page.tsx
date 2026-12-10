@@ -1,6 +1,8 @@
 import PasskeyPanel from "@/components/PasskeyPanel";
+import { getCipher } from "@/lib/security/crypto";
 import { BRAND_COLOURS, brandOf } from "@/lib/brand/service";
-import { saveBrandAction } from "@/app/actions/settings";
+import { saveBrandAction, saveLogoAction, removeLogoAction } from "@/app/actions/settings";
+import LogoPicker from "@/components/LogoPicker";
 import { eq } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
@@ -20,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   const { actor, name, email } = await requireCoach();
-  const brand = await brandOf(getDb(), actor.userId);
+  const brand = await brandOf(getDb(), actor.userId, getCipher());
   const { error, saved } = await searchParams;
   const db = getDb();
   const [p] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1);
@@ -62,6 +64,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <div className="panel">
         <h2>Your look in the coachee app</h2>
         <p className="note">Your practice name, one colour and a short welcome line, shown to your coachees in their app. Plain text only.</p>
+        <LogoPicker save={saveLogoAction} remove={removeLogoAction} logo={brand.logo} />
         <form action={saveBrandAction}>
           <label className="f">Practice name<input name="name" maxLength={60} defaultValue={brand.name ?? ""} placeholder="e.g. Van Wyk Leadership Coaching" style={{ width: "100%" }} /></label>
           <label className="f">Welcome line<textarea name="welcome" rows={2} maxLength={240} defaultValue={brand.welcome ?? ""} style={{ width: "100%" }} /></label>

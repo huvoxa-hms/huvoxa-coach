@@ -1,5 +1,6 @@
 import { threadForCoach } from "@/lib/messages/service";
 import { sponsorStatus, SECTIONS } from "@/lib/sponsor/service";
+import { ZONES } from "@/lib/schedule/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
 import { removeContactAction, saveContactAction, sendCoachMessageAction } from "@/app/actions/messages";
 import Link from "next/link";
@@ -33,13 +34,13 @@ import { listAdvice } from "@/lib/phase2/between";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
-import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, bookSessionAction, deleteCoacheeAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; found?: string; done?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; found?: string; done?: string; booked?: string }> }) {
   const { id } = await params;
-  const { error, link, app, sponsor, emailed, tab: tabParam, found, done } = await searchParams;
+  const { error, link, app, sponsor, emailed, tab: tabParam, found, done, booked } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -206,16 +207,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "sessions" ? (
         <>
+      {booked ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Booked. The coachee sees it in their app.</div> : null}
       <div className="panel">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <h2>Sessions</h2>
           <form action={createSessionAction.bind(null, id)}><button className="btn">New session</button></form>
         </div>
-        <table className="t"><thead><tr><th>#</th><th>Status</th><th></th></tr></thead><tbody>
-          {sess.length === 0 ? <tr><td colSpan={3}>No sessions yet.</td></tr> : sess.map((s) => (
-            <tr key={s.id}><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
+        <table className="t"><thead><tr><th>#</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>
+          {sess.length === 0 ? <tr><td colSpan={4}>No sessions yet.</td></tr> : sess.map((s) => (
+            <tr key={s.id}><td>{s.number}</td><td>{s.scheduledAt ? s.scheduledAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.timezone }) : <span className="note">Not booked</span>}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link>{s.scheduledAt ? <> · <a href={`/sessions/${s.id}/ics`}>Calendar file</a></> : null}</td></tr>
           ))}
         </tbody></table>
+      </div>
+      <div className="panel">
+        <h2>Book a session</h2>
+        <p className="note">The coachee sees it in their app with an &ldquo;Add to calendar&rdquo; button. You can download a calendar file for yourself from the table above. It works with Google, Outlook and Apple Calendar.</p>
+        <form action={bookSessionAction.bind(null, id)}>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <label className="f">Date and time<input type="datetime-local" name="when" required /></label>
+            <label className="f">Time zone<select name="tz" defaultValue="Asia/Dubai">{ZONES.map((z) => <option key={z} value={z}>{z.replace("_", " ")}</option>)}</select></label>
+            <label className="f">Minutes<input type="number" name="minutes" min={15} max={240} step={5} defaultValue={60} style={{ width: 80 }} /></label>
+          </div>
+          <label className="f">Place or meeting link<input name="place" maxLength={200} placeholder="Office, or a Teams or Zoom link" style={{ width: "100%" }} /></label>
+          {sess.some((s) => s.status === "planned" || s.status === "briefed") ? <label className="f">Move an existing session instead<select name="sessionId" defaultValue=""><option value="">No, book a new session</option>{sess.filter((s) => s.status === "planned" || s.status === "briefed").map((s) => <option key={s.id} value={s.id}>Session {s.number}</option>)}</select></label> : null}
+          <div className="row"><button className="btn">Book it</button></div>
+        </form>
       </div>
         </>
       ) : null}

@@ -148,6 +148,8 @@ export const coachProfiles = pgTable("coach_profiles", {
   brandName: text("brand_name"),
   brandColour: text("brand_colour"),
   brandWelcome: text("brand_welcome"),
+  /** A small logo (PNG or JPEG), encrypted like other stored images. */
+  brandLogoEnc: text("brand_logo_enc"),
   createdAt: createdAt(),
 });
 
@@ -293,6 +295,10 @@ export const sessions = pgTable(
     layerOverridden: boolean("layer_overridden").notNull().default(false),
     consentId: text("consent_id"),
     scheduledAt: timestamp("scheduled_at", { withTimezone: true }),
+    /** Booking details. The time is stored in UTC; "timezone" is the zone the coach booked it in, used to show it back. */
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    place: text("place"),
+    timezone: text("timezone").notNull().default("Asia/Dubai"),
     startedAt: timestamp("started_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     liveTags: jsonb("live_tags").$type<{ atSeconds: number; tag: string }[]>().notNull().default(sql`'[]'::jsonb`),

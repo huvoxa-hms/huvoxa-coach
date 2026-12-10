@@ -136,7 +136,7 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   for (const k of checkins) if (!lastBy.has(k.commitmentId)) lastBy.set(k.commitmentId, k);
   const nudges = await computeNudges(db, id);
   const advice = await releasedAdvice(db, cipher, id);
-  const brand = await brandOf(db, o.access.coachId);
+  const brand = await brandOf(db, o.access.coachId, cipher);
   return {
     brand,
     coachName: coach?.name ?? "Your coach",
