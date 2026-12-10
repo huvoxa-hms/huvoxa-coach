@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import SignOut from "./SignOut";
+import { getAuth } from "@/lib/auth";
+import { isAdminEmail } from "@/lib/admin/admin";
 
-export default function Shell({ children, name, supervisor }: { children: React.ReactNode; name?: string; supervisor?: boolean }) {
+export default async function Shell({ children, name, supervisor }: { children: React.ReactNode; name?: string; supervisor?: boolean }) {
+  const session = await getAuth().api.getSession({ headers: await headers() }).catch(() => null);
+  const admin = !!session && isAdminEmail(session.user.email);
   return (
     <>
       <header className="top">
@@ -11,6 +16,7 @@ export default function Shell({ children, name, supervisor }: { children: React.
           <Link href="/library">Library</Link>
           <Link href="/supervision">Supervision</Link>
           <Link href="/settings">Settings</Link></>}
+          {admin ? <Link href="/admin">Admin</Link> : null}
           {name ? <span className="note">{name}</span> : null}
           <SignOut />
         </nav>
