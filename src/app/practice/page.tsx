@@ -13,6 +13,7 @@ const TILES = [
   { href: "/supervision", t: "Supervision", d: "Invite a supervisor and share only what you choose, de-identified." },
   { href: "/models", t: "Your coaching models", d: "Build your own model with stages and prompts, and use it with any coachee." },
   { href: "/library", t: "Assessment library", d: "Hogan and other assessments: what they measure and how to use the results." },
+  { href: "/practice/face", t: "Practice partner face", d: "Try the face your coachees talk to when they rehearse a hard conversation by voice." },
   { href: "/guide", t: "Coaching guide", d: "Types of coaching, how a session flows, which questionnaire to start with." },
 ];
 

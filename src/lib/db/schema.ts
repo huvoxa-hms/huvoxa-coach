@@ -937,3 +937,31 @@ export const resourceAudience = pgTable("resource_audience", {
   viewedAt: timestamp("viewed_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("resource_audience_unique").on(t.resourceId, t.coacheeId)]);
+
+/**
+ * A voice rehearsal: the coachee practises a conversation with a fictional AI persona the coach set up.
+ * No audio and no transcript is stored. The only text kept is the short summary the coachee chose to share.
+ * status: offered -> consented -> started -> ended, or declined / cancelled.
+ */
+export const rehearsals = pgTable("rehearsals", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  /** A made-up first name. Never a real person. */
+  personaName: text("persona_name").notNull(),
+  /** What the persona is like and what the situation is. Written by the coach, fictional and without real names. */
+  scenario: text("scenario").notNull(),
+  mood: text("mood").notNull().default("neutral"),
+  voice: text("voice").notNull().default("marin"),
+  maxMinutes: integer("max_minutes").notNull().default(10),
+  status: text("status").notNull().default("offered"),
+  consentAt: timestamp("consent_at", { withTimezone: true }),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  endedAt: timestamp("ended_at", { withTimezone: true }),
+  seconds: integer("seconds"),
+  /** The coachee's short summary, encrypted. Only set when they chose to share it with the coach. */
+  summaryEnc: text("summary_enc"),
+  summarySharedAt: timestamp("summary_shared_at", { withTimezone: true }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("rehearsals_coachee_idx").on(t.coacheeId)]);

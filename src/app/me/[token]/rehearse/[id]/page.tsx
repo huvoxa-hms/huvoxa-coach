@@ -1,0 +1,48 @@
+import Link from "next/link";
+import { getDb } from "@/lib/db";
+import { rehearsalForToken } from "@/lib/rehearsal/service";
+import RehearsalRoom from "@/components/RehearsalRoom";
+import { consentRehearsalAction, declineRehearsalAction, finishRehearsalAction } from "@/app/actions/rehearsal";
+
+export const metadata = { title: "Practice conversation", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+export default async function Page({ params, searchParams }: { params: Promise<{ token: string; id: string }>; searchParams: Promise<{ error?: string }> }) {
+  const { token, id } = await params;
+  const { error } = await searchParams;
+  const found = await rehearsalForToken(getDb(), token, id).catch(() => null);
+  if (!found) return <main className="shell" style={{ maxWidth: 560, margin: "40px auto", padding: 16 }}><div className="panel"><h1>Link not valid</h1><p>Ask your coach for a new link.</p></div></main>;
+  const { r } = found;
+  const open = r.expiresAt > new Date();
+  return (
+    <main style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 60px" }}>
+      <p><Link href={`/me/${token}`}>← My coaching</Link></p>
+      {error ? <div className="alert" role="alert">{error}</div> : null}
+      {r.status === "offered" && open ? (
+        <div className="panel">
+          <span className="eyebrow">Practice conversation</span>
+          <h1 style={{ marginTop: 4 }}>Practise with {r.personaName}</h1>
+          <p>Your coach set up a safe space to rehearse a conversation by voice. {r.personaName} is a made-up person played by an AI.</p>
+          <p><b>The situation:</b> {r.scenario}</p>
+          <h3>Before you start</h3>
+          <ul>
+            <li>You talk out loud and the AI answers out loud. About {r.maxMinutes} minutes at most.</li>
+            <li>Nothing is recorded by us and no transcript is kept.</li>
+            <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies. OpenAI&apos;s own terms apply to what it handles.</li>
+            <li>Use made-up names. Do not share anything confidential about real people.</li>
+            <li>At the end you get a short summary. It stays private unless you choose to share it with your coach.</li>
+            <li>If something serious comes up, stop and talk to your coach.</li>
+          </ul>
+          <div className="row" style={{ gap: 8 }}>
+            <form action={consentRehearsalAction.bind(null, token, id)}><button className="btn">I understand, continue</button></form>
+            <form action={declineRehearsalAction.bind(null, token, id)}><button className="btn ghost">No thanks</button></form>
+          </div>
+        </div>
+      ) : r.status === "consented" && open ? (
+        <RehearsalRoom token={token} id={id} persona={r.personaName} mood={r.mood} finish={finishRehearsalAction.bind(null, token, id)} />
+      ) : (
+        <div className="panel"><h1>This practice is closed</h1><p>{r.status === "started" ? "It was started and has ended or been interrupted. Ask your coach to set up a new one." : r.status === "ended" ? "You have already done this one." : "It is no longer open. Ask your coach if you would like another."}</p><Link className="btn" href={`/me/${token}`}>Back</Link></div>
+      )}
+    </main>
+  );
+}

@@ -31,6 +31,8 @@ import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
+import { rehearsalsForCoach, MOODS, VOICES } from "@/lib/rehearsal/service";
+import { offerRehearsalAction, cancelRehearsalAction } from "@/app/actions/rehearsal";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
@@ -38,9 +40,9 @@ import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAc
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; found?: string; done?: string; booked?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; found?: string; done?: string; booked?: string; rehearsal?: string }> }) {
   const { id } = await params;
-  const { error, link, app, sponsor, emailed, tab: tabParam, found, done, booked } = await searchParams;
+  const { error, link, app, sponsor, emailed, tab: tabParam, found, done, booked, rehearsal } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -51,6 +53,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
+  const rehearsalList = await rehearsalsForCoach(db, getCipher(), actor, id);
   const advice = await listAdvice(db, getCipher(), actor, id);
   const allAssessments = [...listAssessments(), ...(await listCustom(db, actor.userId))];
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
@@ -272,6 +275,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "connect" ? (
         <>
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h2>Practice conversation (voice)</h2>
+        <p className="lead">Let your coachee rehearse a hard conversation out loud with a made-up AI person, between sessions. They see the situation and agree first on their own phone. Nothing is recorded.</p>
+        {rehearsal === "offered" ? <div className="alert" style={{ marginBottom: 12 }}>Offered. The coachee will see it on their app home screen.</div> : null}
+        <form action={offerRehearsalAction.bind(null, id)}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <label className="f">Made-up first name<input name="persona" placeholder="Sam" required maxLength={25} style={{ width: 140 }} /></label>
+            <label className="f">Mood<select name="mood" defaultValue="neutral">{MOODS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+            <label className="f">Voice<select name="voice" defaultValue="marin">{VOICES.map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+            <label className="f">Minutes<input name="minutes" type="number" min={3} max={15} defaultValue={10} style={{ width: 80 }} /></label>
+          </div>
+          <label className="f">The situation (fictional, no real names)<textarea name="scenario" rows={3} maxLength={700} required placeholder="A team lead who has just been told their project is being cut and feels it was unfair. You are telling them." /></label>
+          <button className="btn">Offer the practice</button>
+        </form>
+        {rehearsalList.length ? <><h3>Practice so far</h3><ul className="clean">{rehearsalList.map((r) => <li key={r.id}><span className="pill">{r.status}</span> {r.personaName}, {r.mood}{r.seconds ? ` · ${Math.round(r.seconds / 60)} min` : ""}{r.summary ? <div className="note" style={{ whiteSpace: "pre-wrap" }}>Shared summary: {r.summary}</div> : r.status === "ended" ? <div className="note">The coachee kept the summary private.</div> : null}{r.status === "offered" || r.status === "consented" ? <form action={cancelRehearsalAction.bind(null, id, r.id)} style={{ display: "inline" }}> <button className="btn ghost">Cancel</button></form> : null}</li>)}</ul></> : null}
+      </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <h2>Coachee consent link</h2>
         <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>

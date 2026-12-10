@@ -1,6 +1,7 @@
 import InstallGuide from "@/components/InstallGuide";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
 import { nextSessionForCoachee } from "@/lib/schedule/service";
+import { openRehearsal } from "@/lib/rehearsal/service";
 import { respondSponsorRequestAction, stopSponsorSharingAction } from "@/app/actions/phase2";
 import Avatar from "@/components/Avatar";
 import PhotoPicker from "@/components/PhotoPicker";
@@ -48,6 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
   const nextSession = await nextSessionForCoachee(getDb(), token).catch(() => null);
+  const rehearsalOffer = await openRehearsal(getDb(), token).catch(() => null);
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
@@ -88,6 +90,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "home" ? (
         <>
+      {rehearsalOffer ? (
+        <div className="panel"><span className="eyebrow">Practice conversation</span><h2 style={{ margin: "4px 0" }}>Rehearse with {rehearsalOffer.personaName}</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>Your coach set up a safe space to practise a hard conversation out loud. About {rehearsalOffer.maxMinutes} minutes.</p>
+          <Link className="btn" href={`/me/${token}/rehearse/${rehearsalOffer.id}`}>Open</Link></div>
+      ) : null}
       {nextSession ? (
         <div className="panel"><span className="eyebrow">Next session</span><h2 style={{ margin: "4px 0" }}>{nextSession.startsAt.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: nextSession.timezone })}</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>{nextSession.minutes} minutes{nextSession.place ? ` · ${nextSession.place}` : ""} · times shown in {nextSession.timezone.replace("_", " ")}</p>

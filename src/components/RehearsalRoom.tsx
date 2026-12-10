@@ -1,0 +1,163 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import MatrixFace, { type FaceLive } from "./MatrixFace";
+
+/**
+ * The live practice screen. The phone talks straight to OpenAI over WebRTC using a short-lived key from our server.
+ * Audio never passes through our server and nothing is recorded. The face is driven by the loudness of the two voices.
+ */
+type Phase = "ready" | "connecting" | "live" | "wrapping" | "review" | "done" | "error";
+
+function levelOf(an: AnalyserNode, buf: Uint8Array<ArrayBuffer>): number {
+  an.getByteTimeDomainData(buf);
+  let s = 0;
+  for (let i = 0; i < buf.length; i++) { const v = (buf[i]! - 128) / 128; s += v * v; }
+  return Math.sqrt(s / buf.length);
+}
+
+const SUMMARY_ASK =
+  "Step out of the role now. In four short lines, written about 'the practitioner' (never use any names), say what they did well, what looked hard, and one thing to try next time. Plain text only.";
+
+export default function RehearsalRoom({ token, id, persona, mood, finish }: {
+  token: string; id: string; persona: string; mood: string;
+  finish: (seconds: number, summary: string, share: boolean) => Promise<{ error?: string }>;
+}) {
+  const live = useRef<FaceLive>({ mode: "idle", level: 0 });
+  const [phase, setPhase] = useState<Phase>("ready");
+  const [err, setErr] = useState("");
+  const [left, setLeft] = useState(0);
+  const [summary, setSummary] = useState("");
+  const [share, setShare] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const r = useRef<{ pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false });
+
+  function cleanup() {
+    const s = r.current;
+    if (s.tick) window.clearInterval(s.tick);
+    s.dc?.close(); s.pc?.close(); s.mic?.getTracks().forEach((t) => t.stop()); void s.ctx?.close();
+    live.current = { mode: "idle", level: 0 };
+  }
+  useEffect(() => () => cleanup(), []);
+
+  async function start() {
+    setErr(""); setPhase("connecting");
+    const s = r.current;
+    try {
+      s.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).catch(() => { throw new Error("The microphone is blocked. Allow it in your browser settings and try again."); });
+      const res = await fetch(`/api/me/${token}/rehearsal/${id}/start`, { method: "POST" });
+      const j = (await res.json()) as { secret?: string; model?: string; maxSeconds?: number; error?: string };
+      if (!res.ok || !j.secret) throw new Error(j.error ?? "Could not start");
+      s.max = j.maxSeconds ?? 600;
+
+      const ctx = new AudioContext(); s.ctx = ctx;
+      const micAn = ctx.createAnalyser(); micAn.fftSize = 1024; ctx.createMediaStreamSource(s.mic).connect(micAn); s.micAn = micAn;
+      const pc = new RTCPeerConnection(); s.pc = pc;
+      const audio = new Audio(); audio.autoplay = true;
+      pc.ontrack = (e) => {
+        audio.srcObject = e.streams[0]!;
+        const outAn = ctx.createAnalyser(); outAn.fftSize = 1024; ctx.createMediaStreamSource(e.streams[0]!).connect(outAn); s.outAn = outAn;
+      };
+      s.mic.getTracks().forEach((t) => pc.addTrack(t, s.mic!));
+      const dc = pc.createDataChannel("oai-events"); s.dc = dc;
+      dc.onmessage = (m) => onEvent(m.data as string);
+      dc.onopen = () => { s.started = Date.now(); setPhase("live"); begin(); };
+      const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
+      const ans = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${j.secret}`, "Content-Type": "application/sdp" } });
+      if (!ans.ok) throw new Error("The voice service could not connect. Try again in a moment.");
+      await pc.setRemoteDescription({ type: "answer", sdp: await ans.text() });
+    } catch (e) {
+      cleanup(); setErr(e instanceof Error ? e.message : "Could not start"); setPhase("error");
+    }
+  }
+
+  function begin() {
+    const s = r.current;
+    const mb = new Uint8Array(new ArrayBuffer(1024)), ob = new Uint8Array(new ArrayBuffer(1024));
+    s.tick = window.setInterval(() => {
+      const mic = s.micAn ? levelOf(s.micAn, mb) : 0, out = s.outAn ? levelOf(s.outAn, ob) : 0;
+      if (out > 0.015) live.current = { mode: "speaking", level: out };
+      else if (s.waiting) live.current = { mode: "thinking", level: 0 };
+      else if (s.userTalking && mic > 0.02) live.current = { mode: "listening", level: mic };
+      else live.current = { mode: "idle", level: 0 };
+      const elapsed = Math.round((Date.now() - s.started) / 1000);
+      setLeft(Math.max(0, s.max - elapsed));
+      if (elapsed >= s.max && !s.ended) void stop();
+    }, 60);
+  }
+
+  function onEvent(raw: string) {
+    const s = r.current;
+    let e: { type?: string; text?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[] } };
+    try { e = JSON.parse(raw); } catch { return; }
+    switch (e.type) {
+      case "input_audio_buffer.speech_started": s.userTalking = true; s.waiting = false; break;
+      case "input_audio_buffer.speech_stopped": s.userTalking = false; s.waiting = !s.ended; break;
+      case "response.created": s.waiting = !s.ended; break;
+      case "output_audio_buffer.started": s.waiting = false; break;
+      case "response.output_text.done": case "response.text.done": if (s.summaryResolve && e.text) { s.summaryResolve(e.text); s.summaryResolve = undefined; } break;
+      case "response.done": {
+        s.waiting = false;
+        if (s.summaryResolve) {
+          const t = (e.response?.output ?? []).flatMap((o) => o.content ?? []).map((c) => c.text ?? "").join(" ").trim();
+          if (t) { s.summaryResolve(t); s.summaryResolve = undefined; }
+        }
+        break;
+      }
+    }
+  }
+
+  async function stop() {
+    const s = r.current;
+    if (s.ended) return;
+    s.ended = true; setPhase("wrapping");
+    live.current = { mode: "thinking", level: 0 };
+    const seconds = Math.round((Date.now() - s.started) / 1000);
+    s.mic?.getTracks().forEach((t) => (t.enabled = false));
+    let text = "";
+    if (seconds >= 30 && s.dc?.readyState === "open") {
+      text = await new Promise<string>((resolve) => {
+        s.summaryResolve = resolve;
+        window.setTimeout(() => resolve(""), 12000);
+        s.dc!.send(JSON.stringify({ type: "response.create", response: { output_modalities: ["text"], instructions: SUMMARY_ASK } }));
+      });
+    }
+    cleanup();
+    s.started = s.started || Date.now();
+    setSummary(text.trim()); setLeft(seconds); setPhase("review");
+  }
+
+  async function save() {
+    setSaving(true);
+    const res = await finish(left, summary, share);
+    setSaving(false);
+    if (res.error) { setErr(res.error); return; }
+    setPhase("done");
+  }
+
+  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  return (
+    <div>
+      <div style={{ background: "#060913", borderRadius: 20, border: "1px solid var(--line)", aspectRatio: "4 / 5", maxHeight: "58vh", margin: "0 auto", overflow: "hidden", position: "relative" }}>
+        <MatrixFace live={live} mood={mood} label={`${persona}, a practice partner`} />
+        {phase === "live" ? <div style={{ position: "absolute", top: 10, insetInlineEnd: 12, fontFamily: "var(--f-mono)", fontSize: 13, color: left <= 60 ? "var(--warn)" : "#9fb0c0" }} aria-live="off">{mm}</div> : null}
+      </div>
+      <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{persona} · practice partner (AI)</p>
+      {phase === "ready" ? <div style={{ textAlign: "center", marginTop: 12 }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Allow the microphone when asked. Say hello when you are ready.</p></div> : null}
+      {phase === "connecting" ? <p className="note" style={{ textAlign: "center" }}>Connecting…</p> : null}
+      {phase === "live" ? <div style={{ textAlign: "center", marginTop: 12 }}><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
+      {phase === "wrapping" ? <p className="note" style={{ textAlign: "center" }}>Finishing up…</p> : null}
+      {phase === "review" ? (
+        <div className="panel" style={{ marginTop: 14 }}>
+          <h2>How did it go?</h2>
+          <p className="note">Nothing was recorded. Below is a short summary the practice partner wrote about you, with no names. Edit it or clear it. It stays private unless you tick the box.</p>
+          <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={6} maxLength={1200} placeholder="A few lines about what you practised (optional)" style={{ width: "100%" }} />
+          <label className="row" style={{ gap: 8, margin: "10px 0" }}><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Share this with my coach</label>
+          {err ? <p role="alert" style={{ color: "var(--bad)" }}>{err}</p> : null}
+          <button className="btn" onClick={save} disabled={saving}>{saving ? "Saving…" : "Done"}</button>
+        </div>
+      ) : null}
+      {phase === "done" ? <div className="panel" style={{ marginTop: 14 }}><h2>Well done</h2><p>Practice saved. {share ? "Your coach will see the summary." : "Only you can see it."}</p><a className="btn" href={`/me/${token}`}>Back to my coaching</a></div> : null}
+      {phase === "error" ? <div className="panel" style={{ marginTop: 14 }}><p role="alert" style={{ color: "var(--bad)", margin: 0 }}>{err}</p><p className="note">If the practice already started, ask your coach to set up a new one.</p><a className="btn ghost" href={`/me/${token}`}>Back</a></div> : null}
+    </div>
+  );
+}
