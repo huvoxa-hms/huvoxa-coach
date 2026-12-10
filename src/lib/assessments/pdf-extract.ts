@@ -28,7 +28,7 @@ export function extractScalesFromText(text: string, plugin: AssessmentPlugin): E
       const re = new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b[^0-9]{0,40}?(\\d{1,3})(?![0-9])`, "gi");
       for (const m of flat.matchAll(re)) {
         const n = Number(m[1]);
-        if (Number.isInteger(n) && n >= 0 && n <= 100) { value = n; break; }
+        if (Number.isInteger(n) && n >= s.min && n <= s.max) { value = n; break; }
       }
       if (value != null) break;
     }

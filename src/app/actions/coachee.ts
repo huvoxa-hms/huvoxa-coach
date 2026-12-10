@@ -9,7 +9,7 @@ import { requireCoach, requireUser } from "@/lib/auth/session";
 import { requireOwnCoachee } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { addVaultEntity } from "@/lib/privacy/vault";
-import { confirmLicence, importAssessment } from "@/lib/assessments/import";
+import { importAssessment } from "@/lib/assessments/import";
 import { resolveAssessment } from "@/lib/library/assessments";
 import { extractScalesFromText, pdfToText } from "@/lib/assessments/pdf-extract";
 import { getStorage } from "@/lib/pipeline/byo-storage";
@@ -131,22 +131,6 @@ export async function readPdfAction(_prev: PdfRead, f: FormData): Promise<PdfRea
   }
 }
 
-export async function importAssessmentAction(coacheeId: string, f: FormData) {
-  const { actor } = await requireCoach();
-  try {
-    await requireOwnCoachee(db(), actor, coacheeId);
-    const assessmentId = str(f, "assessment");
-    if (f.get("licence") === "on") await confirmLicence(db(), actor.userId, assessmentId);
-    const file = f.get("file");
-    const content = file instanceof File && file.size > 0 ? await file.text() : str(f, "pasted");
-    if (!content) throw new Error("Choose a results file or paste the results");
-    await importAssessment(db(), actor.userId, coacheeId, assessmentId, content);
-  } catch (e) {
-    return fail(`/coachees/${coacheeId}?tab=insights`, e);
-  }
-  redirect(`/coachees/${coacheeId}?tab=insights`);
-}
-
 export async function createSessionAction(coacheeId: string) {
   const { actor } = await requireCoach();
   let id: string;
@@ -232,12 +216,11 @@ export async function confirmPdfImportAction(coacheeId: string, f: FormData) {
     const assessmentId = str(f, "assessment");
     const plugin = await resolveAssessment(db(), actor.userId, assessmentId);
     if (!plugin) throw new Error("Unknown assessment");
-    if (f.get("licence") === "on") await confirmLicence(db(), actor.userId, assessmentId);
     const lines = plugin.scales.map((s) => `${s.name},${str(f, `s_${s.id}`)}`).filter((l) => !l.endsWith(","));
     if (!lines.length) throw new Error("No scores to save");
-    await importAssessment(db(), actor.userId, coacheeId, assessmentId, "scale,score\n" + lines.join("\n"));
+    await importAssessment(db(), actor.userId, coacheeId, assessmentId, "scale,score\n" + lines.join("\n"), str(f, "label"));
   } catch (e) {
-    return fail(`/coachees/${coacheeId}`, e);
+    return fail(`/coachees/${coacheeId}?tab=insights`, e);
   }
-  redirect(`/coachees/${coacheeId}`);
+  redirect(`/coachees/${coacheeId}?tab=insights#results`);
 }

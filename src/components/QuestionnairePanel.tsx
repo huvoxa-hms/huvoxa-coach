@@ -78,25 +78,12 @@ function Result({ r, all, coacheeId }: { r: CompletedResponse; all: CompletedRes
   );
 }
 
+/** Completed questionnaire results only. Sending a questionnaire now lives in the Insights hub cards. */
 export default function QuestionnairePanel({ coacheeId, data }: { coacheeId: string; data: { open: { id: string; questionnaireId: string }[]; done: CompletedResponse[] } }) {
   return (
-    <div className="panel" id="questionnaires">
-      <h2>Questionnaires</h2>
-      <p className="lead">Each questionnaire below says what it measures, what the result looks like and what to do with it. Start with the needs analysis. Results appear underneath as charts, with conversation starters and suggested activities you can give to the coachee in one click.</p>
-      <div className="grid" style={{ margin: "14px 0" }}>
-        {QUESTIONNAIRES.map((q) => { const g = guideFor(q.id); return (
-          <div key={q.id} className="card">
-            <div className="row" style={{ justifyContent: "space-between" }}><h3>{q.name}</h3><span className="note">~{q.minutes} min</span></div>
-            <p className="note" style={{ margin: "2px 0 8px" }}>{g?.when ?? q.short}</p>
-            <details><summary className="note">What it measures and how to use it</summary>
-              {g ? <div style={{ fontSize: 14, marginTop: 6 }}><p><b>Measures:</b> {g.measures}</p><p><b>Result looks like:</b> {g.looks}</p><p><b>Use it to:</b> {g.use}</p><p><b>Links to:</b> {g.links}</p></div> : <p className="note">{q.purpose}</p>}
-            </details>
-            <form action={assignQuestionnaireAction.bind(null, coacheeId)} style={{ marginTop: 8 }}><input type="hidden" name="questionnaire" value={q.id} /><button className="btn ghost">Ask coachee to complete</button></form>
-          </div>); })}
-      </div>
-      {data.open.length ? <ul className="clean">{data.open.map((o) => <li key={o.id}>Waiting for coachee: <strong>{getQuestionnaire(o.questionnaireId)?.name}</strong> <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost">Cancel</button></form></li>)}</ul> : null}
-      {data.done.map((r) => <Result key={r.id} r={r} all={data.done} coacheeId={coacheeId} />)}
-      {!data.done.length && !data.open.length ? <p className="note">Nothing asked yet.</p> : null}
-    </div>
+    <section id="questionnaires">
+      <h2 style={{ marginTop: 22 }}>Questionnaire results</h2>
+      {data.done.length ? data.done.map((r) => <Result key={r.id} r={r} all={data.done} coacheeId={coacheeId} />) : <p className="note">No questionnaire completed yet. Send one from the cards above; the result appears here with a chart and what to do next.</p>}
+    </section>
   );
 }

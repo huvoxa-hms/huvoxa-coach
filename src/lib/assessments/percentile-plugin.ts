@@ -29,10 +29,13 @@ export function createPercentilePlugin(opts: {
   publisher: string;
   version?: string;
   scales: string[];
+  /** Score range printed in the report. Most are 0 to 100 percentiles; some (FIRO-B, TKI) use small whole numbers. */
+  min?: number;
+  max?: number;
   frameworkStatus?: FrameworkStatus;
   framework?: AssessmentPlugin["framework"];
 }): AssessmentPlugin {
-  const scales: ScaleDef[] = opts.scales.map((n) => ({ id: norm(n), name: n, min: 0, max: 100 }));
+  const scales: ScaleDef[] = opts.scales.map((n) => ({ id: norm(n), name: n, min: opts.min ?? 0, max: opts.max ?? 100 }));
   const byNorm = new Map(scales.map((s) => [s.id, s]));
 
   return {

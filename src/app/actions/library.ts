@@ -29,7 +29,7 @@ export async function toggleQuestionAction(id: string, hide: boolean) {
 }
 export async function createAssessmentAction(f: FormData) {
   const { actor } = await requireCoach();
-  try { await createCustomAssessment(db(), actor, { name: str(f, "name"), publisher: str(f, "publisher"), scales: String(f.get("scales") ?? ""), licence: f.get("licence") === "on" }); } catch (e) { return fail("/library", e); }
+  try { await createCustomAssessment(db(), actor, { name: str(f, "name"), publisher: str(f, "publisher"), scales: String(f.get("scales") ?? "") }); } catch (e) { return fail("/library", e); }
   redirect("/library?saved=1");
 }
 export async function deleteAssessmentAction(id: string) {

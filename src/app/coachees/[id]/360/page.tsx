@@ -1,11 +1,12 @@
 import Link from "next/link";
+import CopyLink from "@/components/CopyLink";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { requireOwnCoachee } from "@/lib/security/access";
 import { GROUPS, ITEM_COUNT } from "@/lib/hds360/items";
-import { latestHds, listRounds } from "@/lib/hds360/service";
+import { latestHds, listRounds, roundReport } from "@/lib/hds360/service";
 import { addRaterAction, closeRoundAction, createRoundAction, removeRaterAction } from "@/app/actions/phase2";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +21,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const hds = await latestHds(db, c.id);
   const rounds = await listRounds(db, getCipher(), actor, id);
   const base = process.env.APP_URL ?? "";
+  // Before-and-after: how others rate each derailer (1 to 5), one column per closed round.
+  const closed = rounds.filter((r) => r.status === "closed").sort((a, b) => +a.createdAt - +b.createdAt);
+  const reports = closed.length > 1 ? await Promise.all(closed.map(async (r) => ({ r, rep: await roundReport(db, getCipher(), actor, id, r.id) }))) : [];
   return (
     <Shell name={name}>
       <p className="note"><Link href={`/coachees/${id}`}>{c.label}</Link></p>
@@ -29,16 +33,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel">
         <h2>Step 1. The coachee&apos;s Hogan HDS report</h2>
         {hds ? <p>Imported {hds.importedAt.toLocaleDateString("en-GB")}. The 360 will be compared with these percentiles.</p>
-          : <p className="note">No HDS scores yet. Open the coachee page, go to Assessments, confirm your Hogan licence and import the 11 percentiles from the coachee&apos;s report. <Link href={`/coachees/${id}`}>Go to the coachee</Link>.</p>}
+          : <p className="note">No HDS scores yet. Open the coachee&apos;s Insights tab, open the Hogan HDS card and add the report (or type the 11 scores). <Link href={`/coachees/${id}`}>Go to the coachee</Link>.</p>}
       </div>
       <div className="panel">
-        <h2>Step 2. Start a 360 round</h2>
+        <h2>Step 2. Start a round</h2><p className="note">Run one round before coaching and another after, to show change. You can start as many rounds as you like.</p>
         <form action={createRoundAction.bind(null, id)} className="row">
-          <input name="title" aria-label="Round name" placeholder="e.g. HDS 360, Q1" style={{ width: 260 }} />
+          <input name="title" list="rt" aria-label="Round name" defaultValue="Before coaching" style={{ width: 260 }} /><datalist id="rt"><option value="Before coaching" /><option value="After coaching" /><option value="Six-month follow-up" /></datalist>
           <button className="btn">Start a round</button>
         </form>
         <p className="note">Needs at least {GROUPS.map((g) => `${g.min} ${g.min === 1 ? g.label.toLowerCase() : g.plural.toLowerCase()}`).join(", ")} to show each group. Smaller groups stay hidden so no one can be identified.</p>
       </div>
+      {reports.length > 1 ? (
+        <div className="panel"><h2>Before and after</h2><p className="note">How others rate the coachee on each derailer, 1 to 5. A lower number means others see it less.</p>
+          <table className="t"><thead><tr><th>Derailer</th>{reports.map(({ r }) => <th key={r.id}>{r.title}</th>)}<th>Change</th></tr></thead>
+            <tbody>{reports[0]!.rep.result.derailers.map((d, i) => { const vals = reports.map(({ rep }) => rep.result.derailers[i]?.others ?? null); const first = vals[0], last = vals[vals.length - 1]; const ch = first != null && last != null ? Math.round((last - first) * 10) / 10 : null;
+              return <tr key={d.scale}><td>{d.label}</td>{vals.map((v, j) => <td key={j}>{v ?? "–"}</td>)}<td>{ch == null ? "" : <span className={`pill ${ch < 0 ? "ok" : ch > 0 ? "warn" : ""}`}>{ch > 0 ? "+" : ""}{ch}</span>}</td></tr>; })}</tbody></table></div>
+      ) : null}
       {rounds.map((r) => (
         <div key={r.id} className="panel" id={r.id}>
           <div className="row" style={{ justifyContent: "space-between" }}>
@@ -58,11 +68,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <ul className="clean" style={{ marginTop: 10 }}>
                 {r.raters.map((x) => (
                   <li key={x.id} style={{ margin: "6px 0" }}>
-                    <span className="pill">{GROUPS.find((g) => g.id === x.group)?.label}</span> {x.label || "Rater"} {x.submitted ? <span className="pill ok">submitted</span> : <><code style={{ fontSize: 12 }}>{`${base}/r/${x.token}`}</code> <form action={removeRaterAction.bind(null, id, r.id, x.id)} style={{ display: "inline" }}><button className="btn ghost">Remove</button></form></>}
+                    <span className="pill">{GROUPS.find((g) => g.id === x.group)?.label}</span> {x.label || "Rater"} {x.submitted ? <span className="pill ok">submitted</span> : <><code style={{ fontSize: 12 }}>{`${base}/r/${x.token}`}</code> <CopyLink text={`${base}/r/${x.token}`} /> <form action={removeRaterAction.bind(null, id, r.id, x.id)} style={{ display: "inline" }}><button className="btn ghost">Remove</button></form></>}
                   </li>
                 ))}
               </ul>
-              <p className="note">Send each person their own link. Raters see only the statements, never the names of the scales.</p>
+              <p className="note"><b>How raters get their link:</b> type their email above and it is sent for you (the address is kept only to send up to a few reminders). Or press Copy link and send it yourself. Each person gets their own link. Raters see only the statements, never the names of the scales.</p>
               <form action={closeRoundAction.bind(null, id, r.id)}><button className="btn ghost">Close the round and see the report</button></form>
             </>
           ) : null}

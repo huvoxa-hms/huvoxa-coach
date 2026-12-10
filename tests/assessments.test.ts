@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb, makeCoach, makeCoachee, testCipher } from "./helpers";
 import { hoganHds, interpret, highlights } from "@/lib/assessments/registry";
-import { ImportInvalid, LicenceRequired, confirmLicence, importAssessment } from "@/lib/assessments/import";
+import { ImportInvalid, importAssessment } from "@/lib/assessments/import";
 
 const long = `scale,score
 Excitable,34
@@ -57,23 +57,33 @@ describe("assessment plug-ins", () => {
   });
 });
 
-describe("licence gate (coaches without the licence have no access)", () => {
-  it("blocks import until the coach confirms the licence", async () => {
+describe("import (no licence prompts; the same tool can be imported many times)", () => {
+  it("imports straight away and keeps every round with its label", async () => {
     const db = await createTestDb();
     const cipher = testCipher();
     const { id } = await makeCoach(db);
     const coacheeId = await makeCoachee(db, cipher, id);
-    await expect(importAssessment(db, id, coacheeId, "hogan-hds", long)).rejects.toThrow(LicenceRequired);
-    await confirmLicence(db, id, "hogan-hds");
-    const row = await importAssessment(db, id, coacheeId, "hogan-hds", long);
+    const row = await importAssessment(db, id, coacheeId, "hogan-hds", long, "Before coaching");
     expect(row.scores.diligent).toBe(88);
+    const again = await importAssessment(db, id, coacheeId, "hogan-hds", long, "After coaching");
+    expect(again.id).not.toBe(row.id);
+    expect(again.label).toBe("After coaching");
   });
   it("stores nothing when validation fails", async () => {
     const db = await createTestDb();
     const cipher = testCipher();
     const { id } = await makeCoach(db);
     const coacheeId = await makeCoachee(db, cipher, id);
-    await confirmLicence(db, id, "hogan-hds");
     await expect(importAssessment(db, id, coacheeId, "hogan-hds", "scale,score\nExcitable,10")).rejects.toThrow(ImportInvalid);
+  });
+});
+
+describe("catalogue", () => {
+  it("registers every assessment with a usable plugin and an example", async () => {
+    const { CATALOGUE } = await import("@/lib/assessments/catalogue");
+    const { getAssessment } = await import("@/lib/assessments/registry");
+    const tools = CATALOGUE.filter((c) => c.kind === "assessment");
+    expect(tools.length).toBeGreaterThan(15);
+    for (const t of tools) { expect(getAssessment(t.id)?.scales.length).toBe(t.scales!.length); expect(t.example.rows.length).toBeGreaterThan(0); }
   });
 });

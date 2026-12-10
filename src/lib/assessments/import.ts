@@ -41,11 +41,10 @@ export async function hasLicence(db: Db, coachId: string, assessmentId: string):
   return !!row;
 }
 
-/** Coaches without the licence have no access to the assessment or its data. Scores arrive as data, then are validated. */
-export async function importAssessment(db: Db, coachId: string, coacheeId: string, assessmentId: string, content: string) {
+/** Scores arrive as data, then are validated. Whether the coach may use a tool is between the coach and its publisher. */
+export async function importAssessment(db: Db, coachId: string, coacheeId: string, assessmentId: string, content: string, label?: string) {
   const plugin = await resolveAssessment(db, coachId, assessmentId);
   if (!plugin) throw new ImportInvalid([`Unknown assessment "${assessmentId}"`]);
-  if (!(await hasLicence(db, coachId, assessmentId))) throw new LicenceRequired(assessmentId);
 
   const parsed = plugin.parseImport(content);
   const check = plugin.validate(parsed.scores);
@@ -56,7 +55,7 @@ export async function importAssessment(db: Db, coachId: string, coacheeId: strin
     .insert(assessmentResults)
     .values({
       coacheeId, assessmentId, pluginVersion: plugin.version, importedBy: coachId,
-      sourceHash: sha256Hex(content), scores: parsed.scores, validation: { ok: true, issues: [] },
+      sourceHash: sha256Hex(content + (label ?? "") + Date.now()), label: label?.trim().slice(0, 60) || null, scores: parsed.scores, validation: { ok: true, issues: [] },
     })
     .returning();
   await audit(db, { actorId: coachId, action: "assessment.imported", entity: "assessment_result", entityId: row!.id, coacheeId });

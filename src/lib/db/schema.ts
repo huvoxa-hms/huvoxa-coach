@@ -218,6 +218,8 @@ export const assessmentResults = pgTable("assessment_results", {
   pluginVersion: text("plugin_version").notNull(),
   importedBy: text("imported_by").notNull().references(() => user.id),
   sourceHash: text("source_hash").notNull(),
+  /** Which round this is: "Before coaching", "After coaching", or anything the coach types. The same tool can be done many times. */
+  label: text("label"),
   scores: jsonb("scores").$type<Record<string, number>>().notNull(),
   validation: jsonb("validation").$type<{ ok: boolean; issues: string[] }>().notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),

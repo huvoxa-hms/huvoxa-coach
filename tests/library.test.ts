@@ -51,10 +51,9 @@ describe("question library", () => {
 
 describe("custom assessments", () => {
   const input = { name: "Team Styles", publisher: "Me", scales: "Driver, Analyst\nSupporter", licence: true };
-  it("requires the licence statement", async () => {
+  it("needs at least two scales", async () => {
     const db = await createTestDb();
     const a = await makeCoach(db);
-    await expect(createCustomAssessment(db, a.actor, { ...input, licence: false })).rejects.toThrow(/licensed/);
     await expect(createCustomAssessment(db, a.actor, { ...input, scales: "Only one" })).rejects.toThrow(/scales/);
   });
   it("imports raw scores and gives no interpretation", async () => {

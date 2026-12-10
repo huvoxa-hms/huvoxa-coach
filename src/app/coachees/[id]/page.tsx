@@ -1,4 +1,3 @@
-import { PdfImport } from "@/components/PdfImport";
 import { threadForCoach } from "@/lib/messages/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
 import { removeContactAction, saveContactAction, sendCoachMessageAction } from "@/app/actions/messages";
@@ -14,13 +13,13 @@ import { reviewCoacheeAction, findResourcesAction, decideSuggestionAction, dismi
 import { requireOwnCoachee } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
-import { highlights, listAssessments } from "@/lib/assessments/registry";
+import { listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
-import { hasLicence } from "@/lib/assessments/import";
 import ProgressPanel from "@/components/ProgressPanel";
 import { activitiesForCoach, listGoalRatings } from "@/lib/progress/service";
 import { listRounds } from "@/lib/hds360/service";
 import { commitments as commitmentsTable } from "@/lib/db/schema";
+import InsightsHub from "@/components/InsightsHub";
 import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
@@ -28,7 +27,7 @@ import { listAdvice } from "@/lib/phase2/between";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
-import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +43,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
   const advice = await listAdvice(db, getCipher(), actor, id);
-  const licensed = new Map<string, boolean>();
   const allAssessments = [...listAssessments(), ...(await listCustom(db, actor.userId))];
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
-  for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
+  const customOnes = await listCustom(db, actor.userId);
 
   const models = await listModels(db, actor.userId);
   const thread = await threadForCoach(db, getCipher(), actor, id);
@@ -183,35 +181,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "insights" ? (
         <>
           <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
+      <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
       <QuestionnairePanel coacheeId={id} data={qdata} />
-      <div className="panel">
-        <h2>Assessments</h2>
-        {results.map((r) => {
-          const p = resolved.get(r.assessmentId);
-          return (
-            <div key={r.id} className="card" style={{ marginBottom: 8 }}>
-              <h3>{p?.name ?? r.assessmentId}</h3>
-              {p ? (
-                <>
-                  <p className="note" style={{ margin: "4px 0" }}>Scores only until the interpretation framework is approved.</p>
-                  <ul className="clean">{highlights(p, r.scores).slice(0, 4).map((h) => <li key={h.scaleId}>{h.scaleName}: {h.score} <span className={`pill ${h.band === "high" ? "warn" : ""}`}>{h.band}</span></li>)}</ul>
-                </>
-              ) : null}
-            </div>
-          );
-        })}
-        <h3>Import from a report PDF</h3>
-        <PdfImport coacheeId={id} assessments={allAssessments.map((a) => ({ id: a.id, name: a.name }))} allLicensed={allAssessments.every((a) => licensed.get(a.id))} />
-        <h3 style={{ marginTop: 20 }}>Or type or paste the scores</h3>
-        <form action={importAssessmentAction.bind(null, id)} encType="multipart/form-data">
-          <label className="f" htmlFor="assessment">Assessment</label>
-          <select id="assessment" name="assessment">{allAssessments.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <label className="f"><input type="checkbox" name="licence" /> I hold the licence or certification to use this assessment{allAssessments.every((a) => licensed.get(a.id)) ? " (already confirmed)" : ""}.</label>
-          <label className="f" htmlFor="file">Or a results file (CSV)</label><input id="file" name="file" type="file" accept=".csv,text/csv" />
-          <label className="f" htmlFor="pasted">Or paste the results</label><textarea id="pasted" name="pasted" placeholder={"scale,score\nExcitable,34\n..."} />
-          <div className="row" style={{ marginTop: 12 }}><button className="btn">Import</button></div>
-        </form>
-      </div>
         </>
       ) : null}
 

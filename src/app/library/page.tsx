@@ -66,7 +66,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <label className="f" htmlFor="name">Name</label><input id="name" name="name" required />
           <label className="f" htmlFor="publisher">Publisher</label><input id="publisher" name="publisher" />
           <label className="f" htmlFor="scales">Scales (commas or new lines)</label><textarea id="scales" name="scales" required />
-          <label className="f"><input type="checkbox" name="licence" /> I am licensed and accredited to use this assessment.</label>
           <button className="btn" type="submit">Add assessment</button>
         </form>
         {custom.length > 0 ? (

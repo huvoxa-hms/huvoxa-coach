@@ -89,15 +89,15 @@ export function Lines({ labels, series, max = 100, height = 190, unit = "" }: { 
 }
 
 /** Horizontal 0..100 bars with a faint middle band, for the working-style type questionnaires. */
-export function ScaleBars({ rows }: { rows: { label: string; score: number; low: string; high: string }[] }) {
+export function ScaleBars({ rows, max = 100 }: { rows: { label: string; score: number; low: string; high: string }[]; max?: number }) {
   return (
     <div>
       {rows.map((r) => (
-        <div key={r.label} style={{ margin: "10px 0" }} role="img" aria-label={`${r.label}: ${r.score} out of 100`}>
+        <div key={r.label} style={{ margin: "10px 0" }} role="img" aria-label={`${r.label}: ${r.score} out of ${max}`}>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><strong>{r.label}</strong><span className="note">{r.score}</span></div>
           <div style={{ position: "relative", height: 10, background: "var(--soft)", borderRadius: 5, marginTop: 4 }}>
             <span style={{ position: "absolute", left: "40%", width: "20%", top: 0, bottom: 0, background: LINE, opacity: 0.6 }} />
-            <span style={{ position: "absolute", top: -3, left: `calc(${r.score}% - 8px)`, width: 16, height: 16, borderRadius: 8, background: INK }} />
+            <span style={{ position: "absolute", top: -3, left: `calc(${Math.min(100, Math.max(0, (r.score / max) * 100))}% - 8px)`, width: 16, height: 16, borderRadius: 8, background: INK }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: MUTE, marginTop: 3 }}><span>{r.low}</span><span style={{ textAlign: "right" }}>{r.high}</span></div>
         </div>

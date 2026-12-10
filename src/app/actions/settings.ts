@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { coachProfiles } from "@/lib/db/schema";
 import { requireCoach } from "@/lib/auth/session";
 import { isSupportedModel } from "@/lib/ai/models";
-import { confirmLicence } from "@/lib/assessments/import";
 import { getAssessment } from "@/lib/assessments/registry";
 import { TERMS_VERSION } from "@/lib/ai/provider-terms";
 import { getCipher, last4 } from "@/lib/security/crypto";
@@ -35,19 +34,6 @@ export async function saveAiSettings(f: FormData) {
     }
     await db().update(coachProfiles).set(patch).where(eq(coachProfiles.userId, actor.userId));
     await audit(db(), { actorId: actor.userId, action: "settings.ai", entity: "coach_profile", entityId: actor.userId, meta: { mode, model, keyChanged: !!key, termsVersion: mode === "byok" ? TERMS_VERSION : null } });
-  } catch (e) {
-    return fail("/settings", e);
-  }
-  redirect("/settings?saved=1");
-}
-
-export async function confirmLicenceAction(f: FormData) {
-  const { actor } = await requireCoach();
-  try {
-    const id = str(f, "assessment");
-    if (!getAssessment(id)) throw new Error("Unknown assessment");
-    if (f.get("licence") !== "on") throw new Error("Tick the box to confirm you hold the licence");
-    await confirmLicence(db(), actor.userId, id);
   } catch (e) {
     return fail("/settings", e);
   }

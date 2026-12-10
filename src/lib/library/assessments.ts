@@ -33,9 +33,8 @@ export async function listCustom(db: Db, coachId: string) {
   return (await db.select().from(customAssessments).where(eq(customAssessments.coachId, coachId)).orderBy(desc(customAssessments.createdAt))).map(pluginFromRow);
 }
 
-export async function createCustomAssessment(db: Db, actor: Actor, input: { name: string; publisher: string; scales: string; licence: boolean }) {
+export async function createCustomAssessment(db: Db, actor: Actor, input: { name: string; publisher: string; scales: string; licence?: boolean }) {
   if (actor.role !== "coach") throw new Error("Only coaches can add assessments");
-  if (!input.licence) throw new Error("Confirm that you are licensed and accredited to use this assessment. Without that you cannot add it.");
   const name = input.name.trim();
   if (name.length < 2 || name.length > 100) throw new Error("Give the assessment a name");
   const scales = [...new Set(input.scales.split(/[\n,;]/).map((s) => s.trim()).filter(Boolean))];

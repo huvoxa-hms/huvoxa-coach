@@ -1,3 +1,4 @@
+import { CATALOGUE } from "./catalogue";
 import { createPercentilePlugin } from "./percentile-plugin";
 import type { AssessmentPlugin, Interpretation, Statement } from "./types";
 
@@ -36,6 +37,11 @@ export const listAssessments = () => [...registry.values()];
 registerAssessment(hoganHds);
 registerAssessment(hoganMvpi);
 registerAssessment(hoganHpi);
+// The rest of the catalogue: any tool whose report gives one number per scale.
+for (const c of CATALOGUE) {
+  if (c.kind !== "assessment" || !c.scales || registry.has(c.id)) continue;
+  registerAssessment(createPercentilePlugin({ id: c.id, name: c.name, publisher: c.by, scales: c.scales, min: c.min, max: c.max }));
+}
 
 /** "No evidence = no interpretation": the app explains only what an approved framework says. */
 export function interpret(plugin: AssessmentPlugin, scores: Record<string, number>): Interpretation {

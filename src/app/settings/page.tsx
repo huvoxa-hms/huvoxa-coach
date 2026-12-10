@@ -6,9 +6,8 @@ import { coachProfiles } from "@/lib/db/schema";
 import { DEFAULT_MODEL, SUPPORTED_MODELS } from "@/lib/ai/models";
 import { PROVIDER_CHECKLIST, providerStatus } from "@/lib/ai/provider-terms";
 import { isAdminEmail } from "@/lib/admin/admin";
-import { hasLicence } from "@/lib/assessments/import";
 import { listAssessments } from "@/lib/assessments/registry";
-import { confirmLicenceAction, saveAiSettings } from "@/app/actions/settings";
+import { saveAiSettings } from "@/app/actions/settings";
 import { connectionsFor } from "@/lib/pipeline/byo-storage";
 import { orgsForEmail } from "@/lib/team/service";
 import { removeStorageAction, saveStorageAction } from "@/app/actions/storage";
@@ -21,7 +20,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const { error, saved } = await searchParams;
   const db = getDb();
   const [p] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1);
-  const licences = await Promise.all(listAssessments().map(async (a) => ({ a, ok: await hasLicence(db, actor.userId, a.id) })));
   const conns = await connectionsFor(db, actor.userId);
   const ownedOrgs = (await orgsForEmail(db, email)).filter((o) => o.isOwner);
   const status = p ? providerStatus(p) : { ok: true, warnings: [] as string[] };
@@ -55,22 +53,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <p className="note">This must be a developer API key. A normal chat login cannot be used. The key is stored encrypted and never shown in full again.</p>
           <div className="row" style={{ marginTop: 12 }}><button className="btn">Save</button><span className="note">Credits: {p?.creditsBalance ?? 0} <a href="/billing">Buy credits</a></span></div>
         </form>
-      </div>
-
-      <div className="panel">
-        <h2>Assessment licences</h2>
-        <p className="lead">The app never supplies assessments. Confirm each one you are licensed or certified to use. Without it you have no access to that assessment&apos;s data.</p>
-        <table className="t"><tbody>
-          {licences.map(({ a, ok }) => (
-            <tr key={a.id}><td>{a.name}</td><td>{ok ? <span className="pill ok">Confirmed</span> : (
-              <form action={confirmLicenceAction} className="row">
-                <input type="hidden" name="assessment" value={a.id} />
-                <label><input type="checkbox" name="licence" /> I hold the licence</label>
-                <button className="btn ghost">Confirm</button>
-              </form>
-            )}</td></tr>
-          ))}
-        </tbody></table>
       </div>
 
       <div className="panel">
