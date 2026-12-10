@@ -1,0 +1,1 @@
+ALTER TABLE "supervisor_shares" ADD COLUMN "extracts" jsonb;

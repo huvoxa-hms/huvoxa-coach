@@ -289,7 +289,7 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
           {risk.map((r, i) => <div key={i} className="quote">{show(r.quote)}{!r.verified ? <span className="note"> (quote not found word for word in the transcript)</span> : null}<br /><span className="note">{show(r.note)}</span></div>)}
         </div>
       ) : null}
-      <div className="panel"><h2>Debrief</h2><p>{show(d.summary)}</p></div>
+      <div className="panel"><h2>Debrief</h2><p>{show(d.summary)}</p><p className="note" style={{ margin: 0 }}><Link href={`/supervision/extracts/${sessionId}`}>Share chosen moments with a supervisor</Link></p></div>
       <div className="grid">
         <div className="panel"><h3>Layer coverage</h3>{LAYERS.map((l) => (
           <div key={l} className="row" style={{ flexWrap: "nowrap", margin: "6px 0" }}><span style={{ width: 100 }}>{LAYER_LABEL[l]}</span><div className="bar" style={{ flex: 1 }}><i style={{ width: `${cov[l] ?? 0}%` }} /></div><span style={{ width: 40, textAlign: "right" }}>{cov[l] ?? 0}%</span></div>

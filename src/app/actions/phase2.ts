@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireCoach, requireSupervisor, requireUser } from "@/lib/auth/session";
 import { createConsentInvite, submitPortalConsent, usePortalConsent, withdrawPortalConsent } from "@/lib/phase2/consent-portal";
-import { acceptSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor } from "@/lib/phase2/supervision";
+import { acceptSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor, shareExtracts } from "@/lib/phase2/supervision";
 import { db, fail, str } from "./common";
 import { sendEmail } from "@/lib/email";
 import { contactsConfigured, getContacts, looksLikeEmail } from "@/lib/contacts/store";
@@ -65,6 +65,15 @@ export async function shareAction(f: FormData) {
   try {
     await shareWithSupervisor(db(), actor, { inviteId: str(f, "supervisor"), sessionId: str(f, "session"), items: f.getAll("items").map(String), warningConfirmed: f.get("warning") === "on" });
   } catch (e) { return fail("/supervision", e); }
+  redirect("/supervision?shared=1");
+}
+
+export async function shareExtractsAction(sessionId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  const to = `/supervision/extracts/${sessionId}`;
+  try {
+    await shareExtracts(db(), getCipher(), actor, { inviteId: str(f, "supervisor"), sessionId, indexes: f.getAll("seg").map(Number), withDebrief: f.get("summary") === "on", warningConfirmed: f.get("warning") === "on" });
+  } catch (e) { return fail(to, e); }
   redirect("/supervision?shared=1");
 }
 

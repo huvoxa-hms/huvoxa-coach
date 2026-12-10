@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
@@ -49,12 +50,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             <label className="f" htmlFor="session">Session</label>
             <select id="session" name="session">{allowed.map((s) => <option key={s.id} value={s.id}>{s.label}, session {s.number}</option>)}</select>
             <fieldset style={{ border: 0, padding: 0, margin: "12px 0" }}><legend className="f">Items</legend>
-              {Object.entries(SHARE_ITEMS).map(([k, v]) => <label key={k} style={{ display: "block" }}><input type="checkbox" name="items" value={k} /> {v}</label>)}
+              {Object.entries(SHARE_ITEMS).filter(([k]) => k !== "extracts").map(([k, v]) => <label key={k} style={{ display: "block" }}><input type="checkbox" name="items" value={k} /> {v}</label>)}
             </fieldset>
             <label className="f"><input type="checkbox" name="warning" /> I understand that sharing client information risks disclosing something the coachee did not agree to, and I confirm that their consent covers this.</label>
             <div className="row" style={{ marginTop: 12 }}><button className="btn">Share</button></div>
           </form>
         )}
+        {allowed.length ? <p className="note" style={{ marginTop: 10 }}>Want to share specific moments from the conversation instead? {allowed.slice(0, 5).map((s) => <Link key={s.id} href={`/supervision/extracts/${s.id}`} style={{ marginInlineEnd: 10 }}>{s.label}, session {s.number}</Link>)}</p> : null}
         {done.length > allowed.length ? <p className="note">{done.length - allowed.length} session(s) are hidden because the coachee said no to supervision sharing.</p> : null}
       </div>
 

@@ -416,6 +416,8 @@ export const supervisorShares = pgTable("supervisor_shares", {
   coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
   sessionId: text("session_id").references(() => sessions.id, { onDelete: "cascade" }),
   items: jsonb("items").$type<string[]>().notNull(),
+  /** Positions of the de-identified transcript segments the coach chose to share (item "extracts"). */
+  extracts: jsonb("extracts").$type<number[]>(),
   warningConfirmedAt: timestamp("warning_confirmed_at", { withTimezone: true }).notNull(),
   sharedAt: timestamp("shared_at", { withTimezone: true }).notNull().defaultNow(),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),

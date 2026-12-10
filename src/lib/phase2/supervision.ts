@@ -1,10 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coachProfiles, coachees, commitments, debriefs, sessions, supervisorInvites, supervisorShares, user } from "@/lib/db/schema";
+import { coachProfiles, coachees, commitments, debriefs, sessions, supervisorInvites, supervisorShares, transcripts, user } from "@/lib/db/schema";
+import { loadVault } from "@/lib/privacy/vault";
+import { findLeaks } from "@/lib/privacy/deidentify";
 import { AccessDenied, requireOwnCoachee, requireShare, type Actor } from "@/lib/security/access";
 import { audit } from "@/lib/security/audit";
-import { sha256Hex } from "@/lib/security/crypto";
+import { sha256Hex, type Cipher } from "@/lib/security/crypto";
 import { sendEmail } from "@/lib/email";
 
 /**
@@ -26,6 +28,7 @@ export const SHARE_ITEMS = {
   boundary_flags: "Boundary flags",
   next_focus: "Next session focus",
   coach_metrics: "Questioning metrics",
+  extracts: "Transcript extracts you choose",
 } as const;
 export type ShareItem = keyof typeof SHARE_ITEMS;
 
@@ -79,7 +82,7 @@ export async function revokeSupervisor(db: Db, actor: Actor, inviteId: string) {
 export async function shareWithSupervisor(db: Db, actor: Actor, input: { inviteId: string; sessionId: string; items: string[]; warningConfirmed: boolean }) {
   if (actor.role !== "coach") throw new AccessDenied("Only coaches can share");
   if (!input.warningConfirmed) throw new Error("Confirm that the coachee's consent covers this before sharing");
-  const items = [...new Set(input.items)].filter((i): i is ShareItem => i in SHARE_ITEMS);
+  const items = [...new Set(input.items)].filter((i): i is ShareItem => i in SHARE_ITEMS && i !== "extracts"); // extracts have their own flow
   if (items.length === 0) throw new Error("Choose at least one item to share");
   const [inv] = await db.select().from(supervisorInvites).where(and(eq(supervisorInvites.id, input.inviteId), eq(supervisorInvites.coachId, actor.userId), isNull(supervisorInvites.revokedAt))).limit(1);
   if (!inv?.supervisorId) throw new Error("That supervisor has not accepted the invitation yet");
@@ -113,14 +116,19 @@ export async function sharedView(db: Db, actor: Actor, shareId: string) {
   const [d] = sh.sessionId ? await db.select().from(debriefs).where(eq(debriefs.sessionId, sh.sessionId)).limit(1) : [];
   if (!d) throw new AccessDenied("Share not found");
   const cm = await db.select().from(commitments).where(eq(commitments.sessionId, sh.sessionId!));
-  const map: Record<ShareItem, unknown> = {
+  const map: Record<Exclude<ShareItem, "extracts">, unknown> = {
     summary: d.summary, layer_coverage: d.layerCoverage, commitments: cm.map((x) => ({ trigger: x.trigger, action: x.action, fallback: x.fallback })), coach_feedback: d.coachFeedback,
     boundary_flags: (d.boundaryFlags as { note: string; suggested_step?: string }[]).map((f) => ({ note: f.note, step: f.suggested_step ?? "contract" })), // quotes are left out
     next_focus: d.nextFocus, coach_metrics: d.coachMetrics,
   };
   const out: Partial<Record<ShareItem, unknown>> = {};
-  for (const i of sh.items as ShareItem[]) if (i in map) out[i] = map[i];
-  return { sharedAt: sh.sharedAt, items: out };
+  for (const i of sh.items as ShareItem[]) if (i in map) out[i] = map[i as keyof typeof map];
+  let extracts: { at: string; who: string; text: string }[] = [];
+  if ((sh.items as string[]).includes("extracts") && sh.extracts?.length && sh.sessionId) {
+    const [t] = await db.select().from(transcripts).where(eq(transcripts.sessionId, sh.sessionId)).limit(1);
+    extracts = sh.extracts.map((n) => t?.segments?.[n]).filter(Boolean).map((x) => ({ at: `${String(Math.floor(x!.startSec / 60)).padStart(2, "0")}:${String(Math.floor(x!.startSec % 60)).padStart(2, "0")}`, who: x!.speaker === "coach" ? "Coach" : x!.speaker === "coachee" ? "Coachee" : "Speaker", text: x!.text }));
+  }
+  return { sharedAt: sh.sharedAt, items: out, extracts };
 }
 
 export async function sharesForSupervisor(db: Db, actor: Actor) {
@@ -146,4 +154,44 @@ export async function supervisionPack(db: Db, actor: Actor, limit = 10) {
   const talk = avg("coachTalkPct"); if (talk !== null && talk > 40) questions.push("My talk share is high. What is behind my urge to fill silence?");
   const open = avg("openPct"); if (open !== null && open < 60) questions.push("I ask many closed questions. What would help me slow down and open them up?");
   return { sessions: rows.length, trend: metrics, averages: { coachTalkPct: talk, openPct: open }, boundary: steps, recurringImprovements: improve.slice(0, 8), questionsToExplore: questions };
+}
+
+/** The most extract text one share may carry. Keeps sharing to the few moments that matter, not the whole session. */
+export const MAX_EXTRACTS = 12;
+export const MAX_EXTRACT_CHARS = 2500;
+
+/** The de-identified segments the coach can choose from. Real names are never in this text. */
+export async function extractCandidates(db: Db, actor: Actor, sessionId: string) {
+  const [s] = await db.select().from(sessions).where(and(eq(sessions.id, sessionId), eq(sessions.coachId, actor.userId))).limit(1);
+  if (!s) throw new AccessDenied("Session not found");
+  const [t] = await db.select().from(transcripts).where(eq(transcripts.sessionId, sessionId)).limit(1);
+  return { session: s, segments: (t?.segments ?? []).map((x, i) => ({ i, startSec: x.startSec, speaker: x.speaker, text: x.text })) };
+}
+
+/**
+ * Share chosen transcript moments with a supervisor. The coach picks each segment. Before saving, the text is checked
+ * again against the coachee's name vault, and the share is refused if anything identifying is still in it.
+ */
+export async function shareExtracts(db: Db, cipher: Cipher, actor: Actor, input: { inviteId: string; sessionId: string; indexes: number[]; withDebrief: boolean; warningConfirmed: boolean }) {
+  if (actor.role !== "coach") throw new AccessDenied("Only coaches can share");
+  if (!input.warningConfirmed) throw new Error("Confirm that the coachee's consent covers this before sharing");
+  const idx = [...new Set(input.indexes)].filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b);
+  if (!idx.length) throw new Error("Tick at least one moment to share");
+  if (idx.length > MAX_EXTRACTS) throw new Error(`Share at most ${MAX_EXTRACTS} moments at a time`);
+  const { session: s, segments } = await extractCandidates(db, actor, input.sessionId);
+  const chosen = idx.map((n) => segments[n]);
+  if (chosen.some((x) => !x)) throw new Error("One of those moments does not exist");
+  const text = chosen.map((x) => x!.text).join("\n");
+  if (text.length > MAX_EXTRACT_CHARS) throw new Error("That is too much text. Choose shorter or fewer moments.");
+  const c = await requireOwnCoachee(db, actor, s.coacheeId);
+  if (c.supervisorShareDeclinedAt) throw new Error("This coachee has said no to supervision sharing. Nothing from their sessions can be shared.");
+  if (!["analysed", "closed"].includes(s.status)) throw new Error("Only a finished debrief can be shared");
+  const [inv] = await db.select().from(supervisorInvites).where(and(eq(supervisorInvites.id, input.inviteId), eq(supervisorInvites.coachId, actor.userId), isNull(supervisorInvites.revokedAt))).limit(1);
+  if (!inv?.supervisorId) throw new Error("That supervisor has not accepted the invitation yet");
+  const vault = await loadVault(db, cipher, c.id);
+  if (findLeaks(text, vault).length) throw new Error("A real name is still in the text you chose. Add it to the coachee's names, or choose different moments.");
+  const items = input.withDebrief ? ["summary", "extracts"] : ["extracts"];
+  const [row] = await db.insert(supervisorShares).values({ coachId: actor.userId, supervisorId: inv.supervisorId, coacheeId: c.id, sessionId: s.id, items, extracts: idx, warningConfirmedAt: new Date() }).returning();
+  await audit(db, { actorId: actor.userId, action: "share.extracts_created", entity: "supervisor_share", entityId: row!.id, coacheeId: c.id, ip: actor.ip, meta: { count: idx.length, to: inv.supervisorId } });
+  return row!;
 }

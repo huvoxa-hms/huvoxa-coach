@@ -7,6 +7,8 @@ import { MockTranscription } from "@/lib/pipeline/transcription";
 import { startRecording, type PipelineDeps } from "@/lib/pipeline/process";
 import { buildBriefing } from "@/lib/pipeline/briefing";
 import { createConsentInvite, portalState, submitPortalConsent, usePortalConsent, withdrawPortalConsent } from "@/lib/phase2/consent-portal";
+import { shareExtracts } from "@/lib/phase2/supervision";
+import { transcripts } from "@/lib/db/schema";
 import { acceptSupervisorInvite, hasLiveSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor, sharedView, sharesForSupervisor, supervisionPack } from "@/lib/phase2/supervision";
 import { AccessDenied, requireShare } from "@/lib/security/access";
 
@@ -113,6 +115,29 @@ describe("supervisor role", () => {
     expect(text).not.toContain("I cannot cope at home"); // quotes stay with the coach
     expect(text).not.toContain("coach_feedback");
     expect((await sharesForSupervisor(w.db, sup.actor)).length).toBe(1);
+  });
+
+  it("shares only the extracts the coach picked, and refuses text with a real name in it", async () => {
+    const w = await world();
+    await finishedDebrief(w);
+    const sup = await addSupervisor(w);
+    await w.db.insert(transcripts).values({ sessionId: w.sessionId, segments: [
+      { speaker: "coach", startSec: 5, text: "What would a good outcome look like?" },
+      { speaker: "coachee", startSec: 12, text: "I keep rescuing my team." },
+      { speaker: "coachee", startSec: 40, text: "Thandi Nkosi said it first." },
+    ] }).onConflictDoUpdate({ target: transcripts.sessionId, set: { segments: [
+      { speaker: "coach", startSec: 5, text: "What would a good outcome look like?" },
+      { speaker: "coachee", startSec: 12, text: "I keep rescuing my team." },
+      { speaker: "coachee", startSec: 40, text: "Thandi Nkosi said it first." },
+    ] } });
+    const base = { inviteId: sup.inviteId, sessionId: w.sessionId, withDebrief: false, warningConfirmed: true };
+    await expect(shareExtracts(w.db, w.deps.cipher, w.coach.actor, { ...base, indexes: [0, 2] })).rejects.toThrow(/real name/);
+    await expect(shareExtracts(w.db, w.deps.cipher, w.coach.actor, { ...base, indexes: [] })).rejects.toThrow(/at least one/);
+    await expect(shareExtracts(w.db, w.deps.cipher, w.coach.actor, { ...base, indexes: [0], warningConfirmed: false })).rejects.toThrow(/consent/);
+    const sh = await shareExtracts(w.db, w.deps.cipher, w.coach.actor, { ...base, indexes: [1] });
+    const v = await sharedView(w.db, sup.actor, sh.id);
+    expect(v.extracts.map((x) => x.text)).toEqual(["I keep rescuing my team."]);
+    expect(JSON.stringify(v)).not.toContain("Thandi");
   });
 
   it("stops everything when the coachee says no, or the coach withdraws", async () => {
