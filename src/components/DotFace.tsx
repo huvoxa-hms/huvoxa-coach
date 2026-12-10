@@ -19,28 +19,29 @@ float g(float x, float s){ return exp(-(x*x)/(s*s)); }
 void main(){
   vec2 p = a_p.xy; float seed = a_p.z;
   p *= 1.0 + u_breath*0.006*sin(u_t*0.9);
+  float fy = -p.y; // screen-down coordinate, so features sit the right way up
   float r = length(vec2(p.x/0.80, p.y/0.96));
   float inside = 1.0 - smoothstep(0.90, 1.0, r);
   float edge = smoothstep(0.72, 0.95, r) * inside;
-  float a = inside*(0.20 + 0.07*(0.5 - p.x*0.5 - p.y*0.3) + 0.05*sin(u_t*1.1*u_jit + p.x*5.0 + p.y*3.0 + seed*6.0)) + edge*0.16;
+  float a = inside*(0.27 + 0.07*(0.5 - p.x*0.5 - p.y*0.3) + 0.05*sin(u_t*1.1*u_jit + p.x*5.0 + p.y*3.0 + seed*6.0)) + edge*0.16;
   // Eyes: two soft, wide glows. Barely there.
-  float ey = p.y + 0.26;
+  float ey = fy + 0.26;
   a += inside*(g(p.x-0.36,0.13)+g(p.x+0.36,0.13))*g(ey,0.055)*0.26*u_blink;
   // Nose bridge: a faint column.
-  a += inside*g(p.x,0.05)*smoothstep(-0.12,0.0,p.y)*smoothstep(0.22,0.1,p.y)*0.08;
+  a += inside*g(p.x,0.05)*smoothstep(-0.12,0.0,fy)*smoothstep(0.22,0.1,fy)*0.08;
   // Mouth region: a soft glow that the voice moves, one band per quarter of the width.
   float lo = mix(u_bands.x,u_bands.y,smoothstep(-0.34,-0.04,p.x));
   float hi = mix(u_bands.z,u_bands.w,smoothstep(0.04,0.34,p.x));
   float band = mix(lo,hi,smoothstep(-0.1,0.1,p.x));
-  float mz = g(p.x,0.30)*g(p.y-0.5,0.06+0.07*band);
+  float mz = g(p.x,0.30)*g(fy-0.5,0.06+0.07*band);
   a += inside*mz*(0.10 + band*0.50);
   p.y += mz*band*0.018*sin(seed*30.0+u_t*20.0);
   // Listening: a slow pulse from the centre. Speaking: soft rings from the mouth. Thinking: one faint sweep.
   float d = length(p);
   a += inside*u_listen*0.28*max(0.0,sin(d*9.0-u_t*5.0))*(1.0-d);
-  float dm = length(p-vec2(0.0,0.5));
+  float dm = length(vec2(p.x, fy-0.5));
   a += inside*u_open*0.11*max(0.0,sin(dm*10.0-u_t*8.0))*(1.0-dm*0.7);
-  a += inside*u_think*smoothstep(0.06,0.0,abs(p.y-(1.1-fract(u_t*0.5)*2.2)))*0.45;
+  a += inside*u_think*smoothstep(0.06,0.0,abs(fy-(-1.1+fract(u_t*0.5)*2.2)))*0.45;
   // Outside the face: a few dim dots twinkle.
   a += (1.0-inside)*step(0.9,seed)*0.20*(0.5+0.5*sin(u_t*0.9+seed*60.0));
   a = clamp(a,0.0,1.4);
