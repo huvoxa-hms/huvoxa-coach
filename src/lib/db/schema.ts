@@ -198,6 +198,13 @@ export const coachees = pgTable(
     planDraft: jsonb("plan_draft").$type<Record<string, unknown>>(),
     /** The coachee's own photo, small JPEG, encrypted. Shown only to their coach. */
     photoEnc: text("photo_enc"),
+    /** Standing practice access (voice rehearsal): the coach switches it on, sets limits and up to five scenarios. The coachee agrees once. */
+    practiceEnabled: boolean("practice_enabled").notNull().default(false),
+    practiceWeekly: integer("practice_weekly").notNull().default(3),
+    practiceMinutes: integer("practice_minutes").notNull().default(10),
+    practiceScenarios: jsonb("practice_scenarios").$type<{ id: string; personaName: string; scenario: string; mood: string; voice: string }[]>().notNull().default(sql`'[]'::jsonb`),
+    practiceConsentAt: timestamp("practice_consent_at", { withTimezone: true }),
+    practiceConsentVersion: integer("practice_consent_version").notNull().default(0),
     createdAt: createdAt(),
     deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -962,6 +969,12 @@ export const rehearsals = pgTable("rehearsals", {
   /** The coachee's short summary, encrypted. Only set when they chose to share it with the coach. */
   summaryEnc: text("summary_enc"),
   summarySharedAt: timestamp("summary_shared_at", { withTimezone: true }),
+  /** Started by the coachee from their standing access, not offered one by one. */
+  standing: boolean("standing").notNull().default(false),
+  /** The words spoken, as a list of turns, encrypted. Readable by the coachee and their coach. Deleted at retainUntil or earlier on request. */
+  transcriptEnc: text("transcript_enc"),
+  retainUntil: timestamp("retain_until", { withTimezone: true }),
+  transcriptDeletedAt: timestamp("transcript_deleted_at", { withTimezone: true }),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 }, (t) => [index("rehearsals_coachee_idx").on(t.coacheeId)]);

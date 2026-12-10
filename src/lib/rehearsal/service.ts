@@ -1,6 +1,6 @@
-import { and, desc, eq, gt, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { rehearsals } from "@/lib/db/schema";
+import { coachees, rehearsals } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
@@ -20,6 +20,7 @@ export const MOODS = [
 ] as const;
 export const VOICES = ["marin", "cedar", "alloy", "coral", "sage", "verse", "ash", "ballad"] as const;
 export const MAX_PER_MONTH = 20;
+export const CONSENT_VERSION = 2;
 const OFFER_DAYS = 14;
 
 const MOOD_TEXT: Record<string, string> = {
@@ -33,12 +34,13 @@ const MOOD_TEXT: Record<string, string> = {
 /** The fixed rules the persona always follows. The coach's scenario is added below them and cannot remove them. */
 export function buildInstructions(r: { personaName: string; scenario: string; mood: string }): string {
   return [
-    `You are ${r.personaName}, a fictional person in a practice conversation. You are not a coach, a therapist or an assistant. Stay in the role.`,
+    `You are ${r.personaName}, a fictional person in a practice conversation. Stay in the role while the practice runs.`,
     `The situation: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
     "Reply in the language the other person speaks. If they speak Arabic, reply in Arabic.",
     "Do not ask for real names, employers, or private details. If the other person names real people, do not repeat the names.",
+    "If the other person asks for feedback, or says they want to stop practising, step out of the role and give short, practical coaching feedback in plain language: one or two things that worked, and one thing to try next time. Keep it to a few sentences. Say that their coach can go deeper. You are not a therapist and you do not give medical, legal or clinical advice.",
     "If the other person talks about harming themselves or someone else, a medical or mental health problem, abuse, or a crisis, step out of the role at once. Say kindly that this is something to talk through with their coach or a professional, and stop the practice.",
     "If they ask whether you are real, say you are an AI playing a made-up person for practice.",
   ].join("\n");
@@ -73,22 +75,12 @@ export async function cancelRehearsal(db: Db, actor: Actor, coacheeId: string, r
   await audit(db, { actorId: actor.userId, action: "rehearsal.cancelled", entity: "rehearsal", entityId: rehearsalId, coacheeId: c.id, ip: actor.ip });
 }
 
-/** The coach's list. A summary is returned only if the coachee shared it. */
-export async function rehearsalsForCoach(db: Db, cipher: Cipher, actor: Actor, coacheeId: string) {
-  const c = await requireOwnCoachee(db, actor, coacheeId);
-  const rows = await db.select().from(rehearsals).where(eq(rehearsals.coacheeId, c.id)).orderBy(desc(rehearsals.createdAt)).limit(20);
-  return rows.map((r) => ({
-    id: r.id, personaName: r.personaName, scenario: r.scenario, mood: r.mood, maxMinutes: r.maxMinutes, status: r.status,
-    seconds: r.seconds, at: r.endedAt ?? r.createdAt, summary: r.summarySharedAt && r.summaryEnc ? cipher.decrypt(r.summaryEnc) : null,
-  }));
-}
-
 /** What the coachee sees on their app: the open offer (not yet used, not expired). Scenario text is shown to them in full. */
 export async function openRehearsal(db: Db, token: string) {
   const o = await openAccess(db, token);
   if (!o) return null;
   const [r] = await db.select().from(rehearsals)
-    .where(and(eq(rehearsals.coacheeId, o.coachee.id), inArray(rehearsals.status, ["offered", "consented"]), gt(rehearsals.expiresAt, new Date())))
+    .where(and(eq(rehearsals.coacheeId, o.coachee.id), eq(rehearsals.standing, false), inArray(rehearsals.status, ["offered", "consented"]), gt(rehearsals.expiresAt, new Date())))
     .orderBy(desc(rehearsals.createdAt)).limit(1);
   return r ?? null;
 }
@@ -128,7 +120,7 @@ export const mintOpenAiKey: Mint = async ({ instructions, voice, model }) => {
   const res = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { output: { voice } } } }),
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" } }, output: { voice } } } }),
   });
   if (!res.ok) throw new Error(`The voice service refused the request (${res.status})`);
   const j = (await res.json()) as { value?: string; expires_at?: number };
@@ -142,8 +134,16 @@ export async function startRehearsal(db: Db, token: string, rehearsalId: string,
   if (r.status !== "consented" || !r.consentAt) throw new Error("Confirm the practice first");
   if (r.expiresAt < new Date()) throw new Error("This practice has expired");
   const since = new Date(Date.now() - 30 * 86_400_000);
-  const used = await db.select({ id: rehearsals.id }).from(rehearsals).where(and(eq(rehearsals.coachId, r.coachId), gte(rehearsals.startedAt, since)));
-  if (used.length >= MAX_PER_MONTH) throw new Error("The monthly limit of practice sessions has been reached. Ask your coach.");
+  if (r.standing) {
+    // Standing practices are limited per coachee per week, set by the coach, and only while access is on and consent is current.
+    const st = await standingStatus(db, token);
+    if (!st || !st.enabled) throw new Error("Practice access is switched off. Ask your coach.");
+    if (!st.consented) throw new Error("Please confirm the practice terms first");
+    if (st.remaining <= 0) throw new Error("You have used this week's practices. They come back as the week rolls on.");
+  } else {
+    const used = await db.select({ id: rehearsals.id }).from(rehearsals).where(and(eq(rehearsals.coachId, r.coachId), eq(rehearsals.standing, false), gte(rehearsals.startedAt, since)));
+    if (used.length >= MAX_PER_MONTH) throw new Error("The monthly limit of practice sessions has been reached. Ask your coach.");
+  }
   const model = realtimeModel();
   const minted = await mint({ instructions: buildInstructions(r), voice: r.voice, model });
   // Mark started only after the key exists, and only if nobody else started it in the meantime.
@@ -153,16 +153,169 @@ export async function startRehearsal(db: Db, token: string, rehearsalId: string,
   return { secret: minted.value, model, maxSeconds: r.maxMinutes * 60, personaName: r.personaName };
 }
 
-/** Ends the call. Seconds are clamped to the agreed length. The summary is stored only if the coachee chose to share it. */
-export async function endRehearsal(db: Db, cipher: Cipher, token: string, rehearsalId: string, input: { seconds: number; summary?: string; share: boolean }) {
+export type Turn = { who: "me" | "partner"; text: string };
+export const RETENTION_MONTHS = 12;
+
+/** Cleans what the phone sent: only the two roles, no empty turns, sensible lengths. */
+export function cleanTranscript(raw: unknown): Turn[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Turn[] = [];
+  let total = 0;
+  for (const t of raw.slice(0, 400)) {
+    const who = (t as Turn)?.who === "partner" ? "partner" : (t as Turn)?.who === "me" ? "me" : null;
+    const text = typeof (t as Turn)?.text === "string" ? (t as Turn).text.trim().slice(0, 4000) : "";
+    if (!who || !text) continue;
+    total += text.length; if (total > 150_000) break;
+    out.push({ who, text });
+  }
+  return out;
+}
+
+/** Ends the call. Seconds are clamped to the agreed length. The transcript is kept encrypted for 12 months. The summary is the coachee's own note and is shown to the coach only if they chose to share it. */
+export async function endRehearsal(db: Db, cipher: Cipher, token: string, rehearsalId: string, input: { seconds: number; summary?: string; share: boolean; transcript?: unknown }) {
   const { r, coacheeId } = await rehearsalForToken(db, token, rehearsalId);
   if (r.status !== "started") throw new Error("This practice is not running");
   const seconds = Math.max(0, Math.min(Math.round(input.seconds) || 0, r.maxMinutes * 60 + 60));
   const text = (input.summary ?? "").trim().slice(0, 1200);
   const share = input.share && text.length > 0;
+  const turns = cleanTranscript(input.transcript);
+  const retainUntil = new Date(); retainUntil.setMonth(retainUntil.getMonth() + RETENTION_MONTHS);
   await db.update(rehearsals).set({
     status: "ended", endedAt: new Date(), seconds,
     summaryEnc: share ? cipher.encrypt(text) : null, summarySharedAt: share ? new Date() : null,
+    transcriptEnc: turns.length ? cipher.encrypt(JSON.stringify(turns)) : null, retainUntil: turns.length ? retainUntil : null,
   }).where(eq(rehearsals.id, r.id));
-  await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.ended", entity: "rehearsal", entityId: r.id, coacheeId, meta: { seconds, shared: share } });
+  await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.ended", entity: "rehearsal", entityId: r.id, coacheeId, meta: { seconds, shared: share, turns: turns.length } });
+}
+
+/** The coach's list. Shows the transcript (the coachee agreed to this on the consent screen) and the summary only if shared. */
+export async function rehearsalsForCoach(db: Db, cipher: Cipher, actor: Actor, coacheeId: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const rows = await db.select().from(rehearsals).where(eq(rehearsals.coacheeId, c.id)).orderBy(desc(rehearsals.createdAt)).limit(30);
+  return rows.map((r) => ({
+    id: r.id, personaName: r.personaName, scenario: r.scenario, mood: r.mood, maxMinutes: r.maxMinutes, status: r.status, standing: r.standing,
+    seconds: r.seconds, at: r.endedAt ?? r.createdAt, summary: r.summarySharedAt && r.summaryEnc ? cipher.decrypt(r.summaryEnc) : null,
+    transcript: r.transcriptEnc ? (JSON.parse(cipher.decrypt(r.transcriptEnc)) as Turn[]) : null, retainUntil: r.retainUntil,
+  }));
+}
+
+/** The coachee's own past practices with their transcripts. */
+export async function myPractices(db: Db, cipher: Cipher, token: string) {
+  const o = await openAccess(db, token);
+  if (!o) return [];
+  const rows = await db.select().from(rehearsals).where(and(eq(rehearsals.coacheeId, o.coachee.id), eq(rehearsals.status, "ended"))).orderBy(desc(rehearsals.endedAt)).limit(30);
+  return rows.map((r) => ({ id: r.id, personaName: r.personaName, at: r.endedAt!, seconds: r.seconds ?? 0, transcript: r.transcriptEnc ? (JSON.parse(cipher.decrypt(r.transcriptEnc)) as Turn[]) : null, retainUntil: r.retainUntil }));
+}
+
+async function wipe(db: Db, rehearsalId: string) {
+  await db.update(rehearsals).set({ transcriptEnc: null, retainUntil: null, transcriptDeletedAt: new Date(), summaryEnc: null, summarySharedAt: null }).where(eq(rehearsals.id, rehearsalId));
+}
+
+/** The coachee deletes one transcript (and its summary). */
+export async function deleteMyTranscript(db: Db, token: string, rehearsalId: string) {
+  const { r, coacheeId } = await rehearsalForToken(db, token, rehearsalId);
+  await wipe(db, r.id);
+  await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.transcript_deleted", entity: "rehearsal", entityId: r.id, coacheeId });
+}
+
+/** The coach deletes one transcript on request. */
+export async function deleteTranscriptAsCoach(db: Db, actor: Actor, coacheeId: string, rehearsalId: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const [r] = await db.select().from(rehearsals).where(and(eq(rehearsals.id, rehearsalId), eq(rehearsals.coacheeId, c.id))).limit(1);
+  if (!r) throw new Error("Not found");
+  await wipe(db, r.id);
+  await audit(db, { actorId: actor.userId, action: "rehearsal.transcript_deleted", entity: "rehearsal", entityId: r.id, coacheeId: c.id, ip: actor.ip });
+}
+
+/** Run by the scheduler. Removes every transcript past its 12 months. */
+export async function purgeExpiredTranscripts(db: Db, now = new Date()): Promise<number> {
+  const due = await db.select({ id: rehearsals.id }).from(rehearsals).where(and(lte(rehearsals.retainUntil, now), isNotNull(rehearsals.transcriptEnc)));
+  for (const d of due) await wipe(db, d.id);
+  return due.length;
+}
+
+// ---------- Standing access (coach switches it on once; the coachee can then practise any time within limits) ----------
+
+export type Scenario = { id: string; personaName: string; scenario: string; mood: string; voice: string };
+export type StandingInput = { enabled: boolean; weekly: number; minutes: number; scenarios: Omit<Scenario, "id">[] };
+
+function checkScenario(x: Omit<Scenario, "id">): Omit<Scenario, "id"> {
+  const personaName = x.personaName.trim();
+  const scenario = x.scenario.trim();
+  if (!/^[\p{L}][\p{L} '-]{1,24}$/u.test(personaName)) throw new Error("Give each persona a made-up first name");
+  if (scenario.length < 20) throw new Error("Describe each situation in a sentence or two");
+  if (scenario.length > 700) throw new Error("Keep each situation under 700 characters");
+  if (!MOODS.some(([k]) => k === x.mood)) throw new Error("Choose a mood");
+  if (!(VOICES as readonly string[]).includes(x.voice)) throw new Error("Choose a voice");
+  return { personaName, scenario, mood: x.mood, voice: x.voice };
+}
+
+/** Coach: turn standing practice on or off and set the limits and the scenarios the coachee may pick from. */
+export async function setStandingAccess(db: Db, actor: Actor, coacheeId: string, input: StandingInput) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const weekly = Math.round(input.weekly), minutes = Math.round(input.minutes);
+  if (!(weekly >= 1 && weekly <= 10)) throw new Error("Choose between 1 and 10 practices a week");
+  if (!(minutes >= 3 && minutes <= 15)) throw new Error("Choose between 3 and 15 minutes");
+  if (input.scenarios.length > 5) throw new Error("Up to 5 scenarios");
+  if (input.enabled && input.scenarios.length === 0) throw new Error("Add at least one scenario before switching practice on");
+  const scenarios: Scenario[] = input.scenarios.map((x) => ({ id: crypto.randomUUID(), ...checkScenario(x) }));
+  await db.update(coachees).set({ practiceEnabled: input.enabled, practiceWeekly: weekly, practiceMinutes: minutes, practiceScenarios: scenarios }).where(eq(coachees.id, c.id));
+  if (!input.enabled) await db.update(rehearsals).set({ status: "cancelled" }).where(and(eq(rehearsals.coacheeId, c.id), eq(rehearsals.standing, true), inArray(rehearsals.status, ["offered", "consented"])));
+  await audit(db, { actorId: actor.userId, action: "rehearsal.standing_set", entity: "coachee", entityId: c.id, coacheeId: c.id, ip: actor.ip, meta: { enabled: input.enabled, weekly, minutes, scenarios: scenarios.length } });
+}
+
+/** What the coachee's practice page needs. */
+export async function standingStatus(db: Db, token: string) {
+  const o = await openAccess(db, token);
+  if (!o) return null;
+  const c = o.coachee;
+  const [row] = await db.select({ enabled: coachees.practiceEnabled, weekly: coachees.practiceWeekly, minutes: coachees.practiceMinutes, scenarios: coachees.practiceScenarios, consentVersion: coachees.practiceConsentVersion, consentAt: coachees.practiceConsentAt }).from(coachees).where(eq(coachees.id, c.id)).limit(1);
+  if (!row) return null;
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const used = await db.select({ id: rehearsals.id }).from(rehearsals).where(and(eq(rehearsals.coacheeId, c.id), eq(rehearsals.standing, true), gte(rehearsals.startedAt, weekAgo)));
+  return {
+    enabled: row.enabled, weekly: row.weekly, minutes: row.minutes, scenarios: (row.scenarios ?? []) as Scenario[],
+    consented: !!row.consentAt && row.consentVersion >= CONSENT_VERSION,
+    used: used.length, remaining: Math.max(0, row.weekly - used.length),
+  };
+}
+
+/** Coachee: agree to the practice terms (transcript kept, who reads it, 12 months, OpenAI outside the UAE). */
+export async function consentStanding(db: Db, token: string) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  const [row] = await db.select({ enabled: coachees.practiceEnabled }).from(coachees).where(eq(coachees.id, o.coachee.id)).limit(1);
+  if (!row?.enabled) throw new Error("Practice is not switched on");
+  await db.update(coachees).set({ practiceConsentAt: new Date(), practiceConsentVersion: CONSENT_VERSION }).where(eq(coachees.id, o.coachee.id));
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "rehearsal.standing_consented", entity: "coachee", entityId: o.coachee.id, coacheeId: o.coachee.id, meta: { version: CONSENT_VERSION } });
+}
+
+/** Coachee: withdraw. Stops new practices. If asked, also deletes every transcript and summary. */
+export async function withdrawStanding(db: Db, token: string, deleteAll: boolean) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  await db.update(coachees).set({ practiceConsentAt: null, practiceConsentVersion: 0 }).where(eq(coachees.id, o.coachee.id));
+  await db.update(rehearsals).set({ status: "cancelled" }).where(and(eq(rehearsals.coacheeId, o.coachee.id), eq(rehearsals.standing, true), inArray(rehearsals.status, ["offered", "consented"])));
+  if (deleteAll) await db.update(rehearsals).set({ transcriptEnc: null, retainUntil: null, transcriptDeletedAt: new Date(), summaryEnc: null, summarySharedAt: null }).where(and(eq(rehearsals.coacheeId, o.coachee.id), isNotNull(rehearsals.transcriptEnc)));
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "rehearsal.standing_withdrawn", entity: "coachee", entityId: o.coachee.id, coacheeId: o.coachee.id, meta: { deleteAll } });
+}
+
+/** Coachee picks a scenario. Creates a ready-to-start practice. The weekly allowance is charged only when the call really starts. */
+export async function createStandingPractice(db: Db, token: string, scenarioId: string) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  const st = await standingStatus(db, token);
+  if (!st || !st.enabled) throw new Error("Practice is not switched on. Ask your coach.");
+  if (!st.consented) throw new Error("Please confirm the practice terms first");
+  if (st.remaining <= 0) throw new Error("You have used this week's practices");
+  const sc = st.scenarios.find((x) => x.id === scenarioId);
+  if (!sc) throw new Error("Choose a scenario");
+  const [owner] = await db.select({ coachId: coachees.coachId }).from(coachees).where(eq(coachees.id, o.coachee.id)).limit(1);
+  await db.update(rehearsals).set({ status: "cancelled" }).where(and(eq(rehearsals.coacheeId, o.coachee.id), eq(rehearsals.standing, true), inArray(rehearsals.status, ["offered", "consented"])));
+  const now = new Date();
+  const [row] = await db.insert(rehearsals).values({
+    coacheeId: o.coachee.id, coachId: owner!.coachId, personaName: sc.personaName, scenario: sc.scenario, mood: sc.mood, voice: sc.voice, maxMinutes: st.minutes,
+    standing: true, status: "consented", consentAt: now, expiresAt: new Date(now.getTime() + 86_400_000),
+  }).returning({ id: rehearsals.id });
+  return { id: row!.id };
 }

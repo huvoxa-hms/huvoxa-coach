@@ -31,8 +31,9 @@ import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
+import { recordTimeline } from "@/lib/record/timeline";
 import { rehearsalsForCoach, MOODS, VOICES } from "@/lib/rehearsal/service";
-import { offerRehearsalAction, cancelRehearsalAction } from "@/app/actions/rehearsal";
+import { offerRehearsalAction, cancelRehearsalAction, setStandingAction, deleteTranscriptCoachAction } from "@/app/actions/rehearsal";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
@@ -74,7 +75,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     activities: await activitiesForCoach(db, getCipher(), actor, id),
     rounds: (await listRounds(db, getCipher(), actor, id)).length,
   };
-  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["resources", "Resources"], ["connect", "Connect"], ["setup", "Setup"]] as const;
+  const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
+  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["record", "Record"], ["resources", "Resources"], ["connect", "Connect"], ["setup", "Setup"]] as const;
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "overview";
   const mySignals = (await signalsForCoach(db, actor.userId)).filter((x) => x.coacheeId === id);
   const insight = await latestInsight(db, id);
@@ -253,6 +255,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>
       ) : null}
 
+      {tab === "record" ? (
+        <div className="panel">
+          <h2>Everything on record</h2>
+          <p className="lead">Sessions, assessments, questionnaires, 360 rounds, notes shared with you and practice conversations, newest first.</p>
+          {timeline.length ? <ul className="clean">{timeline.map((x, i) => <li key={i}><span className="pill">{x.kind}</span> {x.title}{x.detail ? ` · ${x.detail}` : ""} <span className="note">{x.at.toLocaleDateString("en-GB")}</span></li>)}</ul> : <p className="note">Nothing yet.</p>}
+        </div>
+      ) : null}
       {tab === "resources" ? (
         <>
           <div className="panel">
@@ -276,8 +285,29 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "connect" ? (
         <>
       <div className="panel" style={{ marginTop: 16 }}>
+        <h2>Practice access (any time)</h2>
+        <p className="lead">Switch this on and the coachee can practise whenever they like, within the limits below, after agreeing to the terms on their own phone. They pick from your scenarios. Transcripts are saved as text (encrypted, 12 months) and you can read them.</p>
+        {rehearsal === "standing" ? <div className="alert" style={{ marginBottom: 12 }}>Saved.</div> : null}
+        <form action={setStandingAction.bind(null, id)}>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" name="enabled" defaultChecked={c.practiceEnabled} /> Practice access is on</label>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <label className="f">Per week<input name="weekly" type="number" min={1} max={10} defaultValue={c.practiceWeekly} style={{ width: 80 }} /></label>
+            <label className="f">Minutes each<input name="minutes" type="number" min={3} max={15} defaultValue={c.practiceMinutes} style={{ width: 80 }} /></label>
+          </div>
+          {[1, 2, 3].map((n) => { const x = (c.practiceScenarios ?? [])[n - 1]; return (
+            <div key={n} className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "end", marginTop: 8 }}>
+              <label className="f">Made-up name<input name={`p${n}`} defaultValue={x?.personaName ?? ""} maxLength={25} style={{ width: 120 }} /></label>
+              <label className="f">Mood<select name={`m${n}`} defaultValue={x?.mood ?? "neutral"}>{MOODS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+              <label className="f">Voice<select name={`v${n}`} defaultValue={x?.voice ?? "marin"}>{VOICES.map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+              <label className="f" style={{ flex: "1 1 100%" }}>Situation {n}<textarea name={`s${n}`} rows={2} maxLength={700} defaultValue={x?.scenario ?? ""} /></label>
+            </div>); })}
+          <button className="btn" style={{ marginTop: 10 }}>Save practice access</button>
+        </form>
+        <p className="note">{c.practiceConsentAt ? "The coachee has agreed to the terms." : "The coachee has not agreed to the terms yet."}</p>
+      </div>
+      <div className="panel" style={{ marginTop: 16 }}>
         <h2>Practice conversation (voice)</h2>
-        <p className="lead">Let your coachee rehearse a hard conversation out loud with a made-up AI person, between sessions. They see the situation and agree first on their own phone. Nothing is recorded.</p>
+        <p className="lead">Let your coachee rehearse a hard conversation out loud with a made-up AI person, between sessions. They see the situation and agree first on their own phone. No audio is kept. The conversation is saved as text for 12 months and you and the coachee can read it.</p>
         {rehearsal === "offered" ? <div className="alert" style={{ marginBottom: 12 }}>Offered. The coachee will see it on their app home screen.</div> : null}
         <form action={offerRehearsalAction.bind(null, id)}>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -289,7 +319,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="f">The situation (fictional, no real names)<textarea name="scenario" rows={3} maxLength={700} required placeholder="A team lead who has just been told their project is being cut and feels it was unfair. You are telling them." /></label>
           <button className="btn">Offer the practice</button>
         </form>
-        {rehearsalList.length ? <><h3>Practice so far</h3><ul className="clean">{rehearsalList.map((r) => <li key={r.id}><span className="pill">{r.status}</span> {r.personaName}, {r.mood}{r.seconds ? ` · ${Math.round(r.seconds / 60)} min` : ""}{r.summary ? <div className="note" style={{ whiteSpace: "pre-wrap" }}>Shared summary: {r.summary}</div> : r.status === "ended" ? <div className="note">The coachee kept the summary private.</div> : null}{r.status === "offered" || r.status === "consented" ? <form action={cancelRehearsalAction.bind(null, id, r.id)} style={{ display: "inline" }}> <button className="btn ghost">Cancel</button></form> : null}</li>)}</ul></> : null}
+        {rehearsalList.length ? <><h3>Practice so far</h3><ul className="clean">{rehearsalList.map((r) => <li key={r.id}><span className="pill">{r.status}</span> {r.personaName}, {r.mood}{r.seconds ? ` · ${Math.round(r.seconds / 60)} min` : ""}{r.standing ? <span className="pill">standing</span> : null}{r.summary ? <div className="note" style={{ whiteSpace: "pre-wrap" }}>Shared summary: {r.summary}</div> : null}{r.transcript ? <details><summary>Transcript</summary>{r.transcript.map((t, i) => <p key={i} style={{ margin: "4px 0" }}><b>{t.who === "me" ? "Coachee" : r.personaName}:</b> {t.text}</p>)}<form action={deleteTranscriptCoachAction.bind(null, id, r.id)}><button className="btn ghost">Delete transcript</button></form></details> : null}{r.status === "offered" || r.status === "consented" ? <form action={cancelRehearsalAction.bind(null, id, r.id)} style={{ display: "inline" }}> <button className="btn ghost">Cancel</button></form> : null}</li>)}</ul></> : null}
       </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <h2>Coachee consent link</h2>

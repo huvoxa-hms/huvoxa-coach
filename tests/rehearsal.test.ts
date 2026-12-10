@@ -19,6 +19,7 @@ describe("rehearsal", () => {
     const t = buildInstructions({ personaName: "Sam", scenario: "A tense talk about a missed deadline.", mood: "anxious" });
     expect(t).toContain("fictional");
     expect(t).toContain("step out of the role");
+    expect(t).toContain("coaching feedback");
     expect(t).toContain("Arabic");
     expect(t).toContain("missed deadline");
   });

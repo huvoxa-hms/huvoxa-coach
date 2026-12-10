@@ -1,7 +1,7 @@
 import InstallGuide from "@/components/InstallGuide";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
 import { nextSessionForCoachee } from "@/lib/schedule/service";
-import { openRehearsal } from "@/lib/rehearsal/service";
+import { openRehearsal, standingStatus } from "@/lib/rehearsal/service";
 import { respondSponsorRequestAction, stopSponsorSharingAction } from "@/app/actions/phase2";
 import Avatar from "@/components/Avatar";
 import PhotoPicker from "@/components/PhotoPicker";
@@ -50,6 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pendingQs = await pendingForCoachee(getDb(), token);
   const nextSession = await nextSessionForCoachee(getDb(), token).catch(() => null);
   const rehearsalOffer = await openRehearsal(getDb(), token).catch(() => null);
+  const standing = await standingStatus(getDb(), token).catch(() => null);
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
@@ -90,6 +91,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "home" ? (
         <>
+      {standing?.enabled ? (
+        <div className="panel"><span className="eyebrow">Practice</span><h2 style={{ margin: "4px 0" }}>Practise a conversation</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>{standing.consented ? `${standing.remaining} of ${standing.weekly} practices left this week.` : "Rehearse hard conversations out loud, any time."}</p>
+          <Link className="btn" href={`/me/${token}/practice`}>Open</Link></div>
+      ) : null}
       {rehearsalOffer ? (
         <div className="panel"><span className="eyebrow">Practice conversation</span><h2 style={{ margin: "4px 0" }}>Rehearse with {rehearsalOffer.personaName}</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>Your coach set up a safe space to practise a hard conversation out loud. About {rehearsalOffer.maxMinutes} minutes.</p>

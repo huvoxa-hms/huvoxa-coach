@@ -15,7 +15,7 @@ const SUMMARY_ASK =
 
 export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   token: string; id: string; persona: string; mood: string;
-  finish: (seconds: number, summary: string, share: boolean) => Promise<{ error?: string }>;
+  finish: (seconds: number, summary: string, share: boolean, transcript: { who: "me" | "partner"; text: string }[]) => Promise<{ error?: string }>;
 }) {
   const live = useRef<FaceLive>({ mode: "idle", level: 0 });
   const [phase, setPhase] = useState<Phase>("ready");
@@ -24,7 +24,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [summary, setSummary] = useState("");
   const [share, setShare] = useState(false);
   const [saving, setSaving] = useState(false);
-  const r = useRef<{ pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false });
+  const r = useRef<{ pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean; turns: { key: string; who: "me" | "partner"; text: string }[] }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false, turns: [] });
 
   function cleanup() {
     const s = r.current;
@@ -82,12 +82,16 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   function onEvent(raw: string) {
     const s = r.current;
-    let e: { type?: string; text?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[] } };
+    let e: { type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[] } };
     try { e = JSON.parse(raw); } catch { return; }
     switch (e.type) {
+      // Transcript: placeholders keep the order; the text arrives later and fills them in.
+      case "input_audio_buffer.committed": if (e.item_id) s.turns.push({ key: "i:" + e.item_id, who: "me", text: "" }); break;
+      case "conversation.item.input_audio_transcription.completed": { const t = s.turns.find((x) => x.key === "i:" + e.item_id); if (t && e.transcript) t.text = e.transcript; break; }
+      case "response.output_audio_transcript.done": case "response.audio_transcript.done": { const t = s.turns.find((x) => x.key === "r:" + e.response_id); if (t && e.transcript) t.text = e.transcript; break; }
       case "input_audio_buffer.speech_started": s.userTalking = true; s.waiting = false; break;
       case "input_audio_buffer.speech_stopped": s.userTalking = false; s.waiting = !s.ended; break;
-      case "response.created": s.waiting = !s.ended; break;
+      case "response.created": { s.waiting = !s.ended; const rid = (e as { response?: { id?: string } }).response?.id; if (rid && !s.ended) s.turns.push({ key: "r:" + rid, who: "partner", text: "" }); break; }
       case "output_audio_buffer.started": s.waiting = false; break;
       case "response.output_text.done": case "response.text.done": if (s.summaryResolve && e.text) { s.summaryResolve(e.text); s.summaryResolve = undefined; } break;
       case "response.done": {
@@ -123,7 +127,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   async function save() {
     setSaving(true);
-    const res = await finish(left, summary, share);
+    const res = await finish(left, summary, share, r.current.turns.filter((t) => t.text.trim()).map(({ who, text }) => ({ who, text })));
     setSaving(false);
     if (res.error) { setErr(res.error); return; }
     setPhase("done");
@@ -144,14 +148,14 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       {phase === "review" ? (
         <div className="panel" style={{ marginTop: 14 }}>
           <h2>How did it go?</h2>
-          <p className="note">Nothing was recorded. Below is a short summary the practice partner wrote about you, with no names. Edit it or clear it. It stays private unless you tick the box.</p>
+          <p className="note">The conversation was saved as text (no audio) for you and your coach. Below is a short summary the practice partner wrote about you, with no names. Edit it or clear it. Your coach sees it only if you tick the box.</p>
           <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={6} maxLength={1200} placeholder="A few lines about what you practised (optional)" style={{ width: "100%" }} />
-          <label className="row" style={{ gap: 8, margin: "10px 0" }}><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Share this with my coach</label>
+          <label className="row" style={{ gap: 8, margin: "10px 0" }}><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Also share this summary with my coach</label>
           {err ? <p role="alert" style={{ color: "var(--bad)" }}>{err}</p> : null}
           <button className="btn" onClick={save} disabled={saving}>{saving ? "Saving…" : "Done"}</button>
         </div>
       ) : null}
-      {phase === "done" ? <div className="panel" style={{ marginTop: 14 }}><h2>Well done</h2><p>Practice saved. {share ? "Your coach will see the summary." : "Only you can see it."}</p><a className="btn" href={`/me/${token}`}>Back to my coaching</a></div> : null}
+      {phase === "done" ? <div className="panel" style={{ marginTop: 14 }}><h2>Well done</h2><p>Practice saved. The text of the conversation is saved in your practice history, where you can read or delete it.</p><a className="btn" href={`/me/${token}`}>Back to my coaching</a></div> : null}
       {phase === "error" ? <div className="panel" style={{ marginTop: 14 }}><p role="alert" style={{ color: "var(--bad)", margin: 0 }}>{err}</p><p className="note">If the practice already started, ask your coach to set up a new one.</p><a className="btn ghost" href={`/me/${token}`}>Back</a></div> : null}
     </div>
   );
