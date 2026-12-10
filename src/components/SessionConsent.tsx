@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { startParticleQr } from "@/lib/qr/particles";
 
 type Status = "waiting" | "scanned" | "consented";
 const STEP: Record<Status, { t: string; d: string }> = {
@@ -9,9 +10,16 @@ const STEP: Record<Status, { t: string; d: string }> = {
 };
 
 /** Live QR consent for one session. Recording stays locked until the coachee's phone confirms. */
-export default function SessionConsent({ svg, inviteId, link, startSession, startedByCoachee }: { svg: string; inviteId: string; link: string; startSession: () => Promise<void>; startedByCoachee?: boolean }) {
+export default function SessionConsent({ svg, bits, n, inviteId, link, startSession, startedByCoachee }: { svg: string; bits: string; n: number; inviteId: string; link: string; startSession: () => Promise<void>; startedByCoachee?: boolean }) {
   const [status, setStatus] = useState<Status>(startedByCoachee ? "consented" : "waiting");
   const [copied, setCopied] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!canvas.current) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const run = startParticleQr(canvas.current, { bits, n, phaseOverride: still ? "hold" : undefined });
+    return () => run.stop();
+  }, [bits, n]);
   useEffect(() => {
     if (status === "consented") return;
     const t = setInterval(async () => {
@@ -25,7 +33,7 @@ export default function SessionConsent({ svg, inviteId, link, startSession, star
   const c = STEP[status];
   return (
     <div className="consentflow" data-status={status}>
-      <div className="qrbox" aria-label="Consent code for the coachee to scan" dangerouslySetInnerHTML={{ __html: svg }} />
+      <div className="qrbox"><canvas ref={canvas} role="img" aria-label="Consent code for the coachee to scan" /><noscript><div dangerouslySetInnerHTML={{ __html: svg }} /></noscript></div>
       <div className="consentside">
         <span className="eyebrow">{c.t}</span>
         <p className="lead" style={{ margin: "0 0 14px" }}>{c.d}</p>

@@ -55,6 +55,16 @@ export default async function Page() {
         <p className="note">Orientation only, in our own words. See the International Coaching Federation for the full competency framework.</p>
       </div>
 
+      <div className="panel"><h2>How Huvoxa Coach compares</h2>
+        <p className="note">From our research on coaching software.</p>
+        <div className="grid">
+          <div className="card"><span className="eyebrow">CoachAccountable</span><p style={{ margin: 0 }}>The closest in shape: a branded client portal, worksheets and assessments, action steps, session notes, scheduling and billing. Reviewers like that everything is in one place.</p></div>
+          <div className="card"><span className="eyebrow">BetterUp and CoachHub</span><p style={{ margin: 0 }}>Lead on coach matching, an always-on AI coach between sessions, automated post-session summaries, and reports for the client organisation.</p></div>
+          <div className="card"><span className="eyebrow">AI note-takers (Otter, Fathom and similar)</span><p style={{ margin: 0 }}>Record and summarise sessions, with little coaching-specific structure.</p></div>
+          <div className="card" style={{ borderTop: "3px solid var(--aqua)" }}><span className="eyebrow">Huvoxa Coach</span><p style={{ margin: 0 }}>Consent built in, only de-identified text reaches the AI, the app guides the coach proactively, and the coachee&apos;s own app keeps coaching alive between sessions.</p></div>
+        </div>
+      </div>
+
       <div className="panel"><h2>Boundaries and duty of care</h2>
         <ul>{BOUNDARIES.map((b) => <li key={b} style={{ margin: "6px 0" }}>{b}</li>)}</ul>
       </div>

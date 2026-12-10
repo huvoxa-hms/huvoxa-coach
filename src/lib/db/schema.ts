@@ -42,6 +42,21 @@ export const user = pgTable("user", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Passkeys (Face ID, fingerprint, device PIN) for signing in without a password. Table shape is Better Auth's passkey plug-in. */
+export const passkey = pgTable("passkey", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  publicKey: text("public_key").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  credentialID: text("credential_id").notNull(),
+  counter: integer("counter").notNull(),
+  deviceType: text("device_type").notNull(),
+  backedUp: boolean("backed_up").notNull(),
+  transports: text("transports"),
+  createdAt: timestamp("created_at", { withTimezone: true }),
+  aaguid: text("aaguid"),
+});
+
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
@@ -173,6 +188,10 @@ export const coachees = pgTable(
     coachingModel: text("coaching_model").notNull().default("huvoxa"),
     /** What the engagement is about (leadership, executive, career...). See src/lib/model/coaching-types.ts. */
     coachingType: text("coaching_type"),
+    /** An AI-built plan waiting for the coach to accept (goal, success evidence, type, model). Cleared on accept. */
+    planDraft: jsonb("plan_draft").$type<Record<string, unknown>>(),
+    /** The coachee's own photo, small JPEG, encrypted. Shown only to their coach. */
+    photoEnc: text("photo_enc"),
     createdAt: createdAt(),
     deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),

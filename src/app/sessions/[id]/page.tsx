@@ -12,7 +12,7 @@ import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
 import { reidentify } from "@/lib/privacy/deidentify";
 import SessionConsent from "@/components/SessionConsent";
-import { qrArtSvg } from "@/lib/qr/art";
+import { qrArtSvg, qrMatrix } from "@/lib/qr/art";
 import { pairingStatus } from "@/lib/phase2/consent-portal";
 import { getReview } from "@/lib/pipeline/review";
 import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
@@ -54,11 +54,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Consent state: has the coachee already agreed on their phone, and is a scan in progress?
   const [given] = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, s.coacheeId), eq(consents.kind, "recording"), eq(consents.method, "portal"), isNull(consents.withdrawnAt))).limit(1);
   const onFile = !!given;
-  let pair: { svg: string; inviteId: string; link: string; already: boolean } | null = null;
+  let pair: { svg: string; bits: string; n: number; inviteId: string; link: string; already: boolean } | null = null;
   if (s.status === "briefed" && i && t) {
     const link = `${process.env.APP_URL ?? ""}/consent/${t}`;
     const st = await pairingStatus(db, actor, i).catch(() => "waiting" as const);
-    pair = { svg: qrArtSvg(link, { id: "sq" }), inviteId: i, link, already: st === "consented" };
+    const m = qrMatrix(link);
+    pair = { svg: qrArtSvg(link, { id: "sq" }), bits: m.bits, n: m.n, inviteId: i, link, already: st === "consented" };
   }
 
   return (
@@ -103,7 +104,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {s.status === "briefed" ? (
         <div className="panel"><span className="eyebrow">Step 2 · Consent</span><h2>Ask your coachee to scan</h2>
           {pair ? (
-            <SessionConsent svg={pair.svg} inviteId={pair.inviteId} link={pair.link} startSession={usePortalConsentAction.bind(null, id)} startedByCoachee={pair.already} />
+            <SessionConsent svg={pair.svg} bits={pair.bits} n={pair.n} inviteId={pair.inviteId} link={pair.link} startSession={usePortalConsentAction.bind(null, id)} startedByCoachee={pair.already} />
           ) : onFile ? (
             <>
               <p className="lead">{c?.label} already agreed to recording on their phone. You can start now. They can withdraw at any time from their own link.</p>

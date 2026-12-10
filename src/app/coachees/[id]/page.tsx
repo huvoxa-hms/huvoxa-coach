@@ -19,6 +19,11 @@ import ProgressPanel from "@/components/ProgressPanel";
 import { activitiesForCoach, listGoalRatings } from "@/lib/progress/service";
 import { listRounds } from "@/lib/hds360/service";
 import { commitments as commitmentsTable } from "@/lib/db/schema";
+import { journeyFor, syncMilestones, PlanDraft } from "@/lib/plan/service";
+import { acceptPlanAction, buildPlanAction, discardPlanAction } from "@/app/actions/plan";
+import { Lines, Ring } from "@/components/charts";
+import Avatar from "@/components/Avatar";
+import { photoOf } from "@/lib/photo/service";
 import InsightsHub from "@/components/InsightsHub";
 import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
@@ -48,6 +53,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const customOnes = await listCustom(db, actor.userId);
 
   const models = await listModels(db, actor.userId);
+  await syncMilestones(db, id);
+  const journey2 = await journeyFor(db, id);
+  const pd = PlanDraft.safeParse(c.planDraft);
+  const planDraft = pd.success ? pd.data : null;
   const thread = await threadForCoach(db, getCipher(), actor, id);
   const hasEmail = contactsConfigured() ? await getContacts().has("coachee", id) : false;
   const qdata = await listForCoach(db, getCipher(), actor, id);
@@ -79,7 +88,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <Shell name={name}>
       <div className="pagehead"><span className="eyebrow">Coachee</span>
-            <h1>{c.label}</h1></div>
+            <div className="row" style={{ gap: 14 }}><Avatar photo={photoOf(getCipher(), c)} label={c.label} size={56} /><h1>{c.label}</h1></div></div>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {c.deletionRequestedAt ? <div className="alert" role="alert" style={{ marginTop: 12 }}>This coachee has asked for everything held about them to be deleted. Use "Delete everything" at the bottom of this page.</div> : null}
       {c.supervisorShareDeclinedAt ? <p className="note">This coachee has said no to supervision sharing.</p> : null}
@@ -109,7 +118,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div key={x.code} className={`insight ${x.tone}`}><div className="ico">{x.tone === "warn" ? "!" : x.tone === "good" ? "✓" : "i"}</div><div style={{ flex: 1 }}><b>{x.title}</b><div className="why">{x.why}</div></div><Link className="btn ghost" href={x.href}>{x.cta}</Link></div>
             ))}
           </div>
+          {progress.ratings.length > 1 ? <div className="panel"><h3>Confidence in the goal</h3><Lines labels={progress.ratings.map((r) => r.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }))} series={[{ name: "Confidence", values: progress.ratings.map((r) => r.rating) }]} max={10} /></div> : null}
           <div className="grid">
+            <div className="panel" style={{ display: "grid", placeItems: "center", margin: 0 }}><Ring value={journey2.steps.filter((x) => x.done).length} total={journey2.steps.length} label="steps of the journey done" /></div>
             <div className="card stat"><b>{sess.filter((x) => x.status !== "planned").length}</b><span>sessions held</span></div>
             <div className="card stat"><b>{progress.commitments.kept}/{progress.commitments.kept + progress.commitments.notKept + progress.commitments.open}</b><span>experiments kept</span></div>
             <div className="card stat"><b>{progress.ratings.length ? progress.ratings[progress.ratings.length - 1]!.rating : "–"}</b><span>latest confidence in the goal</span></div>
@@ -119,46 +130,74 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "plan" ? (
         <>
-          <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Decide what this coaching is for, how it will run, and what success looks like. Everything else in the app works off this page.</p></div>
-      <div className="grid">
-        <div className="panel">
-          <h2>Goal</h2>
-          <p className="note">Describe the goal and the three kinds of evidence of success.</p>
-          <form action={saveGoal.bind(null, id)}>
-            <label className="f" htmlFor="text">Goal</label><textarea id="text" name="text" defaultValue={goal?.text ?? ""} required />
-            <label className="f" htmlFor="behaviour">Behaviour: what would be seen</label><input id="behaviour" name="behaviour" type="text" defaultValue={goal?.evidenceBehaviour ?? ""} />
-            <label className="f" htmlFor="perception">Perception: what others would say</label><input id="perception" name="perception" type="text" defaultValue={goal?.evidencePerception ?? ""} />
-            <label className="f" htmlFor="impact">Business impact: what would change</label><input id="impact" name="impact" type="text" defaultValue={goal?.evidenceImpact ?? ""} />
-            <div className="row" style={{ marginTop: 12 }}><button className="btn">Save goal</button></div>
-          </form>
-        </div>
+          <div className="panel">
+            <span className="eyebrow">Where you are</span>
+            <div className="steps">{journey2.steps.map((st, i) => <Link key={st.k} href={`${self}?tab=${st.tab}`} style={{ textDecoration: "none", color: "inherit", flex: 1 }} className={`step ${st.done ? "done" : i === journey2.steps.findIndex((x) => !x.done) ? "now" : ""}`}><i>{st.done ? "✓" : i + 1}</i>{st.k}</Link>)}</div>
+            <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{journey2.steps.find((x) => !x.done)?.hint ?? "Every step is under way."} This updates by itself.</p>
+          </div>
 
-        <div className="panel">
-          <h2>Where you are</h2>
-          <p className="note">These set the layer the app proposes for the next session. You can always change it.</p>
-          <form action={setMilestones.bind(null, id)}>
-            <label className="f"><input type="checkbox" name="contract" defaultChecked={!!c.contractAgreedAt} /> Contract agreed with coachee and sponsor</label>
-            <label className="f"><input type="checkbox" name="drivers" defaultChecked={!!c.driversExploredAt} /> Drivers and derailers explored</label>
-            <div className="row" style={{ marginTop: 12 }}><button className="btn ghost">Save</button></div>
-          </form>
-        </div>
-      </div>
-      <div className="panel">
-        <h2>Type of coaching</h2>
-        <p className="note">{getType(c.coachingType) ? <>{getType(c.coachingType)!.summary} Start with: {getType(c.coachingType)!.startWith.join(", ").replaceAll("-", " ")}. <Link href="/guide">See the guide</Link>.</> : <>What is this engagement about? <Link href="/guide">See the guide</Link>.</>}</p>
-        <form action={setCoachingTypeAction.bind(null, id)} className="row">
-          <select name="type" aria-label="Type of coaching" defaultValue={c.coachingType ?? ""} style={{ width: 280 }}><option value="">Not set</option>{COACHING_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-          <button className="btn">Save</button>
-        </form>
-      </div>
-      <div className="panel">
-        <h2>Coaching model</h2>
-        <p className="note">The four layers always run underneath. A model adds stage prompts to the briefing. Now: {(models.find((m) => m.id === c.coachingModel) ?? models[0]!).name}. {(models.find((m) => m.id === c.coachingModel) ?? models[0]!).summary} <Link href="/models">Write your own model</Link></p>
-        <form action={setCoachingModelAction.bind(null, id)} className="row">
-          <select name="model" aria-label="Coaching model" defaultValue={c.coachingModel} style={{ width: 240 }}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-          <button className="btn">Save</button>
-        </form>
-      </div>
+          {c.planDraft && planDraft ? (
+            <div className="panel" style={{ borderTop: "3px solid var(--aqua)" }}>
+              <span className="eyebrow">Suggested plan · from your coachee&apos;s answers</span>
+              <h2>{planDraft.goal}</h2>
+              <div className="grid" style={{ margin: "12px 0" }}>
+                <div className="card"><span className="eyebrow">You would see</span>{planDraft.behaviour || "–"}</div>
+                <div className="card"><span className="eyebrow">Others would say</span>{planDraft.perception || "–"}</div>
+                <div className="card"><span className="eyebrow">Business impact</span>{planDraft.impact || "–"}</div>
+              </div>
+              <p><span className="pill">{getType(planDraft.type)?.name ?? "Type: keep as is"}</span> <span className="pill">{models.find((m) => m.id === planDraft.model)?.name ?? "Model: keep as is"}</span></p>
+              <h3 style={{ marginTop: 14 }}>Why this plan</h3><ul className="clean">{planDraft.why.map((w) => <li key={w}>{w}</li>)}</ul>
+              {planDraft.firstSession.length ? <><h3 style={{ marginTop: 14 }}>Questions for the first session</h3><ul className="clean">{planDraft.firstSession.map((w) => <li key={w}>{w}</li>)}</ul></> : null}
+              <div className="row" style={{ marginTop: 14 }}>
+                <form action={acceptPlanAction.bind(null, id)}><button className="btn">Use this plan</button></form>
+                <form action={buildPlanAction.bind(null, id)}><button className="btn ghost">Build again</button></form>
+                <form action={discardPlanAction.bind(null, id)}><button className="btn ghost">Discard</button></form>
+              </div>
+              <p className="note">Nothing changes until you press Use this plan. You can adjust everything afterwards.</p>
+            </div>
+          ) : goal ? (
+            <div className="panel">
+              <span className="eyebrow">Your plan</span>
+              <h2>{goal.text}</h2>
+              <div className="grid" style={{ margin: "12px 0" }}>
+                <div className="card"><span className="eyebrow">You would see</span>{goal.evidenceBehaviour || "–"}</div>
+                <div className="card"><span className="eyebrow">Others would say</span>{goal.evidencePerception || "–"}</div>
+                <div className="card"><span className="eyebrow">Business impact</span>{goal.evidenceImpact || "–"}</div>
+              </div>
+              <p><span className="pill">{getType(c.coachingType)?.name ?? "Type not set"}</span> <span className="pill">{(models.find((m) => m.id === c.coachingModel) ?? models[0]!).name}</span></p>
+              {getType(c.coachingType) ? <p className="note">{getType(c.coachingType)!.summary} <Link href="/guide">See the guide</Link>.</p> : null}
+              <form action={buildPlanAction.bind(null, id)}><button className="btn ghost">Rebuild with AI from the latest answers</button></form>
+            </div>
+          ) : (
+            <div className="panel">
+              <span className="eyebrow">Your plan</span>
+              <h2>Let the app draft the plan</h2>
+              <p className="lead">It reads your coachee&apos;s needs analysis, any assessments you added and the first session, then proposes the goal, what success looks like, the type of coaching and the model. You accept or adjust it.</p>
+              {!journey2.needs ? (
+                <div className="insight"><div className="ico">→</div><div style={{ flex: 1 }}><b>Start with the needs analysis</b><div className="why">It takes your coachee about 12 minutes and gives the plan something real to work from.</div></div><Link className="btn" href={`${self}?tab=insights`}>Send it</Link></div>
+              ) : null}
+              <form action={buildPlanAction.bind(null, id)} style={{ marginTop: 12 }}><button className="btn">{journey2.needs ? "Draft my plan" : "Draft from what I have so far"}</button></form>
+            </div>
+          )}
+
+          <details className="panel">
+            <summary style={{ cursor: "pointer", fontWeight: 600 }}>Adjust by hand</summary>
+            <form action={saveGoal.bind(null, id)} style={{ marginTop: 12 }}>
+              <label className="f" htmlFor="text">Goal</label><textarea id="text" name="text" defaultValue={goal?.text ?? ""} required />
+              <label className="f" htmlFor="behaviour">Behaviour: what would be seen</label><input id="behaviour" name="behaviour" type="text" defaultValue={goal?.evidenceBehaviour ?? ""} />
+              <label className="f" htmlFor="perception">Perception: what others would say</label><input id="perception" name="perception" type="text" defaultValue={goal?.evidencePerception ?? ""} />
+              <label className="f" htmlFor="impact">Business impact: what would change</label><input id="impact" name="impact" type="text" defaultValue={goal?.evidenceImpact ?? ""} />
+              <div className="row" style={{ marginTop: 12 }}><button className="btn">Save goal</button></div>
+            </form>
+            <form action={setCoachingTypeAction.bind(null, id)} className="row" style={{ marginTop: 16 }}>
+              <select name="type" aria-label="Type of coaching" defaultValue={c.coachingType ?? ""} style={{ width: 280 }}><option value="">Type not set</option>{COACHING_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+              <button className="btn ghost">Save type</button>
+            </form>
+            <form action={setCoachingModelAction.bind(null, id)} className="row" style={{ marginTop: 10 }}>
+              <select name="model" aria-label="Coaching model" defaultValue={c.coachingModel} style={{ width: 280 }}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+              <button className="btn ghost">Save model</button>
+            </form>
+          </details>
         </>
       ) : null}
 

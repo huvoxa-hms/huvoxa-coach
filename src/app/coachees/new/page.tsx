@@ -1,3 +1,4 @@
+import { COACHING_TYPES } from "@/lib/model/coaching-types";
 import Shell from "@/components/Shell";
 import { createCoachee } from "@/app/actions/coachee";
 import { requireCoach } from "@/lib/auth/session";
@@ -21,6 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <label className="f" htmlFor="team">Team members they may mention (comma separated)</label><input id="team" name="team" type="text" />
           <label className="f" htmlFor="place">City or location</label><input id="place" name="place" type="text" />
           <label className="f" htmlFor="role">Job title</label><input id="role" name="role" type="text" />
+          <label className="f" htmlFor="type">What is this coaching about? (optional)</label>
+          <select id="type" name="type" defaultValue=""><option value="">Not sure yet. Let the plan suggest it</option>{COACHING_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <p className="note">Next you will send your coachee a short needs analysis. The app then drafts the goal, the type of coaching and the model for you.</p>
           <div className="row" style={{ marginTop: 16 }}><button className="btn">Add coachee</button></div>
         </form>
       </div>

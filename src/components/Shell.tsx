@@ -40,7 +40,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
   }
   const MATCH: Record<string, string[]> = {
     today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], assessments: ["/assessments"], resources: ["/resources"],
-    practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], team: ["/team"], admin: ["/admin"],
+    practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
   };
   void active;
   const link = (href: string, label: string, icon: React.ReactNode, key: string, badge = 0) => (
@@ -62,6 +62,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             {link("/practice", "Grow as a coach", I.practice, "practice")}
             <div className="navgroup">Account</div>
             {link("/settings", "Settings", I.settings, "settings")}
+            {link("/install", "Get the app", I.practice, "install")}
             {inTeam ? link("/team", "Team", I.team, "team") : null}
           </>
         )}

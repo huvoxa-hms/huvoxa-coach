@@ -333,3 +333,11 @@ export async function revokeSponsorLinksAction(coacheeId: string) {
   try { await revokeSponsorLinks(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   redirect(`/coachees/${coacheeId}?tab=connect`);
 }
+
+export async function savePhotoAction(token: string, dataUrl: string): Promise<{ error?: string }> {
+  try { const { setPhoto } = await import("@/lib/photo/service"); await setPhoto(db(), getCipher(), token, dataUrl); return {}; } catch (e) { return { error: e instanceof Error ? e.message : "Could not save" }; }
+}
+export async function removePhotoAction(token: string): Promise<void> {
+  const { removePhoto } = await import("@/lib/photo/service");
+  try { await removePhoto(db(), token); } catch { /* link no longer valid */ }
+}

@@ -1,3 +1,4 @@
+import { syncMilestones } from "@/lib/plan/service";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
@@ -25,11 +26,13 @@ export async function buildBriefing(db: Db, coachId: string, sessionId: string) 
   // "Nothing identified as missed in the debrief is lost. It becomes the first item in the next briefing."
   const missed = await db.select().from(missedItems).where(and(eq(missedItems.coacheeId, c.id), isNull(missedItems.resolvedInSessionId))).orderBy(missedItems.createdAt);
 
+  await syncMilestones(db, c.id);
+  const [fresh] = await db.select().from(coachees).where(eq(coachees.id, c.id)).limit(1);
   const layer = proposeLayer({
-    contractAgreed: !!c.contractAgreedAt,
+    contractAgreed: !!(fresh ?? c).contractAgreedAt,
     goalAgreed: !!goal,
     evidenceOfSuccessAgreed: !!(goal?.evidenceBehaviour && goal.evidencePerception && goal.evidenceImpact),
-    driversExplored: !!c.driversExploredAt,
+    driversExplored: !!(fresh ?? c).driversExploredAt,
     openExperiments: open.length,
     keptExperiments: kept.length,
   });

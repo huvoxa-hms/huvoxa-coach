@@ -136,3 +136,51 @@ export function RiskMatrix({ points }: { points: MatrixPoint[] }) {
     </svg>
   );
 }
+
+/** Vertical bars with a label under each. For counts over time, such as sessions per week. */
+export function Bars({ data, height = 140, unit = "" }: { data: { label: string; value: number }[]; height?: number; unit?: string }) {
+  const max = Math.max(1, ...data.map((d) => d.value));
+  return (
+    <div role="img" aria-label={`Bars: ${data.map((d) => `${d.label} ${d.value}${unit}`).join(", ")}`} style={{ display: "flex", alignItems: "flex-end", gap: 8, height: height + 34 }}>
+      {data.map((d) => (
+        <div key={d.label} style={{ flex: 1, textAlign: "center", fontSize: 11, color: "var(--mute)" }}>
+          <div style={{ height: height * (d.value / max) || 3, minHeight: 3, borderRadius: 8, background: d.value ? "linear-gradient(180deg, var(--accent), var(--aqua))" : "var(--soft)", marginBottom: 4, position: "relative" }}>
+            {d.value ? <span style={{ position: "absolute", top: -17, left: 0, right: 0, color: "var(--ink)", fontWeight: 600 }}>{d.value}</span> : null}
+          </div>
+          {d.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** A progress ring: one number in the middle, with a caption. */
+export function Ring({ value, total, label, size = 120 }: { value: number; total: number; label: string; size?: number }) {
+  const r = size / 2 - 10, c = 2 * Math.PI * r, f = total > 0 ? Math.min(1, value / total) : 0;
+  return (
+    <figure style={{ margin: 0, textAlign: "center" }} role="img" aria-label={`${label}: ${value} of ${total}`}>
+      <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size}>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--soft)" strokeWidth="10" />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent)" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${c * f} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central" style={{ font: "600 22px var(--f-head)", fill: "var(--ink)" }}>{value}/{total}</text>
+      </svg>
+      <figcaption className="note">{label}</figcaption>
+    </figure>
+  );
+}
+
+/** One bar split into labelled parts. For "where are my coachees". */
+export function Segments({ parts }: { parts: { label: string; value: number; color: string }[] }) {
+  const total = parts.reduce((t, p) => t + p.value, 0);
+  if (!total) return null;
+  return (
+    <div>
+      <div style={{ display: "flex", height: 16, borderRadius: 8, overflow: "hidden", gap: 2 }} role="img" aria-label={parts.map((p) => `${p.label} ${p.value}`).join(", ")}>
+        {parts.filter((p) => p.value).map((p) => <span key={p.label} style={{ flex: p.value, background: p.color }} />)}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 14px", marginTop: 8, fontSize: 13 }}>
+        {parts.map((p) => <span key={p.label}><i style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: p.color, marginInlineEnd: 6 }} />{p.label} <b>{p.value}</b></span>)}
+      </div>
+    </div>
+  );
+}

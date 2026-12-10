@@ -164,8 +164,8 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 }
 
 .consentflow { display: grid; grid-template-columns: minmax(0, 260px) 1fr; gap: 24px; align-items: center; }
-.qrbox { background: #fff; border-radius: 22px; padding: 14px; box-shadow: var(--shadow); line-height: 0; }
-.qrbox svg { width: 100%; height: auto; display: block; }
+.qrbox { border-radius: 28px; line-height: 0; box-shadow: var(--shadow); position: relative; }
+.qrbox canvas { width: 100%; aspect-ratio: 1; height: auto; border-radius: 28px; display: block; }
 .consentflow[data-status="consented"] .qrbox { opacity: .35; filter: grayscale(1); }
 @media (max-width: 640px) { .consentflow { grid-template-columns: 1fr; justify-items: center; text-align: center; } .qrbox { max-width: 240px; } }
 

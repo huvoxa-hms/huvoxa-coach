@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import Avatar from "@/components/Avatar";
+import { photoOf } from "@/lib/photo/service";
+import { getCipher } from "@/lib/security/crypto";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { coachees, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
+import { Bars, Ring, Segments } from "@/components/charts";
+import { journeyFor } from "@/lib/plan/service";
+import { coachees, commitments, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
 import { signalsForCoach } from "@/lib/watch/signals";
 import { loadExampleAction } from "@/app/actions/coachee";
 
@@ -25,6 +30,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const todo = sig.filter((s) => s.tone !== "good");
   const wins = sig.filter((s) => s.tone === "good");
   const first = name?.split(" ")[0] ?? "";
+  // Charts: sessions per week (last 8), where coachees are in the journey, and how many experiments were kept.
+  const since = new Date(Date.now() - 56 * 86_400_000);
+  const recent = await db.select({ at: sessions.createdAt, status: sessions.status }).from(sessions).where(and(eq(sessions.coachId, actor.userId), gte(sessions.createdAt, since)));
+  const weeks = Array.from({ length: 8 }, (_, i) => { const end = Date.now() - (7 - i) * 7 * 86_400_000; return { label: new Date(end).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), value: recent.filter((r) => +r.at > end - 7 * 86_400_000 && +r.at <= end).length }; });
+  const stages = { start: 0, understand: 0, coaching: 0 };
+  for (const r of rows) { const j = await journeyFor(db, r.id); if (j.held > 0) stages.coaching++; else if (j.needs || j.drivers) stages.understand++; else stages.start++; }
+  const cm = rows.length ? await db.select({ status: commitments.status }).from(commitments).innerJoin(coachees, eq(coachees.id, commitments.coacheeId)).where(eq(coachees.coachId, actor.userId)) : [];
+  const kept = cm.filter((x) => x.status === "kept").length, closedCm = cm.filter((x) => x.status !== "open").length;
 
   return (
     <Shell name={name}>
@@ -43,6 +56,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           {suggested.length ? <Link className="btn ghost" href="/resources?tab=suggested">{suggested.length} resource{suggested.length > 1 ? "s" : ""} found for your coachees</Link> : null}
         </div>
       </div>
+
+      {rows.length > 0 ? (
+        <div className="grid">
+          <div className="panel"><h3>Sessions, last 8 weeks</h3><Bars data={weeks} /></div>
+          <div className="panel"><h3>Where your coachees are</h3><Segments parts={[{ label: "Getting started", value: stages.start, color: "#e8913a" }, { label: "Understanding", value: stages.understand, color: "#3aa6e8" }, { label: "In coaching", value: stages.coaching, color: "#00cabb" }]} />
+            <div style={{ marginTop: 16, display: "flex", justifyContent: "center" }}><Ring value={kept} total={closedCm} label="experiments kept" /></div></div>
+        </div>
+      ) : null}
 
       {rows.length === 0 ? (
         <div className="panel"><h2>How this works</h2>
@@ -96,7 +117,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
               const mine = sig.filter((x) => x.coacheeId === c.id);
               const w = mine.filter((x) => x.tone === "warn").length;
               return <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-                <div className="row" style={{ justifyContent: "space-between" }}><h3>{c.label}</h3>{c.status === "example" ? <span className="pill">Example</span> : w ? <span className="pill warn">{w} to look at</span> : <span className="pill ok">On track</span>}</div>
+                <div className="row" style={{ justifyContent: "space-between" }}><div className="row" style={{ gap: 10 }}><Avatar photo={photoOf(getCipher(), c)} label={c.label} size={36} /><h3>{c.label}</h3></div>{c.status === "example" ? <span className="pill">Example</span> : w ? <span className="pill warn">{w} to look at</span> : <span className="pill ok">On track</span>}</div>
                 <p className="note" style={{ margin: "6px 0 0" }}>{mine[0]?.title ?? "Open"}</p></Link>;
             })}
           </div>

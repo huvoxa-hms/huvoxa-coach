@@ -1,3 +1,8 @@
+import InstallGuide from "@/components/InstallGuide";
+import Avatar from "@/components/Avatar";
+import PhotoPicker from "@/components/PhotoPicker";
+import { photoOf } from "@/lib/photo/service";
+import { savePhotoAction, removePhotoAction } from "@/app/actions/phase2";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome } from "@/lib/phase2/coachee-app";
@@ -36,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { error, welcome, done, tab: tabParam } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
+  const myPhoto = (await openAccess(getDb(), token).then((o) => (o ? photoOf(getCipher(), o.coachee) : null)).catch(() => null));
   const thread = await threadForCoachee(getDb(), getCipher(), token);
   const pendingQs = await pendingForCoachee(getDb(), token);
   const myRatings = await ratingsForCoachee(getDb(), token);
@@ -57,6 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <main className="wrap" style={{ maxWidth: 720 }}>
       <div className="hero">
+        <div className="row" style={{ gap: 14, marginBottom: 10 }}><Avatar photo={myPhoto} label="Me" size={64} /><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
         <span className="eyebrow">Huvoxa Coach</span>
         <h1>Your coaching space</h1>
         <p className="lead" style={{ maxWidth: "46ch" }}>With {h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.</p>
@@ -69,6 +76,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
       {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Thank you. Your answers are with your coach.</div> : null}
+      <details className="panel"><summary style={{ cursor: "pointer", fontWeight: 600 }}>Keep this on your phone</summary><div style={{ marginTop: 12 }}><InstallGuide who="coachee" /></div></details>
       <nav className="tabs" aria-label="Sections">{TABS.map(([k, t]) => <Link key={k} href={`${base}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}</Link>)}</nav>
 
       {tab === "home" ? (

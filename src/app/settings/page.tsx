@@ -1,3 +1,4 @@
+import PasskeyPanel from "@/components/PasskeyPanel";
 import { eq } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
@@ -53,6 +54,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <p className="note">This must be a developer API key. A normal chat login cannot be used. The key is stored encrypted and never shown in full again.</p>
           <div className="row" style={{ marginTop: 12 }}><button className="btn">Save</button><span className="note">Credits: {p?.creditsBalance ?? 0} <a href="/billing">Buy credits</a></span></div>
         </form>
+      </div>
+
+      <div className="panel">
+        <h2>Biometric sign-in</h2>
+        <p className="lead">Sign in with Face ID, a fingerprint or your device PIN instead of typing your password. Do this once on each phone or laptop you use. <a href="/install">How to put the app on your phone</a>.</p>
+        <PasskeyPanel />
       </div>
 
       <div className="panel">

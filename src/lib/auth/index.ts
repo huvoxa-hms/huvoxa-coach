@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { passkey } from "@better-auth/passkey";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { getDb, schema, type Db } from "@/lib/db";
@@ -47,7 +48,7 @@ export function createAuth(db: Db) {
         },
       },
     },
-    plugins: [nextCookies()],
+    plugins: [passkey({ rpID: new URL(process.env.APP_URL ?? "http://localhost:3000").hostname, rpName: "Huvoxa Coach", origin: process.env.APP_URL ?? "http://localhost:3000" }), nextCookies()],
   });
 }
 

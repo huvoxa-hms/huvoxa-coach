@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import Avatar from "@/components/Avatar";
+import { photoOf } from "@/lib/photo/service";
+import { getCipher } from "@/lib/security/crypto";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
@@ -41,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             const flags = sig.filter((x) => x.coacheeId === c.id && x.tone === "warn").length;
             return (
               <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-                <div className="row" style={{ justifyContent: "space-between" }}><h3>{c.label}</h3>{c.status === "example" ? <span className="pill">Example</span> : flags ? <span className="pill warn">{flags} to look at</span> : <span className="pill ok">On track</span>}</div>
+                <div className="row" style={{ justifyContent: "space-between" }}><div className="row" style={{ gap: 10 }}><Avatar photo={photoOf(getCipher(), c)} label={c.label} size={36} /><h3>{c.label}</h3></div>{c.status === "example" ? <span className="pill">Example</span> : flags ? <span className="pill warn">{flags} to look at</span> : <span className="pill ok">On track</span>}</div>
                 <p className="note" style={{ margin: "8px 0 0" }}>{goal ? `Goal: ${goal.text.length > 80 ? goal.text.slice(0, 80) + "…" : goal.text}` : "No goal yet"}</p>
                 <p className="note" style={{ margin: "4px 0 0" }}>{mine.length} session{mine.length === 1 ? "" : "s"}</p>
               </Link>

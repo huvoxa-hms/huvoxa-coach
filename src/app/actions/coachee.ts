@@ -48,7 +48,8 @@ export async function createCoachee(f: FormData) {
     const existing = await db().select({ label: coachees.label }).from(coachees).where(eq(coachees.coachId, actor.userId));
     const letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[existing.length] ?? String(existing.length + 1);
     const label = `Coachee ${letter}`;
-    const [c] = await db().insert(coachees).values({ coachId: actor.userId, label }).returning();
+    const type = str(f, "type");
+    const [c] = await db().insert(coachees).values({ coachId: actor.userId, label, coachingType: getType(type) ? type : null }).returning();
     id = c!.id;
     const cipher = getCipher();
     await addVaultEntity(db(), cipher, id, { kind: "person", value: name, label });
@@ -62,7 +63,7 @@ export async function createCoachee(f: FormData) {
   } catch (e) {
     return fail("/coachees/new", e);
   }
-  redirect(`/coachees/${id}`);
+  redirect(`/coachees/${id}?tab=plan`);
 }
 
 export async function addName(coacheeId: string, f: FormData) {
