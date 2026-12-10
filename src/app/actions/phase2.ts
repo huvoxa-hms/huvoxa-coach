@@ -6,6 +6,7 @@ import { createConsentInvite, submitPortalConsent, usePortalConsent, withdrawPor
 import { acceptSupervisorInvite, inviteSupervisor, revokeShare, revokeSupervisor, shareWithSupervisor } from "@/lib/phase2/supervision";
 import { db, fail, str } from "./common";
 import { sendEmail } from "@/lib/email";
+import { createSponsorLink, revokeSponsorLinks } from "@/lib/sponsor/service";
 
 /** Email is a convenience: the link is always shown on screen too, so a failed send never blocks the work. The address is used once and not stored. */
 async function trySend(m: { to: string; subject: string; text: string }) {
@@ -296,4 +297,18 @@ export async function removeActivityAction(coacheeId: string, id: string) {
 export async function completeActivityAction(token: string, id: string, f: FormData) {
   try { await completeActivity(db(), getCipher(), token, id, str(f, "reflection")); } catch (e) { return fail(`/me/${token}`, e); }
   redirect(`/me/${token}#activities`);
+}
+
+export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  let token: string;
+  try { token = (await createSponsorLink(db(), actor, coacheeId, f.get("agreed") === "on")).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  const to = str(f, "email");
+  const sent = to ? await trySend({ to, subject: "Coaching progress summary", text: `A coaching progress summary has been shared with you, with the coachee's agreement. It shows the goal and activity counts only, no session content.\n\n${(process.env.APP_URL ?? "").replace(/\/$/, "")}/s/${token}\n\nThe link works for 60 days.` }) : false;
+  redirect(`/coachees/${coacheeId}?sponsor=${token}${sent ? "&emailed=1" : ""}`);
+}
+export async function revokeSponsorLinksAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  try { await revokeSponsorLinks(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}`);
 }

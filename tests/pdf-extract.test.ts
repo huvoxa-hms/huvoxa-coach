@@ -22,6 +22,14 @@ describe("PDF score extraction", () => {
     const parsed = hoganHds.parseImport(toCsv(hoganHds, r.scores as Record<string, number>));
     expect(hoganHds.validate(parsed.scores).issues).toEqual([]);
   });
+  it("reads the Hogan data-report layout (percentile column then raw score), ignoring the subscale list", () => {
+    const t = "HDS Data Report\nHDS Scales % R\nExcitable 61 30\nSkeptical 12 20\nCautious 55 31\nReserved 40 22\nLeisurely 77 29\nBold 83 35\nMischievous 5 18\nColorful 66 28\nImaginative 90 40\nDiligent 14 27\nDutiful 47 25\nSubscale Scores\nExcitable Volatile\nEasily Disappointed\nBold Entitled\nNorms: Global2023 © 2016 HOGAN";
+    const r = extractScalesFromText(t, hoganHds);
+    expect(r.found).toBe(11);
+    expect(r.scores.excitable).toBe(61);
+    expect(r.scores.imaginative).toBe(90);
+    expect(r.scores.dutiful).toBe(47);
+  });
   it("has an HPI plug-in with 7 scales", () => expect(hoganHpi.scales.length).toBe(7));
   it("reads a real PDF file", async () => {
     if (!existsSync("/tmp/hds.pdf")) return;

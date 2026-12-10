@@ -19,16 +19,16 @@ import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
-import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction } from "@/app/actions/phase2";
+import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
 import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; emailed?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string }> }) {
   const { id } = await params;
-  const { error, link, app, emailed } = await searchParams;
+  const { error, link, app, sponsor, emailed } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -68,6 +68,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={createConsentLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a consent link</button></form>
         </div>
         <p className="note">In person: show the QR, the coachee scans it with their phone camera, reads and agrees, and your screen updates at once.</p>
+      </div>
+
+      <div className="panel">
+        <h2>Sponsor view</h2>
+        <p className="lead">A read-only page for the person sponsoring the coaching. It shows the goal, confidence over time and counts of sessions, experiments and activities. No session content, notes or assessments. Valid 60 days.</p>
+        {sponsor ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once): <code>{`${process.env.APP_URL ?? ""}/s/${sponsor}`}</code></div> : null}
+        <form action={createSponsorLinkAction.bind(null, id)}>
+          <label className="f"><input type="checkbox" name="agreed" /> The coachee has agreed to share a progress summary with their sponsor.</label>
+          <div className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to the sponsor (optional)" style={{ width: 260 }} /><button className="btn ghost">Create sponsor link</button></div>
+        </form>
+        <form action={revokeSponsorLinksAction.bind(null, id)} style={{ marginTop: 8 }}><button className="btn ghost">Switch off sponsor links</button></form>
       </div>
 
       <QuestionnairePanel coacheeId={id} data={qdata} />

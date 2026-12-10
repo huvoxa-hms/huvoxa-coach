@@ -776,3 +776,15 @@ export const competencyRatings = pgTable("competency_ratings", {
   rating: integer("rating").notNull(),
   createdAt: createdAt(),
 }, (t) => [uniqueIndex("competency_ratings_unique").on(t.sessionId, t.frameworkId, t.competencyKey), index("competency_ratings_coach_idx").on(t.coachId, t.frameworkId)]);
+
+/** A read-only progress link for a sponsor (the person paying or sponsoring). Only made after the coach confirms the coachee agreed. */
+export const sponsorLinks = pgTable("sponsor_links", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  coacheeAgreedAt: timestamp("coachee_agreed_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
