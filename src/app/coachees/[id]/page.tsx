@@ -23,7 +23,7 @@ import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
-import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
+import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
 import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
@@ -46,6 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
   for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
+  const models = await listModels(db, actor.userId);
   const thread = await threadForCoach(db, getCipher(), actor, id);
   const hasEmail = contactsConfigured() ? await getContacts().has("coachee", id) : false;
   const qdata = await listForCoach(db, getCipher(), actor, id);
@@ -152,9 +153,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <div className="panel">
         <h2>Coaching model</h2>
-        <p className="note">The four layers always run underneath. A model adds stage prompts to the briefing. Now: {getModel(c.coachingModel).name}. {getModel(c.coachingModel).summary}</p>
+        <p className="note">The four layers always run underneath. A model adds stage prompts to the briefing. Now: {(models.find((m) => m.id === c.coachingModel) ?? models[0]!).name}. {(models.find((m) => m.id === c.coachingModel) ?? models[0]!).summary} <Link href="/models">Write your own model</Link></p>
         <form action={setCoachingModelAction.bind(null, id)} className="row">
-          <select name="model" aria-label="Coaching model" defaultValue={c.coachingModel} style={{ width: 240 }}>{COACHING_MODELS.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
+          <select name="model" aria-label="Coaching model" defaultValue={c.coachingModel} style={{ width: 240 }}>{models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
           <button className="btn">Save</button>
         </form>
       </div>

@@ -819,3 +819,14 @@ export const organisationMembers = pgTable("organisation_members", {
   createdAt: createdAt(),
   removedAt: timestamp("removed_at", { withTimezone: true }),
 }, (t) => [uniqueIndex("organisation_members_unique").on(t.orgId, t.email)]);
+
+/** A coaching model written by a coach (spec s20). Stages are prompts tied to a layer; no coachee content is held here. */
+export const customCoachingModels = pgTable("custom_coaching_models", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  orgId: text("org_id"), // set when the owner shares the model with the whole team
+  name: text("name").notNull(),
+  summary: text("summary").notNull().default(""),
+  stages: jsonb("stages").$type<{ id: string; label: string; layer: string; purpose: string; prompts: string[] }[]>().notNull(),
+  createdAt: createdAt(),
+}, (t) => [index("custom_coaching_models_coach_idx").on(t.coachId)]);

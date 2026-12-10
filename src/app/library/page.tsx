@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell name={name}>
       <h1>Library</h1>
-      <p className="note">Your questions and assessments. Only you see what you add.</p>
+      <p className="note">Your questions and assessments. Only you see what you add. Also: <a href="/models">your own coaching models</a>.</p>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
       {requested ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Request sent.</div> : null}

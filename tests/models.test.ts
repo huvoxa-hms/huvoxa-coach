@@ -50,3 +50,26 @@ describe("framework requests (admin)", () => {
     await expect(listFrameworkRequests(db, { email: "x@example.test" })).rejects.toThrow(NotAdmin);
   });
 });
+
+import { parseStages, createModel, listModels, resolveModel, lensForDb, deleteModel } from "@/lib/model/custom-models";
+
+describe("custom coaching models", () => {
+  it("parses stages and rejects bad lines", () => {
+    const s = parseStages("Arrive | Relationship | Settle in | What do you need? ; Why now?\nTry | change | | One experiment?");
+    expect(s.map((x) => [x.label, x.layer, x.prompts.length])).toEqual([["Arrive", "relationship", 2], ["Try", "change", 1]]);
+    expect(() => parseStages("Only one | insight | x")).toThrow(/at least two/);
+    expect(() => parseStages("A | nonsense | x\nB | insight | y")).toThrow(/layer/);
+    expect(() => parseStages("A | insight\nB | change | y")).toThrow(/purpose or at least one prompt/);
+  });
+  it("a coach's model is listed, drives the briefing lens, and is private to them", async () => {
+    const db = await createTestDb();
+    const a = await makeCoach(db); const b = await makeCoach(db);
+    const m = await createModel(db, a.id, "My model", "", "Arrive | Relationship | Settle | Ready?\nTry | Change | Act | What next?", null);
+    expect((await listModels(db, a.id)).some((x) => x.id === "custom:" + m.id)).toBe(true);
+    expect((await listModels(db, b.id)).some((x) => x.id === "custom:" + m.id)).toBe(false);
+    expect((await lensForDb(db, "custom:" + m.id, "change"))?.stages.map((s) => s.label)).toEqual(["Try"]);
+    expect((await resolveModel(db, "custom:gone")).id).toBe("huvoxa");
+    await deleteModel(db, a.id, m.id);
+    expect((await listModels(db, a.id)).some((x) => x.custom)).toBe(false);
+  });
+});

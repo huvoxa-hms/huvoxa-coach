@@ -1,7 +1,7 @@
 "use server";
 import { getType } from "@/lib/model/coaching-types";
 import { and, eq } from "drizzle-orm";
-import { COACHING_MODELS } from "@/lib/model/coaching-models";
+import { listModels } from "@/lib/model/custom-models";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { coachees, coachProfiles, goals, sessions } from "@/lib/db/schema";
@@ -189,7 +189,7 @@ export async function setCoachingModelAction(coacheeId: string, f: FormData) {
   try {
     await requireOwnCoachee(db(), actor, coacheeId);
     const m = str(f, "model");
-    if (!COACHING_MODELS.some((x) => x.id === m)) throw new Error("Choose a model from the list");
+    if (!(await listModels(db(), actor.userId)).some((x) => x.id === m)) throw new Error("Choose a model from the list");
     await db().update(coachees).set({ coachingModel: m }).where(eq(coachees.id, coacheeId));
   } catch (e) {
     return fail(`/coachees/${coacheeId}`, e);
