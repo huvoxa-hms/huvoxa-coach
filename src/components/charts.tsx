@@ -1,0 +1,107 @@
+/** Small, dependency-free SVG charts. They render on the server and carry text alternatives. */
+const INK = "var(--accent)";
+const MUTE = "var(--mute)";
+const LINE = "var(--line)";
+
+export type RadarPoint = { label: string; a: number; b?: number };
+
+/** Radar (wheel) with up to two series on a 0..max scale. a = main, b = comparison. */
+export function Radar({ points, max = 10, aName = "Satisfaction", bName = "Importance", size = 340 }: { points: RadarPoint[]; max?: number; aName?: string; bName?: string; size?: number }) {
+  const n = points.length;
+  if (n < 3) return null;
+  const c = size / 2, r = size / 2 - 62;
+  const pt = (i: number, v: number) => { const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n; const rr = (v / max) * r; return [c + rr * Math.cos(ang), c + rr * Math.sin(ang)] as const; };
+  const poly = (get: (p: RadarPoint) => number) => points.map((p, i) => pt(i, get(p)).join(",")).join(" ");
+  const hasB = points.some((p) => p.b != null);
+  return (
+    <figure style={{ margin: 0 }}>
+      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${aName}${hasB ? ` and ${bName}` : ""} by area: ${points.map((p) => `${p.label} ${p.a}${p.b != null ? ` of ${p.b}` : ""}`).join(", ")}`} style={{ width: "100%", maxWidth: size, display: "block", margin: "0 auto" }}>
+        {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} points={points.map((_, i) => pt(i, max * f).join(",")).join(" ")} fill="none" stroke={LINE} strokeWidth={1} />)}
+        {points.map((_, i) => { const [x, y] = pt(i, max); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke={LINE} strokeWidth={1} />; })}
+        {hasB ? <polygon points={poly((p) => p.b ?? 0)} fill="none" stroke={MUTE} strokeWidth={1.5} strokeDasharray="5 4" /> : null}
+        <polygon points={poly((p) => p.a)} fill={INK} fillOpacity={0.14} stroke={INK} strokeWidth={2} />
+        {points.map((p, i) => { const [x, y] = pt(i, p.a); return <circle key={i} cx={x} cy={y} r={3.5} fill={INK} />; })}
+        {points.map((p, i) => {
+          const [x, y] = pt(i, max * 1.2);
+          const anchor = x < c - 8 ? "end" : x > c + 8 ? "start" : "middle";
+          const words = p.label.split(" ");
+          const half = Math.ceil(words.length / 2);
+          const lines = words.length > 2 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [p.label];
+          return <text key={i} x={x} y={y - (lines.length - 1) * 6} textAnchor={anchor} fontSize={11} fill="currentColor">{lines.map((l, k) => <tspan key={k} x={x} dy={k === 0 ? 0 : 13}>{l}</tspan>)}</text>;
+        })}
+      </svg>
+      <figcaption className="note" style={{ textAlign: "center" }}>
+        <span style={{ color: INK }}>━</span> {aName}{hasB ? <> &nbsp; <span style={{ color: MUTE }}>╌</span> {bName}</> : null}
+      </figcaption>
+    </figure>
+  );
+}
+
+export type GapRow = { label: string; importance: number; satisfaction: number; highlight?: boolean };
+
+/** One row per area: a bar for satisfaction against a tick for importance. The gap is what to talk about. */
+export function GapBars({ rows }: { rows: GapRow[] }) {
+  const sorted = [...rows].sort((a, b) => b.importance - b.satisfaction - (a.importance - a.satisfaction));
+  return (
+    <div role="img" aria-label={`Importance against satisfaction: ${sorted.map((r) => `${r.label} importance ${r.importance}, satisfaction ${r.satisfaction}`).join("; ")}`}>
+      {sorted.map((r) => {
+        const gap = r.importance - r.satisfaction;
+        return (
+          <div key={r.label} style={{ display: "grid", gridTemplateColumns: "minmax(110px, 38%) 1fr 54px", gap: 10, alignItems: "center", margin: "7px 0" }}>
+            <span style={{ fontSize: 13, fontWeight: r.highlight ? 600 : 400 }}>{r.label}</span>
+            <span style={{ position: "relative", height: 14, background: "var(--soft)", borderRadius: 7, display: "block" }}>
+              <span style={{ position: "absolute", inset: "0 auto 0 0", width: `${r.satisfaction * 10}%`, background: gap >= 2 && r.importance >= 6 ? "var(--warn)" : INK, borderRadius: 7, opacity: 0.85 }} />
+              <span style={{ position: "absolute", top: -3, bottom: -3, left: `calc(${r.importance * 10}% - 1px)`, width: 2, background: "currentColor" }} />
+            </span>
+            <span className="note" style={{ textAlign: "right" }}>{gap > 0 ? `gap ${gap}` : "met"}</span>
+          </div>
+        );
+      })}
+      <p className="note" style={{ margin: "6px 0 0" }}>Bar = satisfaction now. Black tick = how important it is. Amber = important and under-served.</p>
+    </div>
+  );
+}
+
+export type Series = { name: string; values: (number | null)[]; dashed?: boolean };
+
+/** Line chart over time, shared 0..max y-axis, categorical x labels. */
+export function Lines({ labels, series, max = 100, height = 190, unit = "" }: { labels: string[]; series: Series[]; max?: number; height?: number; unit?: string }) {
+  const W = 560, padL = 34, padR = 12, padT = 12, padB = 28;
+  const iw = W - padL - padR, ih = height - padT - padB;
+  const x = (i: number) => padL + (labels.length === 1 ? iw / 2 : (i * iw) / (labels.length - 1));
+  const y = (v: number) => padT + ih - (v / max) * ih;
+  const shades = [INK, MUTE, "var(--warn)", "var(--ok)"];
+  return (
+    <figure style={{ margin: 0 }}>
+      <svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label={`Trend over ${labels.join(", ")}: ${series.map((s) => `${s.name} ${s.values.map((v) => v ?? "none").join(", ")}`).join("; ")}`} style={{ width: "100%", display: "block" }}>
+        {[0, 0.5, 1].map((f) => <g key={f}><line x1={padL} x2={W - padR} y1={y(max * f)} y2={y(max * f)} stroke={LINE} /><text x={padL - 6} y={y(max * f) + 4} textAnchor="end" fontSize={10} fill={MUTE}>{Math.round(max * f)}{unit}</text></g>)}
+        {labels.map((l, i) => <text key={i} x={x(i)} y={height - 8} textAnchor="middle" fontSize={10} fill={MUTE}>{l}</text>)}
+        {series.map((s, si) => {
+          const col = shades[si % shades.length];
+          const pts = s.values.map((v, i) => (v == null ? null : ([x(i), y(v)] as const)));
+          const path = pts.filter(Boolean).map((p, i) => `${i ? "L" : "M"}${p![0]},${p![1]}`).join(" ");
+          return <g key={s.name}><path d={path} fill="none" stroke={col} strokeWidth={2} strokeDasharray={s.dashed ? "5 4" : undefined} />{pts.map((p, i) => (p ? <circle key={i} cx={p[0]} cy={p[1]} r={3.5} fill={col} /> : null))}</g>;
+        })}
+      </svg>
+      {series.length > 1 ? <figcaption className="note">{series.map((s, i) => <span key={s.name} style={{ marginRight: 14 }}><span style={{ color: shades[i % shades.length] }}>●</span> {s.name}</span>)}</figcaption> : null}
+    </figure>
+  );
+}
+
+/** Horizontal 0..100 bars with a faint middle band, for the working-style type questionnaires. */
+export function ScaleBars({ rows }: { rows: { label: string; score: number; low: string; high: string }[] }) {
+  return (
+    <div>
+      {rows.map((r) => (
+        <div key={r.label} style={{ margin: "10px 0" }} role="img" aria-label={`${r.label}: ${r.score} out of 100`}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}><strong>{r.label}</strong><span className="note">{r.score}</span></div>
+          <div style={{ position: "relative", height: 10, background: "var(--soft)", borderRadius: 5, marginTop: 4 }}>
+            <span style={{ position: "absolute", left: "40%", width: "20%", top: 0, bottom: 0, background: LINE, opacity: 0.6 }} />
+            <span style={{ position: "absolute", top: -3, left: `calc(${r.score}% - 8px)`, width: 16, height: 16, borderRadius: 8, background: INK }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: MUTE, marginTop: 3 }}><span>{r.low}</span><span style={{ textAlign: "right" }}>{r.high}</span></div>
+        </div>
+      ))}
+    </div>
+  );
+}

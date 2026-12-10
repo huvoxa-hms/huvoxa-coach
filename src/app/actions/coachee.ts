@@ -1,4 +1,5 @@
 "use server";
+import { getType } from "@/lib/model/coaching-types";
 import { and, eq } from "drizzle-orm";
 import { COACHING_MODELS } from "@/lib/model/coaching-models";
 import { redirect } from "next/navigation";
@@ -144,6 +145,19 @@ export async function deleteCoacheeAction(coacheeId: string, f: FormData) {
     return fail(`/coachees/${coacheeId}`, e);
   }
   redirect("/dashboard");
+}
+
+export async function setCoachingTypeAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const t = str(f, "type");
+    if (t && !getType(t)) throw new Error("Choose a type from the list");
+    await db().update(coachees).set({ coachingType: t || null }).where(eq(coachees.id, coacheeId));
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}`, e);
+  }
+  redirect(`/coachees/${coacheeId}`);
 }
 
 export async function setCoachingModelAction(coacheeId: string, f: FormData) {

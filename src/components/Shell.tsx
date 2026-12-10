@@ -14,6 +14,7 @@ export default async function Shell({ children, name, supervisor }: { children: 
         <nav className="nav" aria-label="Main">
           {supervisor ? null : <><Link href="/dashboard">Coachees</Link>
           <Link href="/library">Library</Link>
+          <Link href="/guide">Guide</Link>
           <Link href="/supervision">Supervision</Link>
           <Link href="/settings">Settings</Link></>}
           {admin ? <Link href="/admin">Admin</Link> : null}

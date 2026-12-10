@@ -5,6 +5,9 @@ import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from 
 import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
 import VoiceRecorder from "@/components/VoiceRecorder";
+import Link from "next/link";
+import { pendingForCoachee } from "@/lib/questionnaires/service";
+import { getQuestionnaire } from "@/lib/questionnaires/defs";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -19,11 +22,12 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export const dynamic = "force-dynamic";
 
 /** The coachee's own page. Built for a phone. Add it to the home screen from the browser menu. */
-export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; welcome?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ error?: string; welcome?: string; done?: string }> }) {
   const { token } = await params;
-  const { error, welcome } = await searchParams;
+  const { error, welcome, done } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
+  const pendingQs = await pendingForCoachee(getDb(), token);
   const topics = h.notes.filter((n) => n.kind === "topic");
   const notes = h.notes.filter((n) => n.kind === "note");
   const reflections = h.notes.filter((n) => n.kind === "reflection");
@@ -36,7 +40,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <p className="lead">With {h.coachName}. Your notes are private unless you send them.</p>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
+      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Thank you. Your answers are with your coach.</div> : null}
       <InstallHint />
+      {pendingQs.length ? (
+        <div className="panel"><h2>Please complete before your next session</h2>
+          {pendingQs.map((q) => { const d = getQuestionnaire(q.questionnaireId); return d ? <p key={q.id} style={{ margin: "6px 0" }}><Link className="btn" href={`/me/${token}/q/${q.id}`}>{d.name}</Link> <span className="note">about {d.minutes} min</span></p> : null; })}
+        </div>
+      ) : null}
 
       {h.nudges.length ? (
         <div className="panel"><h2>Since your last session</h2>

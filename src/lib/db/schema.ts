@@ -170,6 +170,8 @@ export const coachees = pgTable(
     supervisorShareDeclinedAt: timestamp("supervisor_share_declined_at", { withTimezone: true }),
     /** Coaching model lens (spec s20). "huvoxa" means the four layers alone. */
     coachingModel: text("coaching_model").notNull().default("huvoxa"),
+    /** What the engagement is about (leadership, executive, career...). See src/lib/model/coaching-types.ts. */
+    coachingType: text("coaching_type"),
     createdAt: createdAt(),
     deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
@@ -682,3 +684,20 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
   createdAt: createdAt(),
 });
+
+/**
+ * Starter questionnaires (needs analysis, working style, readiness, energy). The coach assigns one, the coachee answers
+ * on their own page, and the rule-based scores are stored beside the encrypted answers. Free text is encrypted;
+ * scores are numbers only. Not a validated test: see src/lib/questionnaires/defs.ts.
+ */
+export const questionnaireResponses = pgTable("questionnaire_responses", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  questionnaireId: text("questionnaire_id").notNull(),
+  status: text("status").notNull().default("assigned"), // assigned | completed
+  answersEnc: text("answers_enc"),
+  scores: jsonb("scores"),
+  assignedAt: createdAt(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, (t) => [index("questionnaire_responses_coachee_idx").on(t.coacheeId, t.assignedAt)]);

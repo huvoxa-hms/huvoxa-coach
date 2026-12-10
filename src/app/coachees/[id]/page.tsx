@@ -10,11 +10,14 @@ import { loadVault } from "@/lib/privacy/vault";
 import { highlights, listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import { hasLicence } from "@/lib/assessments/import";
+import QuestionnairePanel from "@/components/QuestionnairePanel";
+import { listForCoach } from "@/lib/questionnaires/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction } from "@/app/actions/phase2";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
-import { setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
+import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, deleteCoacheeAction, importAssessmentAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const resolved = new Map(allAssessments.map((a) => [a.id, a]));
   for (const a of allAssessments) licensed.set(a.id, await hasLicence(db, actor.userId, a.id));
 
+  const qdata = await listForCoach(db, getCipher(), actor, id);
   return (
     <Shell name={name}>
       <h1>{c.label}</h1>
@@ -53,6 +57,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
         <p className="note">In person: show the QR, the coachee scans it with their phone camera, reads and agrees, and your screen updates at once.</p>
       </div>
+
+      <QuestionnairePanel coacheeId={id} data={qdata} />
 
       <div className="panel">
         <h2>Coachee&apos;s own page</h2>
@@ -83,6 +89,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <tr key={s.id}><td>{s.number}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link></td></tr>
           ))}
         </tbody></table>
+      </div>
+
+      <div className="panel">
+        <h2>Type of coaching</h2>
+        <p className="note">{getType(c.coachingType) ? <>{getType(c.coachingType)!.summary} Start with: {getType(c.coachingType)!.startWith.join(", ").replaceAll("-", " ")}. <Link href="/guide">See the guide</Link>.</> : <>What is this engagement about? <Link href="/guide">See the guide</Link>.</>}</p>
+        <form action={setCoachingTypeAction.bind(null, id)} className="row">
+          <select name="type" aria-label="Type of coaching" defaultValue={c.coachingType ?? ""} style={{ width: 280 }}><option value="">Not set</option>{COACHING_TYPES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <button className="btn">Save</button>
+        </form>
       </div>
 
       <div className="panel">

@@ -186,3 +186,39 @@ export async function deleteAdviceAction(backTo: string, tipId: string) {
   try { await deleteAdvice(db(), actor, tipId); } catch (e) { return fail(backTo, e); }
   redirect(backTo);
 }
+
+/* ---------- Questionnaires ---------- */
+import { assignQuestionnaire, cancelQuestionnaire, submitQuestionnaire } from "@/lib/questionnaires/service";
+import { getQuestionnaire } from "@/lib/questionnaires/defs";
+import { AnswersInvalid, type Answers } from "@/lib/questionnaires/score";
+
+export async function assignQuestionnaireAction(coacheeId: string, formData: FormData) {
+  const { actor } = await requireCoach();
+  try { await assignQuestionnaire(db(), actor, coacheeId, String(formData.get("questionnaire") ?? "")); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}#questionnaires`);
+}
+export async function cancelQuestionnaireAction(coacheeId: string, responseId: string) {
+  const { actor } = await requireCoach();
+  try { await cancelQuestionnaire(db(), actor, coacheeId, responseId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}#questionnaires`);
+}
+/** Form fields: l_<itemId> (1-5), imp_<domain>, sat_<domain> (1-10), t_<questionId> (text). */
+export async function submitQuestionnaireAction(token: string, responseId: string, formData: FormData) {
+  const raw: Answers = { likert: {}, wheel: {}, text: {} };
+  const wheel: Record<string, { importance?: number; satisfaction?: number }> = {};
+  for (const [k, v] of formData.entries()) {
+    const val = String(v);
+    if (k.startsWith("l_")) raw.likert[k.slice(2)] = Number(val);
+    else if (k.startsWith("imp_")) (wheel[k.slice(4)] ??= {}).importance = Number(val);
+    else if (k.startsWith("sat_")) (wheel[k.slice(4)] ??= {}).satisfaction = Number(val);
+    else if (k.startsWith("t_")) raw.text[k.slice(2)] = val;
+  }
+  for (const [d, w] of Object.entries(wheel)) raw.wheel[d] = { importance: w.importance ?? NaN, satisfaction: w.satisfaction ?? NaN };
+  try { await submitQuestionnaire(db(), getCipher(), token, responseId, raw); }
+  catch (e) {
+    if (e instanceof AnswersInvalid) return fail(`/me/${token}/q/${responseId}`, new Error(e.issues[0]));
+    return fail(`/me/${token}/q/${responseId}`, e);
+  }
+  redirect(`/me/${token}?done=1`);
+}
+void getQuestionnaire;

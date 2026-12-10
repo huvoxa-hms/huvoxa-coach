@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  coacheeNotes, coacheeTips, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
+  coacheeNotes, coacheeTips, questionnaireResponses, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
 } from "@/lib/db/schema";
 import type { Cipher } from "@/lib/security/crypto";
 import { sha256Hex } from "@/lib/security/crypto";
@@ -132,7 +132,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
   const days = (n: number) => new Date(now - n * 86_400_000);
 
   const [c] = await db.insert(coachees).values({
-    coachId: actor.userId, label, status: EXAMPLE_STATUS, contractAgreedAt: days(21), driversExploredAt: days(14), createdAt: days(22),
+    coachId: actor.userId, label, status: EXAMPLE_STATUS, coachingType: "leadership", contractAgreedAt: days(21), driversExploredAt: days(14), createdAt: days(22),
   }).returning();
   const id = c!.id;
   await addVaultEntity(db, cipher, id, { kind: "person", value: "Thandi Nkosi (example)", label });
@@ -209,6 +209,39 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
     textEnc: cipher.encrypt("Before day two of the close, write down the one question you will ask if a number looks wrong. Having it ready makes it easier to ask than to fix."),
     releaseOn: days(0), approvedAt: days(1), createdAt: days(1),
   });
+
+
+  // Questionnaires: a needs analysis before coaching began and again at session 3, plus the three short starters.
+  const { NEEDS_ANALYSIS, WORKING_STYLE, CHANGE_READINESS, ENERGY_CHECK } = await import("@/lib/questionnaires/defs");
+  const { scoreQuestionnaire } = await import("@/lib/questionnaires/score");
+  type Ans = import("@/lib/questionnaires/score").Answers;
+  const likertAll = (ids: { id: string }[], v: number[]) => Object.fromEntries(ids.map((it, i) => [it.id, v[i % v.length]!]));
+  const needs = (w: Record<string, [number, number]>, readiness: number[], text: Record<string, string>): Ans => ({
+    likert: likertAll(NEEDS_ANALYSIS.readiness, readiness),
+    wheel: Object.fromEntries(Object.entries(w).map(([k, [imp, sat]]) => [k, { importance: imp, satisfaction: sat }])),
+    text,
+  });
+  const fill = async (def: typeof NEEDS_ANALYSIS | typeof WORKING_STYLE, a: Ans, at: Date) => {
+    const scores = scoreQuestionnaire(def, a);
+    await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: def.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(a)), scores, assignedAt: new Date(at.getTime() - 86_400_000), completedAt: at });
+  };
+  await fill(NEEDS_ANALYSIS, needs(
+    { direction: [8, 6], presence: [8, 5], influence: [7, 5], trust: [8, 6], ownership: [10, 3], decisions: [7, 6], energy: [8, 4], balance: [8, 4], career: [6, 6], learning: [7, 7] },
+    [4, 4, 4, 3, 2],
+    { why: "My team escalates everything to me and I am the bottleneck at month end.", success: "The close runs without me stepping in, and I leave at a normal time.", tried: "Delegation lists and a weekly check-in. I take it back when numbers look off.", obstacle: "I do not trust anyone else to catch what I would catch.", support: "My CEO is supportive. At home it is hard to talk about work." },
+  ), days(22));
+  await fill(NEEDS_ANALYSIS, needs(
+    { direction: [8, 7], presence: [8, 6], influence: [7, 6], trust: [8, 7], ownership: [10, 6], decisions: [7, 7], energy: [8, 5], balance: [8, 5], career: [6, 6], learning: [7, 8] },
+    [5, 4, 4, 4, 1],
+    { why: "Progress is real. I want to keep it when the quarter close gets busy.", other: "I want to talk about the energy side next." },
+  ), days(2));
+  await fill(WORKING_STYLE, {
+    likert: Object.fromEntries(WORKING_STYLE.items.map((it) => [it.id, ({ s: 5, p: 4, o: 3, c: 3, m: 2 } as Record<string, number>)[it.id[0]!] ?? 3])), wheel: {}, text: {},
+  }, days(20));
+  const rdAns: Ans = { likert: Object.fromEntries(CHANGE_READINESS.items.map((it) => [it.id, it.id.startsWith("r") ? 2 : 4])), wheel: {}, text: {} };
+  await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: CHANGE_READINESS.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(rdAns)), scores: scoreQuestionnaire(CHANGE_READINESS, rdAns), assignedAt: days(21), completedAt: days(21) });
+  const enAns: Ans = { likert: Object.fromEntries(ENERGY_CHECK.items.map((it) => [it.id, it.id.startsWith("e") ? (it.reverse ? 4 : 2) : (it.reverse ? 2 : 5)])), wheel: {}, text: { load: "Month end. Everything lands in the same four days." } };
+  await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: ENERGY_CHECK.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(enAns)), scores: scoreQuestionnaire(ENERGY_CHECK, enAns), assignedAt: days(8), completedAt: days(7) });
 
   // The next session: planned for tomorrow at two, with its briefing already prepared from everything above.
   const [next] = await db.insert(sessions).values({ coachId: actor.userId, coacheeId: id, number: 4, status: "planned", scheduledAt: new Date(now + 86_400_000) }).returning();

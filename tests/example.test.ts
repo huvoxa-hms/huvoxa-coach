@@ -4,6 +4,7 @@ import { createTestDb, makeCoach, testCipher } from "./helpers";
 import { briefings, coachees, debriefs, sessions, assessmentResults } from "@/lib/db/schema";
 import { loadExampleCoachee } from "@/lib/demo/example";
 import { deleteCoachee } from "@/lib/retention/coachee";
+import { questionnaireResponses } from "@/lib/db/schema";
 import { MemoryStorage } from "@/lib/pipeline/storage";
 
 describe("example coachee", () => {
@@ -16,6 +17,7 @@ describe("example coachee", () => {
     expect(ss.map((s) => s.status).sort()).toEqual(["analysed", "analysed", "analysed", "briefed"]);
     expect((await db.select().from(debriefs)).length).toBe(3);
     expect((await db.select().from(assessmentResults)).length).toBe(2);
+    expect((await db.select().from(questionnaireResponses).where(eq(questionnaireResponses.coacheeId, id))).length).toBe(5);
     const next = ss.find((s) => s.status === "briefed")!;
     const [b] = await db.select().from(briefings).where(eq(briefings.sessionId, next.id));
     expect(b).toBeTruthy();
