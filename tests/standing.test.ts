@@ -107,3 +107,30 @@ describe("record timeline", () => {
     expect(t.some((x) => x.kind === "practice" && x.detail === "transcript kept")).toBe(true);
   });
 });
+
+import { practiceCredits, MAX_WEEKLY } from "@/lib/rehearsal/service";
+import { coachProfiles } from "@/lib/db/schema";
+describe("limits and credits", () => {
+  it("caps weekly and minutes", async () => {
+    const db = await createTestDb(); const coach = await makeCoach(db); const id = await makeCoachee(db, cipher, coach.id);
+    await expect(setStandingAccess(db, coach.actor, id, { enabled: false, weekly: MAX_WEEKLY + 1, minutes: 10, scenarios: [] })).rejects.toThrow();
+    await expect(setStandingAccess(db, coach.actor, id, { enabled: false, weekly: 3, minutes: 16, scenarios: [] })).rejects.toThrow();
+  });
+  it("charges credits when a practice starts, not before, and refuses when there are none", async () => {
+    const { db, coach, coacheeId, token } = await setup();
+    const bal = async () => (await db.select().from(coachProfiles).where(eq(coachProfiles.userId, coach.id)))[0]!.creditsBalance;
+    expect(practiceCredits(10)).toBe(5);
+    await consentStanding(db, token);
+    const sid = (await standingStatus(db, token))!.scenarios[0]!.id;
+    const a = await createStandingPractice(db, token, sid);
+    expect(await bal()).toBe(100);
+    await startRehearsal(db, token, a.id, mint);
+    expect(await bal()).toBe(95);
+    await db.update(coachProfiles).set({ creditsBalance: 2 }).where(eq(coachProfiles.userId, coach.id));
+    const b = await createStandingPractice(db, token, sid);
+    await expect(startRehearsal(db, token, b.id, mint)).rejects.toThrow(/credits/);
+    expect(await bal()).toBe(2);
+    expect((await standingStatus(db, token))!.remaining).toBe(2);
+    void coacheeId;
+  });
+});

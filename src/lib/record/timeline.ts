@@ -8,7 +8,7 @@ export type RecordItem = { at: Date; kind: "session" | "assessment" | "questionn
 /**
  * One timeline of everything held about a coachee: sessions, assessments, questionnaires, 360 rounds, notes they shared and practice conversations.
  * Only titles and counts here. Content (transcripts, answers) stays on its own screen. Coach-only, own coachee only.
- * Avatar interviews from other products will join this list once an ingest route exists.
+ * Sessions with the matrix face (practice conversations) are the only avatar conversations; Cast avatar interviews are not planned.
  */
 export async function recordTimeline(db: Db, actor: Actor, coacheeId: string): Promise<RecordItem[]> {
   const c = await requireOwnCoachee(db, actor, coacheeId);

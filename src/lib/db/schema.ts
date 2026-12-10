@@ -978,3 +978,11 @@ export const rehearsals = pgTable("rehearsals", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: createdAt(),
 }, (t) => [index("rehearsals_coachee_idx").on(t.coacheeId)]);
+
+/** One short spoken sample per AI voice ("Hi, my name is ..."), made once and kept so coaches can hear a voice before choosing it. */
+export const voiceSamples = pgTable("voice_samples", {
+  voice: text("voice").primaryKey(),
+  audioB64: text("audio_b64").notNull(),
+  mime: text("mime").notNull().default("audio/mpeg"),
+  createdAt: createdAt(),
+});

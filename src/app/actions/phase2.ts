@@ -329,7 +329,7 @@ export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createSponsorLink(db(), getCipher(), actor, coacheeId, { sections: f.getAll("section").map(String), themes: str(f, "themes") })).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}?tab=connect&sponsor=${token}`);
+  redirect(`/coachees/${coacheeId}?tab=connect&part=sponsor&sponsor=${token}`);
 }
 export async function respondSponsorRequestAction(token: string, linkId: string, f: FormData) {
   const decline = f.get("decision") === "decline";
@@ -343,7 +343,7 @@ export async function stopSponsorSharingAction(token: string) {
 export async function revokeSponsorLinksAction(coacheeId: string) {
   const { actor } = await requireCoach();
   try { await revokeSponsorLinks(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
-  redirect(`/coachees/${coacheeId}?tab=connect`);
+  redirect(`/coachees/${coacheeId}?tab=connect&part=sponsor`);
 }
 
 export async function savePhotoAction(token: string, dataUrl: string): Promise<{ error?: string }> {

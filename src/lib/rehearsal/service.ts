@@ -5,6 +5,7 @@ import { audit } from "@/lib/security/audit";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
 import { openAccess } from "@/lib/phase2/coachee-app";
+import { canAfford, chargePractice } from "./credits";
 
 /**
  * Voice rehearsal. The coachee talks to a fictional AI persona. The voice goes from their phone straight to OpenAI.
@@ -21,6 +22,12 @@ export const MOODS = [
 export const VOICES = ["marin", "cedar", "alloy", "coral", "sage", "verse", "ash", "ballad"] as const;
 export const MAX_PER_MONTH = 20;
 export const CONSENT_VERSION = 2;
+/** Platform limits. A coach cannot set more than this, whatever the form says. */
+export const MAX_WEEKLY = 5;
+export const MAX_MINUTES = 15;
+export const MINUTE_CHOICES = [5, 10, 15] as const;
+/** Credits one practice uses: 1 credit per 2 minutes of allowed length, at least 2. Charged when the call starts. */
+export const practiceCredits = (minutes: number) => Math.max(2, Math.ceil(minutes / 2));
 const OFFER_DAYS = 14;
 
 const MOOD_TEXT: Record<string, string> = {
@@ -145,11 +152,18 @@ export async function startRehearsal(db: Db, token: string, rehearsalId: string,
     if (used.length >= MAX_PER_MONTH) throw new Error("The monthly limit of practice sessions has been reached. Ask your coach.");
   }
   const model = realtimeModel();
+  const cost = practiceCredits(r.maxMinutes);
+  if (!(await canAfford(db, r.coachId, cost))) throw new Error("Your coach's practice credits have run out. Let your coach know.");
   const minted = await mint({ instructions: buildInstructions(r), voice: r.voice, model });
   // Mark started only after the key exists, and only if nobody else started it in the meantime.
   const claimed = await db.update(rehearsals).set({ status: "started", startedAt: new Date() }).where(and(eq(rehearsals.id, r.id), eq(rehearsals.status, "consented"))).returning({ id: rehearsals.id });
   if (claimed.length === 0) throw new Error("This practice has already been started");
-  await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.started", entity: "rehearsal", entityId: r.id, coacheeId, meta: { model, maxMinutes: r.maxMinutes } });
+  const paid = await chargePractice(db, r.coachId, cost, r.id);
+  if (!paid) {
+    await db.update(rehearsals).set({ status: "consented", startedAt: null }).where(eq(rehearsals.id, r.id));
+    throw new Error("Your coach's practice credits have run out. Let your coach know.");
+  }
+  await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.started", entity: "rehearsal", entityId: r.id, coacheeId, meta: { model, maxMinutes: r.maxMinutes, credits: cost } });
   return { secret: minted.value, model, maxSeconds: r.maxMinutes * 60, personaName: r.personaName };
 }
 
@@ -254,8 +268,8 @@ function checkScenario(x: Omit<Scenario, "id">): Omit<Scenario, "id"> {
 export async function setStandingAccess(db: Db, actor: Actor, coacheeId: string, input: StandingInput) {
   const c = await requireOwnCoachee(db, actor, coacheeId);
   const weekly = Math.round(input.weekly), minutes = Math.round(input.minutes);
-  if (!(weekly >= 1 && weekly <= 10)) throw new Error("Choose between 1 and 10 practices a week");
-  if (!(minutes >= 3 && minutes <= 15)) throw new Error("Choose between 3 and 15 minutes");
+  if (!(weekly >= 1 && weekly <= MAX_WEEKLY)) throw new Error(`Choose between 1 and ${MAX_WEEKLY} practices a week`);
+  if (!(minutes >= 3 && minutes <= MAX_MINUTES)) throw new Error(`Choose up to ${MAX_MINUTES} minutes`);
   if (input.scenarios.length > 5) throw new Error("Up to 5 scenarios");
   if (input.enabled && input.scenarios.length === 0) throw new Error("Add at least one scenario before switching practice on");
   const scenarios: Scenario[] = input.scenarios.map((x) => ({ id: crypto.randomUUID(), ...checkScenario(x) }));
