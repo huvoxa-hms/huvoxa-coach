@@ -13,6 +13,8 @@ import type { Cipher } from "@/lib/security/crypto";
 import { hiddenIds } from "@/lib/library/questions";
 import { moveSession } from "./session";
 import { computeCoachMetrics } from "./metrics";
+import { resolveModel } from "@/lib/model/custom-models";
+import { coachees as coacheesTable } from "@/lib/db/schema";
 
 const yn = z.enum(["yes", "partly", "no"]);
 export const DebriefOutput = z.object({
@@ -26,6 +28,7 @@ export const DebriefOutput = z.object({
   boundary_flags: z.array(z.object({ quote: z.string(), note: z.string(), suggested_step: z.enum(["contract", "refer", "supervision"]).default("contract") })),
   risk_flags: z.array(z.object({ quote: z.string(), note: z.string() })),
   next_focus: z.array(z.string()),
+  stage_coverage: z.array(z.object({ id: z.string(), covered: yn, evidence_quote: z.string().optional() })).optional(),
 });
 export type DebriefOutput = z.infer<typeof DebriefOutput>;
 
@@ -68,6 +71,7 @@ function normaliseCoverage(c: DebriefOutput["layer_coverage"]) {
 
 const INSTRUCTION = `Analyse this coaching session against the four-layer model and return ONE JSON object with these keys:
 summary (string), layer_coverage (numbers for relationship, insight, change, transfer: share of session time), questions (array of {id, asked, evidence_quote} for EVERY question listed in <data>, asked judged by meaning not exact words), missed_opportunities (array of {quote, why, suggested_question}: moments the coachee opened a door that was not explored), goal_quality ({specific, observable, owned, tied_to_moment} each "yes", "partly" or "no"), commitments (array of {trigger, action, fallback, due}), coach_feedback ({went_well: string[], improve: string[]}), boundary_flags (array of {quote, note, suggested_step}: where the session moved into personal or therapeutic territory; suggested_step is "contract" if the coach can contract for it, "refer" if it needs a therapist or other professional, "supervision" if the coach should take it to supervision; never diagnose), risk_flags (array of {quote, note}), next_focus (string[] of 2 to 4 items).
+If <data>.modelStages is not empty, also return stage_coverage: an array with one {id, covered: "yes"|"partly"|"no", evidence_quote} for EVERY stage listed, judged by meaning. evidence_quote is optional and must be copied exactly from the transcript.
 All quotes must be copied exactly from the transcript.`;
 
 export async function runDebrief(
@@ -103,12 +107,16 @@ export async function runDebrief(
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
   const qs = await db.select().from(questions).where(and(eq(questions.active, true), eq(questions.layer, s.currentLayer ?? "change")));
   const hidden = await hiddenIds(db, actor.userId);
+  const [cch] = await db.select().from(coacheesTable).where(eq(coacheesTable.id, s.coacheeId)).limit(1);
+  const model = await resolveModel(db, cch?.coachingModel);
+  const stages = model.id === "huvoxa" ? [] : model.stages;
   const extra = makeStructured(
     {
       currentLayer: s.currentLayer,
       goal: goal ? { text: clean(goal.text), behaviour: clean(goal.evidenceBehaviour), perception: clean(goal.evidencePerception), impact: clean(goal.evidenceImpact) } : null,
       questions: qs.filter((q) => (!q.ownerCoachId || q.ownerCoachId === actor.userId) && !hidden.has(q.id)).map((q) => ({ id: q.id, text: q.text, intent: q.intent })),
       liveTags: s.liveTags,
+      modelStages: stages.map((st) => ({ id: st.id, label: st.label, purpose: st.purpose })),
     },
     entities,
   );
@@ -129,6 +137,7 @@ export async function runDebrief(
     missedOpportunities: mark(out.missed_opportunities), goalQuality: out.goal_quality, coachFeedback: out.coach_feedback,
     boundaryFlags: mark(out.boundary_flags), riskFlags: mark(out.risk_flags), nextFocus: out.next_focus,
     coachMetrics: computeCoachMetrics(t.segments),
+    stageCoverage: stages.length ? stages.map((st) => { const r = (out.stage_coverage ?? []).find((x) => x.id === st.id); return { id: st.id, label: st.label, covered: r?.covered ?? "no", evidenceQuote: r?.evidence_quote ?? null, verified: r?.evidence_quote ? quoteExists(text, r.evidence_quote) : null }; }) : null,
   }).onConflictDoNothing();
 
   for (const c of out.commitments) {

@@ -1,0 +1,1 @@
+ALTER TABLE "debriefs" ADD COLUMN "stage_coverage" jsonb;

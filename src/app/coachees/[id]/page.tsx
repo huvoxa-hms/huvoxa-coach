@@ -274,7 +274,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel" id="messages">
         <h2>Messages</h2>
         <p className="lead">Short messages between you and this coachee, in their coaching space. They get a generic notification (push, and email if you add an address below). Not for urgent or crisis matters.</p>
-        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><span className="pill">{m.from === "coach" ? "You" : "Coachee"}</span> {m.text} <span className="note">{new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></li>)}</ul> : <p className="note">No messages yet.</p>}
+        {thread.length ? <div className="chat" aria-label="Conversation">{thread.map((m) => <div key={m.id} className={`bubble ${m.from === "coach" ? "me" : "them"}`}>{m.text}<small>{m.from === "coach" ? "You" : "Coachee"} · {new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></div>)}</div> : <p className="note">No messages yet.</p>}
         <form action={sendCoachMessageAction.bind(null, id)}>
           <label className="f" htmlFor="msg">Message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>

@@ -196,7 +196,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <>
       <div className="panel" id="messages">
         <h2>Messages with {h.coachName}</h2>
-        {thread.length ? <ul className="clean">{thread.map((m) => <li key={m.id} style={{ margin: "8px 0" }}><strong>{m.from === "coach" ? h.coachName : "You"}:</strong> {m.text}</li>)}</ul> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
+        {thread.length ? <div className="chat" aria-label="Conversation">{thread.map((m) => <div key={m.id} className={`bubble ${m.from === "coach" ? "them" : "me"}`}>{m.text}<small>{m.from === "coach" ? h.coachName : "You"}</small></div>)}</div> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
         <form action={sendCoacheeMessageAction.bind(null, token)}>
           <label className="f" htmlFor="msg">Write a message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>

@@ -296,6 +296,12 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
         ))}</div>
         <div className="panel"><h3>Questions not to miss</h3><ul className="clean">{qc.map((q) => <li key={q.questionId}><span className={`pill ${q.asked ? "ok" : "bad"}`}>{q.asked ? "Asked" : "Missed"}</span> {qText.get(q.questionId) ?? "Question"}</li>)}</ul></div>
       </div>
+      {d.stageCoverage && d.stageCoverage.length ? (
+        <div className="panel"><h3>Coaching model: stages covered</h3>
+          <ul className="clean">{d.stageCoverage.map((st) => <li key={st.id}><span className={`pill ${tone(st.covered)}`}>{st.covered === "yes" ? "Covered" : st.covered === "partly" ? "Partly" : "Not covered"}</span> {st.label}{st.evidenceQuote && st.verified ? <span className="note"> · &ldquo;{show(st.evidenceQuote)}&rdquo;</span> : null}</li>)}</ul>
+          <p className="note" style={{ margin: "8px 0 0" }}>Judged from the transcript by meaning. A stage marked not covered may simply not have been needed in this session.</p>
+        </div>
+      ) : null}
       <div className="panel"><h3>Missed opportunities</h3>{mo.length === 0 ? <p className="note">None found.</p> : mo.map((m, i) => (
         <div key={i}><div className="quote">{show(m.quote)}{!m.verified ? <span className="note"> (not found word for word in the transcript)</span> : null}</div><p style={{ margin: "0 0 8px" }}>{show(m.why)} Try: <i>{show(m.suggested_question)}</i></p></div>
       ))}</div>

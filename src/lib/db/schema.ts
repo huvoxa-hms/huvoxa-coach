@@ -365,6 +365,8 @@ export const debriefs = pgTable("debriefs", {
   summary: text("summary").notNull(),
   layerCoverage: jsonb("layer_coverage").notNull(),
   questionCoverage: jsonb("question_coverage").notNull(),
+  /** How far each stage of the coachee's chosen coaching model was covered: yes | partly | no. Null for sessions analysed before this existed. */
+  stageCoverage: jsonb("stage_coverage").$type<{ id: string; label: string; covered: "yes" | "partly" | "no"; evidenceQuote: string | null; verified: boolean | null }[]>(),
   missedOpportunities: jsonb("missed_opportunities").notNull(),
   goalQuality: jsonb("goal_quality").notNull(),
   coachFeedback: jsonb("coach_feedback").notNull(),
