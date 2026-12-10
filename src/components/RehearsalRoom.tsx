@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { type FaceLive } from "./MatrixFace";
-import ParticleFace from "./ParticleFace";
+import DotFace from "./DotFace";
 import { bandsOf, levelOf } from "./face-audio";
 
 /**
@@ -133,7 +133,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   return (
     <div>
       <div style={{ background: "#060913", borderRadius: 20, border: "1px solid var(--line)", aspectRatio: "4 / 5", maxHeight: "58vh", margin: "0 auto", overflow: "hidden", position: "relative" }}>
-        <ParticleFace live={live} mood={mood} label={`${persona}, a practice partner`} />
+        <DotFace live={live} mood={mood} label={`${persona}, a practice partner`} />
         {phase === "live" ? <div style={{ position: "absolute", top: 10, insetInlineEnd: 12, fontFamily: "var(--f-mono)", fontSize: 13, color: left <= 60 ? "var(--warn)" : "#9fb0c0" }} aria-live="off">{mm}</div> : null}
       </div>
       <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{persona} · practice partner (AI)</p>
