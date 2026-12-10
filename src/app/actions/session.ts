@@ -1,6 +1,6 @@
 "use server";
 import { after } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { briefings, sessions } from "@/lib/db/schema";
 import { requireCoach } from "@/lib/auth/session";
@@ -20,6 +20,31 @@ import { audit } from "@/lib/security/audit";
 import { db, fail, pipelineDeps, str } from "./common";
 
 const page = (id: string) => `/sessions/${id}`;
+
+/**
+ * The red Record button. Picks up the coachee's next planned session (or makes a new one) and goes straight to the consent code.
+ * Nothing is recorded until the coachee agrees on their own phone, so skipping the briefing changes nothing about consent.
+ */
+export async function quickRecordAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  let url: string;
+  try {
+    const { requireOwnCoachee } = await import("@/lib/security/access");
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const open = await db().select().from(sessions).where(and(eq(sessions.coacheeId, coacheeId), inArray(sessions.status, ["planned", "briefed"]))).orderBy(desc(sessions.createdAt)).limit(1);
+    let id = open[0]?.id;
+    if (!id) {
+      const all = await db().select({ n: sessions.number }).from(sessions).where(eq(sessions.coacheeId, coacheeId));
+      const [n] = await db().insert(sessions).values({ coachId: actor.userId, coacheeId, number: Math.max(0, ...all.map((x) => x.n)) + 1 }).returning();
+      id = n!.id;
+    }
+    const r = await createPairing(db(), actor, coacheeId);
+    url = `${page(id)}?i=${r.inviteId}&t=${r.token}`;
+  } catch (e) {
+    return fail("/record", e);
+  }
+  redirect(url);
+}
 
 export async function buildBriefingAction(sessionId: string) {
   const { actor } = await requireCoach();

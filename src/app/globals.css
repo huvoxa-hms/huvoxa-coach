@@ -431,3 +431,5 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
   .mk-nav .mk-links a.mk-cta { margin-top: 14px; border: 0; text-align: center; border-radius: 999px; color: #fff; }
 }
 @media (max-width: 760px) { .au-card { background: rgba(255,255,255,.72); } .au-or span { background: transparent; } }
+.brand img, .mtop-b img { height: 28px; width: auto; vertical-align: middle; display: inline-block; }
+:root[data-theme="dark"] .brand img, :root[data-theme="dark"] .mtop-b img { background: #fff; padding: 4px 8px; border-radius: 8px; }

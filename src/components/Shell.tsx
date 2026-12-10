@@ -49,9 +49,9 @@ export default async function Shell({ children, name, supervisor, active }: { ch
   );
   return (
     <div className="app">
-      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b">huvoxa<b>.</b><small>Coach</small></Link><Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
+      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link><Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
       <aside className="side" aria-label="Main">
-        <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand">huvoxa<b>.</b><small>Coach</small></Link>
+        <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>
         {supervisor ? null : (
           <>
             <div className="navgroup">Your day</div>

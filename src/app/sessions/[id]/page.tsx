@@ -55,7 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [given] = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, s.coacheeId), eq(consents.kind, "recording"), eq(consents.method, "portal"), isNull(consents.withdrawnAt))).limit(1);
   const onFile = !!given;
   let pair: { svg: string; bits: string; n: number; inviteId: string; link: string; already: boolean } | null = null;
-  if (s.status === "briefed" && i && t) {
+  if (["planned", "briefed"].includes(s.status) && i && t) {
     const link = `${process.env.APP_URL ?? ""}/consent/${t}`;
     const st = await pairingStatus(db, actor, i).catch(() => "waiting" as const);
     const m = qrMatrix(link);
@@ -72,7 +72,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {(() => {
         const J = ["Prepare", "Consent", "Record", "Review", "Follow up"];
         const at: Record<string, number> = { planned: 0, briefed: 1, consented: 2, recording: 2, processing: 3, awaiting_approval: 3, analysed: 4, closed: 4, notes_only: 4 };
-        const now = at[s.status] ?? 0;
+        const eff = s.status === "planned" && pair ? "briefed" : s.status;
+        const now = at[eff] ?? 0;
         const NEXT: Record<string, string> = {
           planned: "Build the briefing so you walk in prepared.",
           briefed: "Show your coachee the consent code. Nothing is recorded until they agree on their phone.",
@@ -87,7 +88,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         return (
           <div className="panel" style={{ padding: "16px 20px" }}>
             <div className="steps">{J.map((k, i) => <div key={k} className={`step ${i < now ? "done" : i === now ? "now" : ""}`}><i>{i < now ? "✓" : i + 1}</i>{k}</div>)}</div>
-            <p className="lead" style={{ margin: "12px 0 0", textAlign: "center" }}><b>Now:</b> {NEXT[s.status] ?? ""}</p>
+            <p className="lead" style={{ margin: "12px 0 0", textAlign: "center" }}><b>Now:</b> {NEXT[eff] ?? ""}</p>
           </div>
         );
       })()}
@@ -101,7 +102,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={buildBriefingAction.bind(null, id)}><button className="btn">Build briefing</button></form></div>
       ) : null}
 
-      {s.status === "briefed" ? (
+      {s.status === "briefed" || (s.status === "planned" && pair) ? (
         <div className="panel"><span className="eyebrow">Step 2 · Consent</span><h2>Ask your coachee to scan</h2>
           {pair ? (
             <SessionConsent svg={pair.svg} bits={pair.bits} n={pair.n} inviteId={pair.inviteId} link={pair.link} startSession={usePortalConsentAction.bind(null, id)} startedByCoachee={pair.already} />
