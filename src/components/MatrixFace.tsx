@@ -12,20 +12,12 @@ export type FaceLive = { mode: FaceMode; level: number };
 
 const COLS = 31, ROWS = 39;
 
-function accentRgb(el: HTMLElement): [number, number, number] {
-  const v = getComputedStyle(el).getPropertyValue("--accent").trim();
-  const m = /^#?([0-9a-f]{6})$/i.exec(v);
-  if (!m) return [74, 210, 228];
-  const n = parseInt(m[1]!, 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
 export default function MatrixFace({ live, mood = "neutral", label }: { live: MutableRefObject<FaceLive>; mood?: string; label: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current!;
     const ctx = cv.getContext("2d")!;
-    const rgb = accentRgb(cv);
+    const rgb: [number, number, number] = [74, 210, 228];
     let raf = 0, w = 0, h = 0;
     let open = 0, listen = 0, blink = 0, nextBlink = 2 + Math.random() * 3;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -60,7 +52,7 @@ export default function MatrixFace({ live, mood = "neutral", label }: { live: Mu
         const inFace = (x / 0.8) ** 2 + (y / 0.96) ** 2 <= 1;
         let a = 0;
         if (inFace) {
-          a = 0.16 + 0.05 * Math.sin(t * 1.3 * jitter + i * 0.6 + j * 0.4);
+          a = 0.24 + 0.06 * Math.sin(t * 1.3 * jitter + i * 0.6 + j * 0.4);
           // Eyes: two bright bars that close for a blink.
           for (const ex of [-0.38, 0.38]) {
             const eyeH = (blink > 0 ? 0.01 : mood === "resistant" ? 0.035 : 0.06);
@@ -76,7 +68,7 @@ export default function MatrixFace({ live, mood = "neutral", label }: { live: Mu
           const mx = Math.abs(x) / 0.34;
           if (mx <= 1) {
             const curve = smile * (mx * mx) * -1;
-            const half = 0.022 + open * 0.15 * (1 - mx * mx * 0.6);
+            const half = 0.03 + open * 0.15 * (1 - mx * mx * 0.6);
             if (Math.abs(y - (0.5 + curve)) < half) a = 0.98;
           }
           // Listening: a soft pulse from the centre that follows the speaker's loudness.
