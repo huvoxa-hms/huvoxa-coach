@@ -4,11 +4,13 @@ import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coachees, sessions } from "@/lib/db/schema";
+import { loadExampleAction, removeExampleAction } from "@/app/actions/coachee";
 
 export const metadata = { title: "Coachees" };
 export const dynamic = "force-dynamic";
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const rows = await db.select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt)));
@@ -22,18 +24,29 @@ export default async function Page() {
         <Link className="btn" href="/coachees/new">Add a coachee</Link>
       </div>
       <p className="lead">Names stay in your secure vault. Everywhere else you see a neutral label.</p>
+      {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {rows.length === 0 ? (
-        <div className="panel"><p style={{ margin: 0 }}>No coachees yet. Add your first one to prepare a session.</p></div>
+        <div className="panel">
+          <p style={{ margin: "0 0 10px" }}>No coachees yet. Add your first one to prepare a session, or load a filled-in example to see every screen with data.</p>
+          <form action={loadExampleAction}><button className="btn ghost">Load the example coachee</button></form>
+        </div>
       ) : (
         <div className="grid">
           {rows.map((c) => (
             <Link key={c.id} href={`/coachees/${c.id}`} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-              <h3>{c.label}</h3>
+              <h3>{c.label}{c.status === "example" ? <span className="chip">Example</span> : null}</h3>
               <p className="note" style={{ margin: "4px 0 0" }}>Open</p>
             </Link>
           ))}
         </div>
       )}
+      {rows.some((r) => r.status === "example") ? (
+        <form action={removeExampleAction.bind(null, rows.find((r) => r.status === "example")!.id)} style={{ marginTop: 12 }}>
+          <button className="btn ghost">Remove the example coachee</button>
+        </form>
+      ) : rows.length > 0 ? (
+        <form action={loadExampleAction} style={{ marginTop: 12 }}><button className="btn ghost">Load the example coachee</button></form>
+      ) : null}
       <h2 style={{ margin: "28px 0 8px" }}>Recent sessions</h2>
       <div className="panel tw">
         <table className="t"><thead><tr><th>Coachee</th><th>Session</th><th>Status</th><th></th></tr></thead>

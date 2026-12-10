@@ -158,3 +158,29 @@ export async function setCoachingModelAction(coacheeId: string, f: FormData) {
   }
   redirect(`/coachees/${coacheeId}`);
 }
+
+/** Loads a filled-in example coachee so every screen can be seen with data. Marked as an example and removable in one click. */
+export async function loadExampleAction() {
+  const { actor } = await requireCoach();
+  let id: string;
+  try {
+    const { loadExampleCoachee } = await import("@/lib/demo/example");
+    id = await loadExampleCoachee(db(), getCipher(), actor);
+  } catch (e) {
+    return fail("/dashboard", e);
+  }
+  redirect(`/coachees/${id}`);
+}
+
+export async function removeExampleAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  try {
+    const c = await requireOwnCoachee(db(), actor, coacheeId);
+    if (c.status !== "example") throw new Error("Only the example coachee can be removed this way");
+    const { MemoryStorage } = await import("@/lib/pipeline/storage");
+    await deleteCoachee(db(), new MemoryStorage(), actor.userId, coacheeId);
+  } catch (e) {
+    return fail("/dashboard", e);
+  }
+  redirect("/dashboard");
+}
