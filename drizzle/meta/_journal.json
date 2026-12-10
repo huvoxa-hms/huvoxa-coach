@@ -64,6 +64,13 @@
       "when": 1796885243146,
       "tag": "0008_red_redwing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796885717172,
+      "tag": "0009_nappy_namorita",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import type { Db } from "@/lib/db";
 import { aiRequests, coachProfiles, deidRuns } from "@/lib/db/schema";
 import { findLeaks, type DeidentifiedText, type VaultEntity } from "@/lib/privacy/deidentify";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
+import { poolOrgFor, chargePool } from "@/lib/team/pool";
 import { creditsFor, DEFAULT_MODEL, isSupportedModel } from "./models";
 import { SYSTEM_GUARDRAILS } from "./prompts";
 import { AnthropicProvider, type AiProvider } from "./provider";
@@ -76,7 +77,8 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
 
   // 2. Whose key, and can they pay
   const cost = profile.aiMode === "managed" ? creditsFor(ctx.purpose) : 0;
-  if (cost > 0 && profile.creditsBalance < cost) throw new GatewayBlocked("Not enough credits");
+  const poolOrg = cost > 0 ? await poolOrgFor(db, ctx.coachId, cost) : null;
+  if (cost > 0 && !poolOrg && profile.creditsBalance < cost) throw new GatewayBlocked("Not enough credits");
 
   let provider = ctx.providerOverride;
   if (!provider) {
@@ -104,7 +106,9 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
   }
 
   // 4. Log and charge
-  if (cost > 0) {
+  let chargedOrgId: string | null = null;
+  if (cost > 0 && poolOrg && (await chargePool(db, poolOrg, cost))) chargedOrgId = poolOrg;
+  else if (cost > 0) {
     const charged = await db
       .update(coachProfiles)
       .set({ creditsBalance: sql`${coachProfiles.creditsBalance} - ${cost}` })
@@ -117,7 +121,7 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
     .values({
       coachId: ctx.coachId, sessionId: ctx.sessionId ?? null, purpose: ctx.purpose, inputClass: input.class, deidRunId,
       mode: profile.aiMode, provider: provider.name, model, inputHash,
-      tokensIn: res.tokensIn, tokensOut: res.tokensOut, creditsCharged: cost,
+      tokensIn: res.tokensIn, tokensOut: res.tokensOut, creditsCharged: cost, chargedOrgId,
     })
     .returning({ id: aiRequests.id });
   return { text: res.text, requestId: row!.id };

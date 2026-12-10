@@ -147,10 +147,13 @@ export async function saveFeedbackAction(sessionId: string, f: FormData) {
 import { startCheckout } from "@/lib/billing/billing";
 import { HttpPayPal } from "@/lib/billing/paypal";
 
-export async function buyCreditsAction(packId: string) {
+export async function buyCreditsAction(packId: string) { return buyFor(packId, null); }
+export async function buyTeamCreditsAction(orgId: string, packId: string) { return buyFor(packId, orgId); }
+
+async function buyFor(packId: string, orgId: string | null) {
   const { actor } = await requireCoach();
   let url: string;
-  try { url = (await startCheckout(db(), HttpPayPal.fromEnv(), actor, packId, baseUrl())).approveUrl; } catch (e) { return fail("/billing", e); }
+  try { url = (await startCheckout(db(), HttpPayPal.fromEnv(), actor, packId, baseUrl(), orgId)).approveUrl; } catch (e) { return fail(orgId ? `/team?org=${orgId}` : "/billing", e); }
   redirect(url);
 }
 

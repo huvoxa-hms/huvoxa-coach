@@ -3,6 +3,8 @@ import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { orgsForEmail, teamOverview } from "@/lib/team/service";
 import { inviteMemberAction, removeMemberAction } from "@/app/actions/team";
+import { buyTeamCreditsAction } from "@/app/actions/phase2";
+import { formatMoney, packs } from "@/lib/billing/packs";
 
 export const metadata = { title: "Team" };
 export const dynamic = "force-dynamic";
@@ -29,12 +31,17 @@ async function Owner({ orgId, who }: { orgId: string; who: { id: string; email: 
   const t = await teamOverview(getDb(), who, orgId);
   return (
     <>
-      <p className="lead">{t.seatsUsed} of {t.org.seatLimit} seats used. You see counts only, never coachee names, labels or session content. Each coach keeps their own coachees and credits.</p>
+      <p className="lead">{t.seatsUsed} of {t.org.seatLimit} seats used. You see counts only, never coachee names, labels or session content. Each coach keeps their own coachees. AI credits can be shared through the team pool below.</p>
+      <div className="panel">
+        <h2>Team credit pool: {t.org.creditsPool} credits</h2>
+        <p className="note">Credits you buy here are shared by every coach on the team. A coach's AI use is paid from the pool first, then from their own balance. You see how many pool credits each coach used, nothing about what it was used for.</p>
+        <div className="row">{packs().map((k) => <form key={k.id} action={buyTeamCreditsAction.bind(null, orgId, k.id)}><button className="btn ghost">{k.label} · {formatMoney(k.amountMinor)}</button></form>)}</div>
+      </div>
       <div className="panel">
         <h2>Members (last 30 days)</h2>
-        <table className="t"><thead><tr><th>Coach</th><th>Coachees</th><th>Sessions</th><th></th></tr></thead><tbody>
+        <table className="t"><thead><tr><th>Coach</th><th>Coachees</th><th>Sessions</th><th>Pool credits used</th><th></th></tr></thead><tbody>
           {t.members.map((m) => (
-            <tr key={m.email}><td>{m.name ?? m.email}<br /><span className="note">{m.email}{m.isOwner ? " (owner)" : ""}{m.joined ? "" : " (invited, not signed up yet)"}</span></td><td>{m.coachees}</td><td>{m.sessions}</td>
+            <tr key={m.email}><td>{m.name ?? m.email}<br /><span className="note">{m.email}{m.isOwner ? " (owner)" : ""}{m.joined ? "" : " (invited, not signed up yet)"}</span></td><td>{m.coachees}</td><td>{m.sessions}</td><td>{m.poolCreditsUsed}</td>
               <td>{m.isOwner ? null : <form action={removeMemberAction.bind(null, orgId, m.email)}><button className="btn ghost">Remove</button></form>}</td></tr>
           ))}
         </tbody></table>

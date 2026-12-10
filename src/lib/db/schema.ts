@@ -425,6 +425,7 @@ export const aiRequests = pgTable(
   {
     id: id(),
     coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    chargedOrgId: text("charged_org_id"), // set when the team pool paid, not the coach
     sessionId: text("session_id").references(() => sessions.id, { onDelete: "set null" }),
     purpose: text("purpose").notNull(),
     inputClass: text("input_class").notNull(), // deidentified_text | structured_labels
@@ -603,6 +604,7 @@ export const payments = pgTable(
     paypalOrderId: text("paypal_order_id").notNull().unique(),
     packId: text("pack_id").notNull(),
     credits: integer("credits").notNull(),
+    orgId: text("org_id"), // set when the owner bought the pack for the team pool
     amountMinor: integer("amount_minor").notNull(), // in cents or the smallest unit of the currency
     currency: text("currency").notNull(),
     status: text("status").notNull().default("created"), // created | completed | failed
@@ -807,6 +809,7 @@ export const organisations = pgTable("organisations", {
   name: text("name").notNull(),
   ownerEmail: text("owner_email").notNull(),
   seatLimit: integer("seat_limit").notNull().default(3),
+  creditsPool: integer("credits_pool").notNull().default(0), // shared AI credits the owner bought for the whole team
   createdAt: createdAt(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
 });

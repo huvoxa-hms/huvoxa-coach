@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coachProfiles, creditLedger, payments } from "@/lib/db/schema";
+import { coachProfiles, creditLedger, organisations, payments, user } from "@/lib/db/schema";
+import { orgsForEmail } from "@/lib/team/service";
 import { audit } from "@/lib/security/audit";
 import type { Actor } from "@/lib/security/access";
 import { currency, getPack } from "./packs";
@@ -10,17 +11,21 @@ import type { PayPalClient } from "./paypal";
  * Buying credits (managed AI option). Price and credits come from our pack list. A payment adds credits exactly once,
  * whichever of the return page or the PayPal webhook arrives first, and only if PayPal reports the right amount.
  */
-export async function startCheckout(db: Db, paypal: PayPalClient, actor: Actor, packId: string, baseUrl: string) {
+export async function startCheckout(db: Db, paypal: PayPalClient, actor: Actor, packId: string, baseUrl: string, orgId: string | null = null) {
   if (actor.role !== "coach") throw new Error("Only coaches can buy credits");
   const pack = getPack(packId);
   if (!pack) throw new Error("Unknown credit pack");
+  if (orgId) {
+    const [me] = await db.select({ email: user.email }).from(user).where(eq(user.id, actor.userId)).limit(1);
+    if (!me || !(await orgsForEmail(db, me.email)).some((o) => o.id === orgId && o.isOwner)) throw new Error("Only the team owner can buy credits for the team");
+  }
   const cur = currency();
   const ref = `${actor.userId.slice(0, 8)}-${Date.now()}`;
   const { orderId, approveUrl } = await paypal.createOrder({
     referenceId: ref, currency: cur, amountMinor: pack.amountMinor, description: `Huvoxa Coach: ${pack.label}`,
     returnUrl: `${baseUrl}/billing/return`, cancelUrl: `${baseUrl}/billing?cancelled=1`,
   });
-  await db.insert(payments).values({ coachId: actor.userId, paypalOrderId: orderId, packId: pack.id, credits: pack.credits, amountMinor: pack.amountMinor, currency: cur });
+  await db.insert(payments).values({ coachId: actor.userId, paypalOrderId: orderId, packId: pack.id, credits: pack.credits, orgId, amountMinor: pack.amountMinor, currency: cur });
   await audit(db, { actorId: actor.userId, action: "payment.started", entity: "payment", entityId: orderId, meta: { pack: pack.id } });
   return { approveUrl };
 }
@@ -31,8 +36,14 @@ async function applyPayment(db: Db, orderId: string, captureId: string | null) {
     .where(and(eq(payments.paypalOrderId, orderId), eq(payments.status, "created"))).returning();
   const p = done[0];
   if (!p) return 0;
-  await db.update(coachProfiles).set({ creditsBalance: sql`${coachProfiles.creditsBalance} + ${p.credits}` }).where(eq(coachProfiles.userId, p.coachId));
-  await db.insert(creditLedger).values({ coachId: p.coachId, delta: p.credits, reason: `PayPal purchase (${p.packId})`, byUser: "paypal" });
+  if (p.orgId) {
+    // Bought by a team owner for the shared pool.
+    await db.update(organisations).set({ creditsPool: sql`${organisations.creditsPool} + ${p.credits}` }).where(eq(organisations.id, p.orgId));
+    await db.insert(creditLedger).values({ coachId: p.coachId, delta: 0, reason: `Team pool purchase (${p.packId}, +${p.credits} credits to the team pool)`, byUser: "paypal" });
+  } else {
+    await db.update(coachProfiles).set({ creditsBalance: sql`${coachProfiles.creditsBalance} + ${p.credits}` }).where(eq(coachProfiles.userId, p.coachId));
+    await db.insert(creditLedger).values({ coachId: p.coachId, delta: p.credits, reason: `PayPal purchase (${p.packId})`, byUser: "paypal" });
+  }
   await audit(db, { actorId: p.coachId, action: "payment.completed", entity: "payment", entityId: orderId, meta: { credits: p.credits } });
   return p.credits;
 }

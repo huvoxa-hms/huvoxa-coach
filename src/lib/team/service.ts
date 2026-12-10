@@ -1,6 +1,6 @@
 import { and, count, eq, gte, isNull, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coachees, coachInvites, organisationMembers, organisations, sessions, user } from "@/lib/db/schema";
+import { aiRequests, coachees, coachInvites, organisationMembers, organisations, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { isAdminEmail, NotAdmin } from "@/lib/admin/admin";
 
@@ -80,12 +80,13 @@ export async function teamOverview(db: Db, who: Person, orgId: string, days = 30
   const rows = [];
   for (const m of members) {
     const [u] = await db.select({ id: user.id, name: user.name }).from(user).where(eq(user.email, m.email)).limit(1);
-    let c = 0, s = 0;
+    let c = 0, s = 0, used = 0;
     if (u) {
+      used = Number((await db.select({ n: sql<number>`coalesce(sum(${aiRequests.creditsCharged}), 0)` }).from(aiRequests).where(and(eq(aiRequests.coachId, u.id), eq(aiRequests.chargedOrgId, orgId), gte(aiRequests.createdAt, since))))[0]!.n);
       c = (await db.select({ n: count() }).from(coachees).where(and(eq(coachees.coachId, u.id), isNull(coachees.deletedAt))))[0]!.n;
       s = (await db.select({ n: count() }).from(sessions).where(and(eq(sessions.coachId, u.id), gte(sessions.createdAt, since))))[0]!.n;
     }
-    rows.push({ email: m.email, name: u?.name ?? null, joined: !!u, isOwner: m.email === o.ownerEmail, coachees: c, sessions: s });
+    rows.push({ email: m.email, name: u?.name ?? null, joined: !!u, isOwner: m.email === o.ownerEmail, coachees: c, sessions: s, poolCreditsUsed: used });
   }
   return { org: o, seatsUsed: members.length, members: rows };
 }
