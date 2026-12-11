@@ -323,7 +323,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>
       ) : null}
       {tab === "rate" ? (
-        <div className="panel"><h2>Rate my last session</h2>
+        <div className="panel" id="rate"><h2>Rate my last session</h2>
           {!lastSession ? <p className="note">When you have had a session, you can rate it here.</p> : lastSession.rated ? <p>Thank you. You have rated session {lastSession.number}.</p> : (
             <form action={rateSessionAction.bind(null, token)}>
               <div className="insight" style={{ marginBottom: 12 }}><div className="ico">i</div><div><b>This is not linked to you.</b><div className="why">Your rating is stored without your name. It is rewritten as developmental feedback for {h.coachName}, and nothing is shown until three or more people have given feedback.</div></div></div>

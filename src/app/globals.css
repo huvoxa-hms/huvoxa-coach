@@ -532,5 +532,5 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 @media (min-width: 1000px) {
   .ca-main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
   .ca-main > * { grid-column: 1 / -1; margin-bottom: 0 !important; }
-  .ca-main > .panel:not(#messages):not(#notes):not(#sharing) { grid-column: auto; }
+  .ca-main > .panel:not(#messages):not(#notes):not(#sharing):not(#rate) { grid-column: auto; }
 }
