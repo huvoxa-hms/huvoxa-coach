@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { COACHING_MODELS } from "@/lib/model/coaching-models";
+import { MAPPABLE } from "@/lib/assessments/model-map";
+import { REPORT_FLOW, bandOf, buildCoachingReport, exampleScores } from "@/lib/assessments/report-template";
+
+describe("coaching report template", () => {
+  it("builds all 108 reports (18 assessments x 6 models) with the same flow", () => {
+    expect(MAPPABLE.length).toBe(18);
+    expect(COACHING_MODELS.length).toBe(6);
+    for (const a of MAPPABLE) for (const m of COACHING_MODELS) {
+      const r = buildCoachingReport({ assessmentId: a.id, modelId: m.id, scores: exampleScores(a.id) });
+      const tag = `${a.id}/${m.id}`;
+      expect(r.flow, tag).toEqual(REPORT_FLOW);
+      expect(r.glance.length, tag).toBe(a.scales.length);
+      expect(r.foundation.map((f) => f.layer), tag).toEqual(["relationship", "insight", "change", "transfer"]);
+      expect(r.foundation.filter((f) => f.scales.length > 0).length, tag).toBeGreaterThanOrEqual(2);
+      expect(r.foundation.every((f) => f.scales.length > 0 || f.emptyNote), tag).toBe(true);
+      if (m.stages.length) {
+        expect(r.lens!.map((s) => s.stageId), tag).toEqual(m.stages.map((s) => s.id));
+        expect(r.lens!.some((s) => s.scales.length > 0), tag).toBe(true);
+      } else expect(r.lens, tag).toBeNull();
+      expect(r.plan.prompts.length, tag).toBeGreaterThan(0);
+      expect(r.evidence.mode, tag).toBe("raw_only");
+    }
+  });
+  it("every report is about its own results", () => {
+    const r = buildCoachingReport({ assessmentId: "tki", modelId: "grow", scores: { Competing: 11, Avoiding: 1, Collaborating: 6 } });
+    const c = r.glance.find((g) => g.scale === "Competing")!;
+    expect(c.band).toBe("high");
+    expect(r.glance.find((g) => g.scale === "Compromising")!.band).toBe("none");
+    expect(r.missing).toContain("Compromising");
+    expect(r.focus.length).toBeGreaterThan(0);
+  });
+  it("bands follow the scale's own range", () => {
+    expect(bandOf(80, 0, 100)).toBe("high");
+    expect(bandOf(9, 0, 12)).toBe("high");
+    expect(bandOf(2, 0, 9)).toBe("low");
+    expect(bandOf(100, 40, 160)).toBe("mid");
+    expect(bandOf(null, 0, 100)).toBe("none");
+  });
+  it("shows score pairs where the tool has them", () => {
+    const r = buildCoachingReport({ assessmentId: "firo-b", modelId: "clear", scores: exampleScores("firo-b") });
+    expect(r.gaps.length).toBe(3);
+    expect(r.focus[0]!.title).toMatch(/Control|Inclusion/);
+  });
+  it("a watch-out scale in the upper range is asked about under pressure, not praised", () => {
+    const r = buildCoachingReport({ assessmentId: "hogan-hds", modelId: "star", scores: { Bold: 90 } });
+    const bold = r.glance.find((g) => g.scale === "Bold")!;
+    expect(bold.polarity).toBe("!");
+    expect(bold.question).toMatch(/pressure/);
+  });
+  it("rejects an assessment with no template", () => {
+    expect(() => buildCoachingReport({ assessmentId: "nope" })).toThrow();
+  });
+});

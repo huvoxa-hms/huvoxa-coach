@@ -32,6 +32,7 @@ export default async function Page() {
       <div className="panel"><h2>How to give feedback on any result</h2>
         <p className="note">Four steps, in this order. The result opens the conversation; it does not end it.</p>
         <div className="grid">{FEEDBACK.map(([t, d], i) => (<div key={t} className="card"><span className="eyebrow">Step {i + 1}</span><h3>{t}</h3><p className="note" style={{ margin: "6px 0 0" }}>{d}</p></div>))}</div></div>
+      <p className="note">See how any assessment reads on any coaching model: <Link href="/assessments/template">report template</Link>.</p>
       <p className="note">Not on the list? Add your own tool in <Link href="/library">the library</Link>. New to coaching with data? Read the <Link href="/guide">coaching guide</Link>.</p>
     </Shell>
   );
