@@ -534,3 +534,10 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
   .ca-main > * { grid-column: 1 / -1; margin-bottom: 0 !important; }
   .ca-main > .panel:not(#messages):not(#notes):not(#sharing):not(#rate) { grid-column: auto; }
 }
+.ca-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+.ca-step { display: flex; flex-direction: column; gap: 4px; padding: 14px; border-radius: 16px; border: 1px solid var(--glass-edge); background: rgba(255,255,255,.5); }
+.ca-step small { color: var(--mute); }
+.ca-dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.08); font-weight: 600; font-size: 13px; }
+.ca-step.done .ca-dot, .ca-step.now .ca-dot { background: var(--accent); color: var(--accent-ink); }
+.ca-step.now { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+@media (max-width: 899px) { .ca-steps { grid-template-columns: repeat(2, 1fr); } }

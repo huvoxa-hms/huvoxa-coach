@@ -22,7 +22,7 @@ import { pendingForCoachee } from "@/lib/questionnaires/service";
 import { getQuestionnaire } from "@/lib/questionnaires/defs";
 import { resourcesForCoachee } from "@/lib/resources/service";
 import { resourceAudience } from "@/lib/db/schema";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { openAccess } from "@/lib/phase2/coachee-app";
 import { lastSessionFor, DIMENSIONS, HELPED, TRY_MORE } from "@/lib/feedback/service";
 import { rateSessionAction } from "@/app/actions/phase2";
@@ -58,7 +58,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const myActivities = await activitiesForCoachee(getDb(), token);
   const TABS = [["home", "Home", "◧"], ["learn", "Learn", "▤"], ["practice", "Practice", "◉"], ["messages", "Messages", "✉"], ["notes", "Notes", "✎"], ["rate", "Rate my session", "★"]] as const;
   const lastSession = await lastSessionFor(getDb(), token).catch(() => null);
-  const heldRows = await getDb().select({ id: sessions.id }).from(sessions).where(and(eq(sessions.coacheeId, (await openAccess(getDb(), token))!.coachee.id), notInArray(sessions.status, ["planned", "briefed", "consented"]))).catch(() => []);
+  const heldRows = await getDb().select({ id: sessions.id, layer: sessions.currentLayer, n: sessions.number }).from(sessions).where(and(eq(sessions.coacheeId, (await openAccess(getDb(), token))!.coachee.id), notInArray(sessions.status, ["planned", "briefed", "consented"]))).orderBy(desc(sessions.number)).catch(() => []);
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "home";
   const res = await resourcesForCoachee(getDb(), token);
   if (tab === "learn" && res.length) { const o = await openAccess(getDb(), token); if (o) await getDb().update(resourceAudience).set({ viewedAt: new Date() }).where(and(eq(resourceAudience.coacheeId, o.coachee.id), eq(resourceAudience.state, "shared"), isNull(resourceAudience.viewedAt))); }
@@ -116,6 +116,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <a className="btn ghost" href={`/api/me/${token}/ics`}>Add to calendar</a>
         </div>
       ) : null}
+      <div className="panel ca-journey" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">My journey</span>
+        <div className="ca-steps">{([["relationship", "Connect", "Building trust and clarity"], ["insight", "Understand", "Seeing what drives you"], ["change", "Try", "Experiments between sessions"], ["transfer", "Embed", "Making it last at work"]] as const).map(([k, t, d], i) => {
+          const cur = heldRows[0]?.layer; const order = ["relationship", "insight", "change", "transfer"]; const state = !cur ? "todo" : order.indexOf(k) < order.indexOf(cur) ? "done" : k === cur ? "now" : "todo";
+          return <div key={k} className={`ca-step ${state}`}><span className="ca-dot">{state === "done" ? "✓" : i + 1}</span><b>{t}</b><small>{d}</small></div>;
+        })}</div>
+      </div>
       {lastSession && !lastSession.rated ? (
         <div className="panel ca-cta"><span className="eyebrow">Your voice</span><h2 style={{ margin: "4px 0" }}>Rate my last session</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>Two minutes. Your rating is not linked to you. It is rewritten as developmental feedback for {h.coachName}, and only shared once three or more people have given feedback.</p>
