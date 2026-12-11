@@ -40,7 +40,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
     unread = rows.length;
   }
   const MATCH: Record<string, string[]> = {
-    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], assessments: ["/assessments"], resources: ["/resources"],
+    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], feedback: ["/feedback"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
   };
   void active;
@@ -63,6 +63,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             {link("/assessments", "Assessments", I.assess, "assessments", 0, "more")}
             <div className="navgroup">My practice</div>
             {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
+            {link("/feedback", "Coachee feedback", I.insights, "feedback", 0, "more")}
             <div className="navgroup">Account</div>
             {link("/settings", "Settings", I.settings, "settings", 0, "more")}
             {link("/install", "Get the app", I.practice, "install", 0, "more")}

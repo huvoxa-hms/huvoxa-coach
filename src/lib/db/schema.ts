@@ -999,3 +999,34 @@ export const contactRequests = pgTable("contact_requests", {
   emailHash: text("email_hash").notNull(), // for rate limiting only
   createdAt: createdAt(),
 }, (t) => [index("contact_requests_created_idx").on(t.createdAt)]);
+
+/**
+ * Anonymous ratings of a coach's sessions, given by coachees. A row holds NO coachee id, session id or exact time
+ * (only the month), so it cannot be traced to a person. Rows stay hidden from the coach until three or more are
+ * waiting; then they are released together as one batch.
+ */
+export const sessionFeedback = pgTable(
+  "session_feedback",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    ratings: jsonb("ratings").notNull(),
+    helped: jsonb("helped").notNull(),
+    tryMore: jsonb("try_more").notNull(),
+    batchId: text("batch_id"),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+  },
+  (t) => [index("session_feedback_coach_idx").on(t.coachId)],
+);
+
+/** Keeps one rating per session per coachee. Deliberately has no key shared with session_feedback. */
+export const sessionFeedbackReceipts = pgTable(
+  "session_feedback_receipts",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    sessionId: text("session_id").notNull().references(() => sessions.id, { onDelete: "cascade" }),
+  },
+  (t) => [uniqueIndex("session_feedback_receipt_uq").on(t.coacheeId, t.sessionId)],
+);

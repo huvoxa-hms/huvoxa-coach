@@ -24,6 +24,10 @@ import { resourcesForCoachee } from "@/lib/resources/service";
 import { resourceAudience } from "@/lib/db/schema";
 import { and, eq, isNull } from "drizzle-orm";
 import { openAccess } from "@/lib/phase2/coachee-app";
+import { lastSessionFor, DIMENSIONS, HELPED, TRY_MORE } from "@/lib/feedback/service";
+import { rateSessionAction } from "@/app/actions/phase2";
+import { sessions } from "@/lib/db/schema";
+import { notInArray } from "drizzle-orm";
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -52,7 +56,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
-  const TABS = [["home", "Home"], ["learn", "Learn"], ["practice", "Practice"], ["messages", "Messages"], ["notes", "Notes"]] as const;
+  const TABS = [["home", "Home", "◧"], ["learn", "Learn", "▤"], ["practice", "Practice", "◉"], ["messages", "Messages", "✉"], ["notes", "Notes", "✎"], ["rate", "Rate my session", "★"]] as const;
+  const lastSession = await lastSessionFor(getDb(), token).catch(() => null);
+  const heldRows = await getDb().select({ id: sessions.id }).from(sessions).where(and(eq(sessions.coacheeId, (await openAccess(getDb(), token))!.coachee.id), notInArray(sessions.status, ["planned", "briefed", "consented"]))).catch(() => []);
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "home";
   const res = await resourcesForCoachee(getDb(), token);
   if (tab === "learn" && res.length) { const o = await openAccess(getDb(), token); if (o) await getDb().update(resourceAudience).set({ viewedAt: new Date() }).where(and(eq(resourceAudience.coacheeId, o.coachee.id), eq(resourceAudience.state, "shared"), isNull(resourceAudience.viewedAt))); }
@@ -67,24 +73,40 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const tips = h.advice.filter((a) => a.kind === "tip");
   const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   return (
-    <main className="wrap" style={{ maxWidth: 720, ...(h.brand.colour ? ({ "--accent": h.brand.colour, "--accent-ink": "#ffffff" } as React.CSSProperties) : {}) }}>
-      <div className="hero">
-        <div className="row" style={{ gap: 14, marginBottom: 10 }}><Avatar photo={myPhoto} label="Me" size={64} /><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
+    <main className="wrap ca" style={{ maxWidth: 1180, ...(h.brand.colour ? ({ "--accent": h.brand.colour, "--accent-ink": "#ffffff" } as React.CSSProperties) : {}) }}>
+      {error ? <div className="alert bad" role="alert">{error}</div> : null}
+      {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
+      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : done === "rated" ? "Thank you. Your feedback was sent without your name." : "Thank you. Your answers are with your coach."}</div> : null}
+      <div className="ca-shell">
+      <aside className="ca-side" aria-label="Sections">
+        <div className="ca-me"><Avatar photo={myPhoto} label="Me" size={56} /><div><b>{h.brand.name ?? "Huvoxa Coach"}</b><div className="note">with {h.coachName}</div></div></div>
+        <nav>{TABS.map(([k, t, ic]) => <Link key={k} href={`${base}?tab=${k}`} className={`ca-link${tab === k ? " on" : ""}`}><span aria-hidden="true">{ic}</span><span>{t}</span></Link>)}</nav>
+        <div className="ca-photo"><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
+      </aside>
+      <div className="ca-main">
+      {tab === "home" ? (
+      <div className="hero ca-hero">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {h.brand.logo ? <img src={h.brand.logo} alt={h.brand.name ?? "Logo"} style={{ maxWidth: 200, maxHeight: 70, display: "block", marginBottom: 8 }} /> : null}
         <span className="eyebrow">{h.brand.name ?? "Huvoxa Coach"}</span>
         <h1>Your coaching space</h1>
-        <p className="lead" style={{ maxWidth: "46ch" }}>{h.brand.welcome ?? `With ${h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.`}</p>
+        <p className="lead" style={{ maxWidth: "52ch" }}>{h.brand.welcome ?? `With ${h.coachName}. This is where you turn conversations into change. Your notes stay private unless you send them.`}</p>
         <div className="insight" style={{ background: "rgba(255,255,255,.1)", borderColor: "rgba(255,255,255,.2)", marginBottom: 0 }}>
           <div className="ico" style={{ background: "var(--aqua)", color: "#04302c" }}>→</div>
           <div style={{ flex: 1 }}><b>{nextStep.t}</b><div className="why" style={{ color: "rgba(238,250,248,.8)" }}>{nextStep.d}</div></div>
           <a className="btn" href={nextStep.href}>{nextStep.b}</a>
         </div>
       </div>
-      {error ? <div className="alert bad" role="alert">{error}</div> : null}
-      {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
-      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : "Thank you. Your answers are with your coach."}</div> : null}
-      <nav className="tabs" aria-label="Sections">{TABS.map(([k, t]) => <Link key={k} href={`${base}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}</Link>)}</nav>
+      ) : <h1 className="ca-title">{TABS.find(([k]) => k === tab)?.[1]}</h1>}
+      {tab === "home" ? (
+        <div className="ca-stats">
+          <div className="ca-stat"><span>{heldRows.length}</span><small>sessions so far</small></div>
+          <div className="ca-stat"><span>{myRatings.at(-1)?.rating ?? "–"}</span><small>confidence now (of 10)</small></div>
+          <div className="ca-stat"><span>{h.experiments.length}</span><small>experiments</small></div>
+          <div className="ca-stat"><span>{standing?.enabled && standing.consented ? standing.remaining : "–"}</span><small>practices left this week</small></div>
+        </div>
+      ) : null}
+
 
       {tab === "home" ? (
         <>
@@ -93,6 +115,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="note" style={{ margin: "0 0 8px" }}>{nextSession.minutes} minutes{nextSession.place ? ` · ${nextSession.place}` : ""} · times shown in {nextSession.timezone.replace("_", " ")}</p>
           <a className="btn ghost" href={`/api/me/${token}/ics`}>Add to calendar</a>
         </div>
+      ) : null}
+      {lastSession && !lastSession.rated ? (
+        <div className="panel ca-cta"><span className="eyebrow">Your voice</span><h2 style={{ margin: "4px 0" }}>Rate my last session</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>Two minutes. Your rating is not linked to you. It is rewritten as developmental feedback for {h.coachName}, and only shared once three or more people have given feedback.</p>
+          <Link className="btn" href={`${base}?tab=rate`}>Rate session {lastSession.number}</Link></div>
+      ) : null}
+      {standing?.enabled ? (
+        <div className="panel"><span className="eyebrow">Practice studio</span><h2 style={{ margin: "4px 0" }}>Think it out loud with Sam</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>Bring an idea, a presentation or a hard conversation. Get feedback, advice or a mirror.</p>
+          <Link className="btn" href={`/me/${token}/practice`}>Open the studio</Link></div>
       ) : null}
       {sponsorAsk?.request ? (
         <div className="panel" id="sharing"><span className="eyebrow">Your choice</span><h2>Your coach asks to share a progress report</h2>
@@ -290,6 +322,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <p className="note">Your coach cannot see private notes. You can ask your coach to delete everything about you at any time.</p>
         </>
       ) : null}
+      {tab === "rate" ? (
+        <div className="panel"><h2>Rate my last session</h2>
+          {!lastSession ? <p className="note">When you have had a session, you can rate it here.</p> : lastSession.rated ? <p>Thank you. You have rated session {lastSession.number}.</p> : (
+            <form action={rateSessionAction.bind(null, token)}>
+              <div className="insight" style={{ marginBottom: 12 }}><div className="ico">i</div><div><b>This is not linked to you.</b><div className="why">Your rating is stored without your name. It is rewritten as developmental feedback for {h.coachName}, and nothing is shown until three or more people have given feedback.</div></div></div>
+              {DIMENSIONS.map((d) => (
+                <div key={d.key} style={{ margin: "12px 0" }}><div className="f">{d.label}</div>
+                  <div className="row">{[1, 2, 3, 4, 5].map((n) => <label key={n} className="pill" style={{ cursor: "pointer" }}><input type="radio" name={d.key} value={n} required /> {n}</label>)}<span className="note">1 low, 5 high</span></div></div>
+              ))}
+              <div className="f" style={{ marginTop: 14 }}>What helped most? (tick any)</div>
+              <div className="row">{HELPED.map((x) => <label key={x} className="pill" style={{ cursor: "pointer" }}><input type="checkbox" name="helped" value={x} /> {x}</label>)}</div>
+              <div className="f" style={{ marginTop: 14 }}>What would you like more of?</div>
+              <div className="row">{TRY_MORE.map((x) => <label key={x} className="pill" style={{ cursor: "pointer" }}><input type="checkbox" name="tryMore" value={x} /> {x}</label>)}</div>
+              <div className="row" style={{ marginTop: 14 }}><button className="btn">Send anonymously</button></div>
+            </form>
+          )}
+        </div>
+      ) : null}
+      </div>
+      </div>
       <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
     </main>
   );

@@ -353,3 +353,11 @@ export async function removePhotoAction(token: string): Promise<void> {
   const { removePhoto } = await import("@/lib/photo/service");
   try { await removePhoto(db(), token); } catch { /* link no longer valid */ }
 }
+
+import { submitFeedback, DIMENSIONS } from "@/lib/feedback/service";
+export async function rateSessionAction(token: string, f: FormData) {
+  const ratings: Record<string, number> = {};
+  for (const d of DIMENSIONS) ratings[d.key] = Number(f.get(d.key));
+  try { await submitFeedback(db(), token, { ratings, helped: f.getAll("helped").map(String), tryMore: f.getAll("tryMore").map(String) }); } catch (e) { return fail(`/me/${token}?tab=rate`, e); }
+  redirect(`/me/${token}?done=rated`);
+}

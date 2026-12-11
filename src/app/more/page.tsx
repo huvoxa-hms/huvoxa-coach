@@ -18,7 +18,7 @@ export default async function Page() {
   const s = await getAuth().api.getSession({ headers: await headers() }).catch(() => null);
   const admin = !!s && isAdminEmail(s.user.email);
   const team = !!s && (await orgsForEmail(getDb(), s.user.email).catch(() => [])).length > 0;
-  const items: [string, string][] = [["/assessments", "Assessments"], ["/practice", "Grow as a coach"], ["/library", "Library"], ["/settings", "Settings"], ["/install", "Get the app"]];
+  const items: [string, string][] = [["/assessments", "Assessments"], ["/practice", "Grow as a coach"], ["/feedback", "Coachee feedback"], ["/library", "Library"], ["/settings", "Settings"], ["/install", "Get the app"]];
   if (team) items.push(["/team", "Team"]);
   if (admin) items.push(["/admin", "Admin"]);
   return (

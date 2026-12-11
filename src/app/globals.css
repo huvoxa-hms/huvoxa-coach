@@ -503,3 +503,34 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 .studio .rm-docbox{background:#1a2740}
 .rm-ctl{display:flex;justify-content:center;gap:12px;margin:18px 0 0;flex-wrap:wrap}
 @media(min-width:900px){.rm-grid{min-height:60vh}.rm-face{max-height:46vh}}
+
+/* Coachee app: side menu on a laptop, bottom bar on a phone. */
+.ca-shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 28px; align-items: start; }
+.ca-side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 22px; background: var(--glass); backdrop-filter: blur(16px); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
+.ca-me { display: flex; align-items: center; gap: 12px; }
+.ca-side nav { display: flex; flex-direction: column; gap: 4px; }
+.ca-link { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px; text-decoration: none; color: var(--mute); font-weight: 500; }
+.ca-link:hover { color: var(--ink); background: rgba(0,0,0,.04); }
+.ca-link.on { background: var(--accent); color: var(--accent-ink); }
+.ca-main { min-width: 0; }
+.ca-title { margin: 0 0 18px; }
+.ca-hero { margin-bottom: 18px; }
+.ca-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+.ca-stat { padding: 16px 18px; border-radius: 18px; background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--shadow); }
+.ca-stat span { display: block; font-size: 30px; font-weight: 700; line-height: 1.1; }
+.ca-stat small { color: var(--mute); }
+.ca-cta { border-left: 4px solid var(--accent); }
+@media (min-width: 1000px) { .ca-main > div[id="todo"] , .ca-main > .panel { max-width: none; } }
+@media (max-width: 899px) {
+  .ca-shell { grid-template-columns: 1fr; gap: 0; }
+  .ca-side { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; top: auto; flex-direction: row; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0; }
+  .ca-side .ca-me, .ca-side .ca-photo { display: none; }
+  .ca-side nav { flex-direction: row; width: 100%; justify-content: space-between; }
+  .ca-link { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; text-align: center; flex: 1; border-radius: 12px; }
+  .ca-stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1000px) {
+  .ca-main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+  .ca-main > * { grid-column: 1 / -1; margin-bottom: 0 !important; }
+  .ca-main > .panel:not(#messages):not(#notes):not(#sharing) { grid-column: auto; }
+}
