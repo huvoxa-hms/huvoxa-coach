@@ -253,6 +253,8 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
             <label className="btn ghost rm-add">{docBusy || (doc ? "Replace PDF" : "Add a PDF to talk through")}<input type="file" accept="application/pdf,.pdf" onChange={pickPdf} hidden /></label>
           ) : null}
           <p className="rm-cap">{phase === "live" ? "Live" : phase === "connecting" ? "Connecting…" : phase === "wrapping" ? "Finishing up…" : "Ready when you are"}</p>
+          {phase === "ready" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Use headphones if you can. Allow the microphone when asked. {persona} greets you first.</p></div> : null}
+          {phase === "live" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
         </div>
         <aside className="rm-side rm-right" aria-label="Key points">
           <h3>Key points</h3>
@@ -262,8 +264,6 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
         </aside>
       </div>
       ) : null}
-      {phase === "ready" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Use headphones if you can. Allow the microphone when asked. {persona} greets you first.</p></div> : null}
-      {phase === "live" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
       
       {phase === "review" ? (
         <div className="panel" style={{ marginTop: 14 }}>
