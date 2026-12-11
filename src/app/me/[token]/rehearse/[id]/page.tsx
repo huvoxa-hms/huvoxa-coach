@@ -15,8 +15,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { r } = found;
   const open = r.expiresAt > new Date();
   return (
-    <main style={{ maxWidth: r.status === "consented" && open ? 1240 : 560, margin: "0 auto", padding: "20px 16px 60px" }}>
-      <p><Link href={`/me/${token}`}>← My coaching</Link></p>
+    <main className={r.status === "consented" && open ? "studio" : undefined} style={r.status === "consented" && open ? undefined : { maxWidth: 560, margin: "0 auto", padding: "20px 16px 60px" }}>
+      <p className={r.status === "consented" && open ? "studio-back" : undefined}><Link href={`/me/${token}/practice`}>← Practice</Link></p>
       {error ? <div className="alert" role="alert">{error}</div> : null}
       {r.status === "offered" && open ? (
         <div className="panel">

@@ -329,7 +329,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel">
         <span className="eyebrow">Practice conversations</span>
         <h2 style={{ marginTop: 4 }}>Let {c.label ?? "your coachee"} practise between sessions</h2>
-        <p className="lead">Your coachee talks out loud with a made-up AI person (not you, not a real person) to rehearse a hard conversation. Four steps: switch it on, set the limits, create the characters, save. The coachee then agrees on their own phone and practises any time within your limits.</p>
+        <p className="lead">Your coachee talks out loud with an AI practice partner. In an open session they choose what to work on: their own ideas, presentations, or a conversation to rehearse, and they can add a PDF. You can also send them your own scenarios. Four steps: switch it on, set the limits, add optional scenarios, save. The coachee then agrees on their own phone and practises any time within your limits.</p>
         {rehearsal === "standing" ? <div className="alert" style={{ marginBottom: 12 }}>Saved.</div> : null}
         <form action={setStandingAction.bind(null, id)}>
           <h3>1. Switch it on</h3>
@@ -340,8 +340,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <label className="f">Length of each (up to {MAX_MINUTES} min)<select name="minutes" defaultValue={String(c.practiceMinutes)}>{MINUTE_CHOICES.map((m) => <option key={m} value={m}>{m} minutes · {practiceCredits(m)} credits</option>)}</select></label>
           </div>
           <p className="note"><b>Credits:</b> each practice uses {practiceCredits(c.practiceMinutes)} credits from your balance (or your team pool), taken when the coachee starts it. At most {c.practiceWeekly} a week means up to {c.practiceWeekly * practiceCredits(c.practiceMinutes)} credits a week. Your balance: {creditBalance} credits.</p>
-          <h3>3. Create the characters</h3>
-          <p className="note">The coachee chooses from these. Give each a made-up first name and a short situation. Use no real names. Leave a character empty to skip it.</p>
+          <h3>3. Scenarios from you (optional)</h3>
+          <p className="note">The coachee always has an open session. These are extra, for rehearsing something you choose. Give each a made-up first name and a short situation. Use no real names. Leave a character empty to skip it.</p>
           {[1, 2, 3].map((n) => { const x = (c.practiceScenarios ?? [])[n - 1]; return (
             <div key={n} className="panel" style={{ margin: "10px 0" }}>
               <b>Character {n}</b>

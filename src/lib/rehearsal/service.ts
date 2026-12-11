@@ -29,6 +29,10 @@ export const MINUTE_CHOICES = [5, 10, 15] as const;
 /** Credits one practice uses: 1 credit per 2 minutes of allowed length, at least 2. Charged when the call starts. */
 export const practiceCredits = (minutes: number) => Math.max(2, Math.ceil(minutes / 2));
 const OFFER_DAYS = 14;
+/** A practice with no coach-written scenario: the coachee decides what to work on. */
+export const OPEN_SCENARIO_ID = "open";
+export const OPEN_SCENARIO_TEXT = "Open session: the person chooses what to talk through.";
+export const OPEN_PERSONA = "Sam";
 
 const MOOD_TEXT: Record<string, string> = {
   supportive: "You are warm and open, but you still raise one honest concern.",
@@ -46,8 +50,10 @@ export function buildInstructions(r: { personaName: string; scenario: string; mo
     `You start the call. As soon as the call opens, say this warmly in your own natural words, keeping all of its parts: "${hello}, I'm ${r.personaName} and I'm looking forward to chatting with you today. What would you like to talk about? Tell me how I can help: I can mirror back what you say so we know I've understood, critique a presentation, give feedback on an idea, offer advice or suggestions, or something else." Then stop and wait for their answer.`,
     "This is a voice call. Unless the person shares a PDF during the call, you cannot see any screen or file, and they tell you everything by talking; if they mention a presentation or document that you have not been given, ask them to talk you through it or to add it as a PDF. When a PDF is shared, its pages arrive as images with a note. You can then see it, read it and comment on it. Move the document on their screen with the show_part tool as you talk about a specific page and place, and go through it in a sensible order. Never say you cannot see it once it has been shared.",
     "Do what they ask for. If they want you to mirror, repeat back the essence in your own words and check you understood. If they want critique or feedback, give honest, specific, kind points tied to what they actually said. If they want advice or suggestions, offer a few practical options. If they want to rehearse a conversation, play the role described below.",
-    `The role you play when they want to rehearse: ${r.scenario}`,
-    MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
+    r.scenario === OPEN_SCENARIO_TEXT
+      ? "There is no fixed scenario. The person decides what to work on: their own idea, topic, presentation or a conversation they want to rehearse. If they want to rehearse a conversation, ask who they will be talking to and what is at stake, then play that person realistically. You are supportive, curious and honest, and you give clear, practical feedback."
+      : `The role you play when they want to rehearse: ${r.scenario}`,
+    r.scenario === OPEN_SCENARIO_TEXT ? "Be warm, direct and encouraging." : (MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral),
     "After your opening, only respond to what they actually say. If you hear only noise, silence, an echo of your own voice, or words you cannot make out, say nothing, or at most ask them once to say it again. Never invent topics, facts, names or details they have not raised, and never carry on talking on your own.",
     "Whenever you give advice, feedback or a useful insight, also call the add_key_point tool with one short key learning or one concrete action for them to take. Do not read it out and do not repeat your spoken words in it. Use it at most once or twice per answer, and never during the opening.",
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
@@ -307,7 +313,6 @@ export async function setStandingAccess(db: Db, actor: Actor, coacheeId: string,
   if (!(weekly >= 1 && weekly <= MAX_WEEKLY)) throw new Error(`Choose between 1 and ${MAX_WEEKLY} practices a week`);
   if (!(minutes >= 3 && minutes <= MAX_MINUTES)) throw new Error(`Choose up to ${MAX_MINUTES} minutes`);
   if (input.scenarios.length > 5) throw new Error("Up to 5 scenarios");
-  if (input.enabled && input.scenarios.length === 0) throw new Error("Add at least one scenario before switching practice on");
   const scenarios: Scenario[] = input.scenarios.map((x) => ({ id: crypto.randomUUID(), ...checkScenario(x) }));
   await db.update(coachees).set({ practiceEnabled: input.enabled, practiceWeekly: weekly, practiceMinutes: minutes, practiceScenarios: scenarios }).where(eq(coachees.id, c.id));
   if (!input.enabled) await db.update(rehearsals).set({ status: "cancelled" }).where(and(eq(rehearsals.coacheeId, c.id), eq(rehearsals.standing, true), inArray(rehearsals.status, ["offered", "consented"])));
@@ -358,7 +363,9 @@ export async function createStandingPractice(db: Db, token: string, scenarioId: 
   if (!st || !st.enabled) throw new Error("Practice is not switched on. Ask your coach.");
   if (!st.consented) throw new Error("Please confirm the practice terms first");
   if (st.remaining <= 0) throw new Error("You have used this week's practices");
-  const sc = st.scenarios.find((x) => x.id === scenarioId);
+  const sc = scenarioId === OPEN_SCENARIO_ID
+    ? { id: OPEN_SCENARIO_ID, personaName: OPEN_PERSONA, scenario: OPEN_SCENARIO_TEXT, mood: "neutral", voice: "marin" }
+    : st.scenarios.find((x) => x.id === scenarioId);
   if (!sc) throw new Error("Choose a scenario");
   const [owner] = await db.select({ coachId: coachees.coachId }).from(coachees).where(eq(coachees.id, o.coachee.id)).limit(1);
   await db.update(rehearsals).set({ status: "cancelled" }).where(and(eq(rehearsals.coacheeId, o.coachee.id), eq(rehearsals.standing, true), inArray(rehearsals.status, ["offered", "consented"])));

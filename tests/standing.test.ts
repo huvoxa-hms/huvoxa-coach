@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createTestDb, makeCoach, makeCoachee, testCipher } from "./helpers";
 import { createCoacheeAccess } from "@/lib/phase2/coachee-app";
-import { cleanTranscript, consentStanding, createStandingPractice, deleteMyTranscript, deleteTranscriptAsCoach, endRehearsal, myPractices, purgeExpiredTranscripts, rehearsalsForCoach, setStandingAccess, standingStatus, startRehearsal, withdrawStanding, openRehearsal, type Mint } from "@/lib/rehearsal/service";
+import { buildInstructions, cleanTranscript, consentStanding, createStandingPractice, deleteMyTranscript, deleteTranscriptAsCoach, endRehearsal, myPractices, purgeExpiredTranscripts, rehearsalsForCoach, setStandingAccess, standingStatus, startRehearsal, withdrawStanding, openRehearsal, type Mint } from "@/lib/rehearsal/service";
 import { rehearsals } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
@@ -18,9 +18,15 @@ async function setup(weekly = 3) {
 const turns = [{ who: "me", text: "Hello Sam" }, { who: "partner", text: "Hi. What is this about?" }, { who: "me", text: "  " }];
 
 describe("standing practice", () => {
-  it("coach must add a scenario before switching on; limits are validated", async () => {
+  it("an open session needs no coach scenario; limits are validated", async () => {
     const db = await createTestDb(); const coach = await makeCoach(db); const id = await makeCoachee(db, cipher, coach.id);
-    await expect(setStandingAccess(db, coach.actor, id, { enabled: true, weekly: 3, minutes: 10, scenarios: [] })).rejects.toThrow();
+    await setStandingAccess(db, coach.actor, id, { enabled: true, weekly: 3, minutes: 10, scenarios: [] });
+    const { token } = await createCoacheeAccess(db, coach.actor, id);
+    await consentStanding(db, token);
+    const { id: pid } = await createStandingPractice(db, token, "open");
+    const [row] = await db.select().from(rehearsals).where(eq(rehearsals.id, pid));
+    expect(row!.scenario).toMatch(/Open session/);
+    expect(buildInstructions({ personaName: row!.personaName, scenario: row!.scenario, mood: row!.mood })).toContain("There is no fixed scenario");
     await expect(setStandingAccess(db, coach.actor, id, { enabled: false, weekly: 30, minutes: 10, scenarios: [] })).rejects.toThrow();
     await expect(setStandingAccess(db, coach.actor, id, { enabled: false, weekly: 3, minutes: 60, scenarios: [] })).rejects.toThrow();
   });

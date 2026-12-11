@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
-import { myPractices, standingStatus, MOODS } from "@/lib/rehearsal/service";
+import { myPractices, standingStatus, MOODS, OPEN_SCENARIO_ID } from "@/lib/rehearsal/service";
 import { consentStandingAction, deleteMyTranscriptAction, startStandingAction, withdrawStandingAction } from "@/app/actions/rehearsal";
 
 export const metadata = { title: "Practice", robots: { index: false, follow: false } };
@@ -15,11 +15,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const past = await myPractices(getDb(), getCipher(), token);
   const mood = (k: string) => MOODS.find(([m]) => m === k)?.[1] ?? k;
   return (
-    <main style={{ maxWidth: 560, margin: "0 auto", padding: "20px 16px 60px" }}>
+    <main className="pr">
       <p><Link href={`/me/${token}`}>← My coaching</Link></p>
       {error ? <div className="alert" role="alert">{error}</div> : null}
-      <span className="eyebrow">Practice</span>
-      <h1 style={{ marginTop: 4 }}>Practise a conversation</h1>
+      <header className="pr-hero">
+        <span className="pr-eyebrow">Practice studio</span>
+        <h1>Think it through out loud</h1>
+        <p>Talk with an AI practice partner about your own ideas, presentations and conversations, and get feedback, advice and clear next steps as you go.</p>
+      </header>
       {!st.enabled ? <div className="panel"><p>Your coach has not switched practice on. Ask them if you would like it.</p></div> : !st.consented ? (
         <div className="panel">
           <h3 style={{ marginTop: 0 }}>Before you start</h3>
@@ -35,18 +38,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={consentStandingAction.bind(null, token)}><button className="btn">I understand and agree</button></form>
         </div>
       ) : (
-        <div className="panel">
-          <p style={{ marginTop: 0 }}><b>{st.remaining} of {st.weekly}</b> practices left this week · {st.minutes} minutes each</p>
-          <div style={{ display: "grid", gap: 10 }}>
-            {st.scenarios.map((sc) => (
-              <form key={sc.id} action={startStandingAction.bind(null, token, sc.id)} className="panel" style={{ margin: 0 }}>
-                <b>{sc.personaName}</b> <span className="pill">{mood(sc.mood)}</span>
-                <p className="note" style={{ margin: "6px 0 10px" }}>{sc.scenario}</p>
-                <button className="btn" disabled={st.remaining <= 0}>Practise with {sc.personaName}</button>
-              </form>
-            ))}
-          </div>
-        </div>
+        <>
+          <p className="pr-count"><b>{st.remaining} of {st.weekly}</b> practices left this week · up to {st.minutes} minutes each</p>
+          <form action={startStandingAction.bind(null, token, OPEN_SCENARIO_ID)} className="pr-open">
+            <div>
+              <span className="pr-eyebrow">Open session</span>
+              <h2>Work on what matters to you</h2>
+              <p>Bring any idea, topic, presentation or situation. Tell Sam what you want: to be heard back, to have your work critiqued, feedback on an idea, advice, or a rehearsal of a real conversation. Add a PDF and Sam will work through it with you.</p>
+              <ul className="pr-chips"><li>Mirror what I say</li><li>Critique my presentation</li><li>Feedback on an idea</li><li>Advice and suggestions</li><li>Rehearse a conversation</li></ul>
+            </div>
+            <button className="btn pr-go" disabled={st.remaining <= 0}>Start an open session</button>
+          </form>
+          {st.scenarios.length ? (
+            <>
+              <h2 className="pr-h2">From your coach</h2>
+              <div className="pr-grid">
+                {st.scenarios.map((sc) => (
+                  <form key={sc.id} action={startStandingAction.bind(null, token, sc.id)} className="pr-card">
+                    <div><b>{sc.personaName}</b> <span className="pill">{mood(sc.mood)}</span></div>
+                    <p>{sc.scenario}</p>
+                    <button className="btn ghost" disabled={st.remaining <= 0}>Rehearse with {sc.personaName}</button>
+                  </form>
+                ))}
+              </div>
+            </>
+          ) : null}
+        </>
       )}
       {past.length ? (
         <div className="panel" style={{ marginTop: 16 }}>
