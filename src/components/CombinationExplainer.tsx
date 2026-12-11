@@ -30,7 +30,11 @@ export default function CombinationExplainer({ pool, start }: { pool: PoolItem[]
 
   // Constellation: items on a circle, links between them.
   const W = 460, H = 300, cx = W / 2, cy = H / 2, R = 105;
-  const pos = (i: number, n: number) => { const a = (-Math.PI / 2) + (i * 2 * Math.PI) / n; return { x: cx + R * 1.35 * Math.cos(a), y: cy + R * Math.sin(a) }; };
+  const pos = (i: number, n: number) => {
+    if (n === 2) return { x: cx + (i === 0 ? -150 : 150), y: cy - 15 };
+    const a = (-Math.PI / 2) + (i * 2 * Math.PI) / n;
+    return { x: cx + 150 * Math.cos(a), y: cy - 15 + 82 * Math.sin(a) };
+  };
 
   return (
     <div className="cx">
