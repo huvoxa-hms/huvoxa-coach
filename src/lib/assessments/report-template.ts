@@ -1,4 +1,5 @@
 import { CATALOGUE, catalogueItem } from "./catalogue";
+import { SCALE_NOTES } from "./scale-notes";
 import { getAssessment, interpret } from "./registry";
 import { SCALE_MAP, THEMES, parseLink, stagesForTheme, themeById, type Polarity, type ThemeId } from "./model-map";
 import { getModel } from "@/lib/model/coaching-models";
@@ -36,6 +37,8 @@ export type ScaleReading = {
   theme: ThemeId;
   themeLabel: string;
   question: string;
+  /** What the scale looks at, in plain words. */
+  about: string;
 };
 
 export type LayerSection = { layer: Layer; label: string; purpose: string; useOfThisTool: string; checkpoints: string[]; scales: ScaleReading[]; emptyNote: string | null };
@@ -187,7 +190,7 @@ export function buildCoachingReport(input: {
       scale,
       raw.map((l) => {
         const { theme, polarity } = parseLink(l);
-        return { scale, score, min, max, pct: score === null ? null : Math.round(((score - min) / (max - min)) * 100), band, polarity, theme, themeLabel: themeById(theme)!.label, question: questionFor(scale, polarity, band) };
+        return { scale, score, min, max, pct: score === null ? null : Math.round(((score - min) / (max - min)) * 100), band, polarity, theme, themeLabel: themeById(theme)!.label, question: questionFor(scale, polarity, band), about: SCALE_NOTES[input.assessmentId]?.[scale] ?? "" };
       }),
     );
   }
@@ -201,13 +204,20 @@ export function buildCoachingReport(input: {
     return rs.filter((r) => (seen.has(r.scale) ? false : (seen.add(r.scale), true)));
   };
 
+  /** Scales away from the middle are the conversation; middle ones fill in only when fewer than two stand out. */
+  const pick = (rs: ScaleReading[]) => {
+    const out = rs.filter((r) => r.band === "high" || r.band === "low");
+    const rest = rs.filter((r) => r.band === "mid" || r.band === "none");
+    return out.concat(rest.slice(0, Math.max(0, 2 - out.length)));
+  };
+
   const foundation: LayerSection[] = LAYERS.map((layer) => ({
     layer,
     label: LAYER_LABEL[layer],
     purpose: LAYER_PURPOSE[layer],
     useOfThisTool: useOfTool(item.name, layer),
     checkpoints: CHECKPOINTS[layer],
-    scales: sorted(dedupe(all.filter((r) => themeById(r.theme)!.layers.includes(layer)))).slice(0, maxPerStage),
+    scales: pick(sorted(dedupe(all.filter((r) => themeById(r.theme)!.layers.includes(layer))))).slice(0, maxPerStage),
     emptyNote: null,
   })).map((f) => ({ ...f, emptyNote: f.scales.length ? null : `None of the ${item.name} scales speak directly to this layer. Work from the checkpoints below and bring the results in as the conversation needs them.` }));
 
@@ -215,8 +225,9 @@ export function buildCoachingReport(input: {
   if (model.stages.length) {
     lens = model.stages.map((st) => {
       const here = sorted(all.filter((r) => stagesForTheme(model, r.theme).some((x) => x.id === st.id)));
-      const unique = dedupe(here);
-      return { stageId: st.id, label: st.label, layer: st.layer, purpose: st.purpose, prompts: st.prompts, scales: unique.slice(0, maxPerStage), moreCount: Math.max(0, unique.length - maxPerStage) };
+      const every = dedupe(here);
+      const unique = pick(every);
+      return { stageId: st.id, label: st.label, layer: st.layer, purpose: st.purpose, prompts: st.prompts, scales: unique.slice(0, maxPerStage), moreCount: Math.max(0, every.length - Math.min(unique.length, maxPerStage)) };
     });
   }
 

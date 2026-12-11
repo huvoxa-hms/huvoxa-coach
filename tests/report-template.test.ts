@@ -58,7 +58,23 @@ describe("coaching report template", () => {
     expect(b.patterns.map((p) => p.id)).toEqual(["i-high-s-low"]);
     expect(buildCoachingReport({ assessmentId: "disc", scores: { Dominance: 85, Influence: 85, Steadiness: 50 } }).patterns).toEqual([]);
   });
+  it("every scale has a plain-language note", () => {
+    for (const a of MAPPABLE) {
+      const r = buildCoachingReport({ assessmentId: a.id });
+      for (const g of r.glance) expect(g.about.length, `${a.id}/${g.scale}`).toBeGreaterThan(10);
+    }
+  });
   it("rejects an assessment with no template", () => {
     expect(() => buildCoachingReport({ assessmentId: "nope" })).toThrow();
   });
+});
+
+import { buildReportPdf } from "@/lib/assessments/report-pdf";
+describe("report PDF", () => {
+  it("renders a PDF for every assessment and model", async () => {
+    for (const a of MAPPABLE) for (const m of COACHING_MODELS) {
+      const bytes = await buildReportPdf(buildCoachingReport({ assessmentId: a.id, modelId: m.id, scores: exampleScores(a.id) }));
+      expect(String.fromCharCode(...bytes.slice(0, 5)), `${a.id}/${m.id}`).toBe("%PDF-");
+    }
+  }, 60000);
 });
