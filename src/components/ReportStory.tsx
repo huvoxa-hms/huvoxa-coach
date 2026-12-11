@@ -255,7 +255,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       {story.domains.map((d) => (
         <div key={d.id} className={`rx-itile ${levelClass(d.then)}`}>
           <span>{d.label}</span>
-          <b>{d.delta === 0 ? "–" : `${d.delta > 0 ? "+" : ""}${d.delta}`}</b>
+          <b>{d.delta === 0 ? "–" : `${d.delta > 0 ? "▲ " : "▼ "}${Math.abs(d.delta)}`}</b>
           <small>{d.nowLabel}{d.delta !== 0 ? ` → ${d.thenLabel}` : ""}</small>
         </div>
       ))}
@@ -489,12 +489,12 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
               ) : null}
               {(pressure && story.pressured ? story.pressured : story.domains).map((d) => (
                 <div className="rx-meter" key={d.id}>
-                  <div className="rx-meter-top"><Tip text={d.hint}>{d.label}</Tip><span className={d.delta > 0 ? "up" : d.delta < 0 ? "down" : ""}>{d.delta > 0 ? "+" : ""}{d.delta || ""}</span></div>
+                  <div className="rx-meter-top"><Tip text={d.hint}>{d.label}</Tip><span className={d.delta > 0 ? "up" : d.delta < 0 ? "down" : ""}>{d.delta > 0 ? `▲ ${d.delta} better` : d.delta < 0 ? `▼ ${-d.delta} worse` : "no change"}</span></div>
                   <div className="rx-bar"><i className="now" style={{ width: `${d.now}%` }} /><i className={`then ${levelClass(d.then)}`} style={{ width: `${d.then}%` }} /></div>
                   <div className="rx-meter-lab"><span>{d.nowLabel}</span>{d.delta !== 0 ? <span>→ {d.thenLabel}</span> : null}</div>
                 </div>
               ))}
-              <p className="rx-note">Grey: now. Colour: after the change. A way to talk it through, not a prediction.</p>
+              <p className="rx-note">Grey bar: where this area is now{pressure && story.pressured ? " (under pressure)" : ""}. Coloured bar: where it would be at your aim. The number is the change in points out of 100. Green ▲ is better, red ▼ is worse. A way to talk it through, not a prediction.</p>
             </aside>
           </div>
         </div>
