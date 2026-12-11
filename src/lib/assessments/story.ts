@@ -99,7 +99,7 @@ export type Story = {
   /** The other end of the scale, for contrast. */
   opposite: string;
   card: { best: string; costs: string; change: string };
-  domains: StoryDomain[] | null;
+  domains: StoryDomain[];
   /** Domains as they stand when the coachee is under pressure (overplay and preference scales only). */
   pressured: StoryDomain[] | null;
   /** Where this shows up for this coachee's job level. Empty without a job level. */

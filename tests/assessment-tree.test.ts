@@ -55,3 +55,22 @@ describe("whole picture", () => {
     expect(v.find((t) => t.theme === "relationship-warmth")?.verdict).toBe("agree-concern");
   });
 });
+
+import { explainCombination } from "@/lib/assessments/explainer";
+describe("combination explainer", () => {
+  it("explains two risks that feed each other and shows the authored rule", () => {
+    const r = explainCombination([{ assessmentId: "hogan-hds", scale: "Bold", score: 90 }, { assessmentId: "hogan-hds", scale: "Skeptical", score: 88 }])!;
+    expect(r.tone).toBe("risk");
+    expect(r.authored.map((c) => c.id)).toContain("hds-bold-skeptical");
+    expect(r.areas).toHaveLength(5);
+  });
+  it("works across assessments and for five scales, and needs two", () => {
+    expect(explainCombination([{ assessmentId: "disc", scale: "Dominance", score: 90 }])).toBeNull();
+    const r = explainCombination([
+      { assessmentId: "disc", scale: "Dominance", score: 90 }, { assessmentId: "eqi", scale: "Empathy", score: 30 }, { assessmentId: "hogan-hds", scale: "Bold", score: 85 },
+      { assessmentId: "neo", scale: "Extraversion", score: 80 }, { assessmentId: "tki", scale: "Competing", score: 10 },
+    ])!;
+    expect(r.items).toHaveLength(5);
+    expect(r.links).toHaveLength(10);
+  });
+});

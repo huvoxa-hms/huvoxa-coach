@@ -10,6 +10,8 @@ import { treeFor, nodeFor } from "@/lib/assessments/tree";
 import { matchCombos, type ScoreSet } from "@/lib/assessments/combos";
 import { wholePicture, type Gap } from "@/lib/assessments/whole";
 import { JOB_LEVELS, getJobLevel } from "@/lib/model/job-levels";
+import CombinationExplainer, { type PoolItem } from "@/components/CombinationExplainer";
+import { itemFor, keyOf } from "@/lib/assessments/explainer";
 import { explainAction, saveDetailedAction } from "@/app/actions/walkthrough";
 import type { ExplainedT } from "@/lib/walkthrough/service";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
@@ -19,10 +21,25 @@ import { SCALE_NOTES } from "@/lib/assessments/scale-notes";
 const STEPS = [
   { title: "Your picture", layer: "relationship", line: "Set the scene" },
   { title: "What stands out", layer: "insight", line: "Notice" },
+  { title: "Combine", layer: "insight", line: "Connect" },
   { title: "Explore one", layer: "insight", line: "Understand" },
   { title: "Develop it", layer: "change", line: "Try" },
   { title: "Commit", layer: "transfer", line: "Keep it going" },
 ] as const;
+const first = (t: string) => t.split(/(?<=\.)\s/)[0] ?? t;
+
+/** A score as a ring: the arc is where it sits between the lower and upper end. */
+function Ring({ p, score, tone, size = 64 }: { p: number; score: number; tone: string; size?: number }) {
+  const r = size / 2 - 6, c = 2 * Math.PI * r;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="rx-ringsvg" aria-hidden>
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#e8edf3" strokeWidth="7" />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={tone} strokeWidth="7" strokeLinecap="round" strokeDasharray={`${c * Math.max(0.03, p)} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      <text x="50%" y="50%" dominantBaseline="central" textAnchor="middle" fontSize={size / 3.2} fontWeight="800" fill="#0b1f3a">{score}</text>
+    </svg>
+  );
+}
+const toneOf = (curve: string, zone: string | null) => (zone === "mid" || !zone ? "#8a97a6" : curve === "preference" ? "#3b6fb6" : curve === "more" ? (zone === "high" ? "#1f9d6b" : "#e08a1a") : zone === "high" ? "#d4402f" : "#1f9d6b");
 const LAYERS = [["relationship", "Relationship"], ["insight", "Insight"], ["change", "Change"], ["transfer", "Transfer"]] as const;
 
 /** Hover (or tap, or keyboard focus) explanation. */
@@ -185,6 +202,45 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
     `Check in: ${plan.check}`,
   ].join("\n") : "";
 
+  // Everything the coachee has, for the Combination Explainer and the summary tiles.
+  const poolItems: PoolItem[] = useMemo(() => {
+    const out: PoolItem[] = [];
+    for (const [aid, sc] of Object.entries(scoreSet)) for (const [name, score] of Object.entries(sc)) {
+      const it = itemFor({ assessmentId: aid, scale: name, score });
+      if (it) out.push({ assessmentId: aid, assessment: it.assessment, scale: name, score, zone: it.zone, kind: it.kind, depth: nodeFor(aid, name)?.depth ?? 1 });
+    }
+    return out;
+  }, [scoreSet]);
+  const startPick = useMemo(() => {
+    const has = (aid: string, s: string) => poolItems.some((p) => p.assessmentId === aid && p.scale === s);
+    const c = combos.find((x) => has(x.a[0], x.a[1]) && has(x.b[0], x.b[1]));
+    if (c) return [keyOf(c.a[0], c.a[1]), keyOf(c.b[0], c.b[1])];
+    return standing.filter((r) => r.depth === 1).slice(0, 2).map((r) => keyOf(a, r.name));
+  }, [poolItems, combos, standing, a]);
+  const tiles = useMemo(() => {
+    const tops = all.filter((r) => r.depth === 1 && r.score !== null).map((r) => itemFor({ assessmentId: a, scale: r.name, score: r.score! })).filter((x) => !!x);
+    return {
+      strong: tops.filter((i) => i!.zone !== "mid" && (i!.kind === "strength" || i!.kind === "settled")).length,
+      watch: tops.filter((i) => i!.zone !== "mid" && (i!.kind === "watch" || i!.kind === "gap")).length,
+      style: tops.filter((i) => i!.zone !== "mid" && i!.kind === "style").length,
+    };
+  }, [all, a]);
+  const stepLayer = STEPS[step]!.layer;
+  const hereStage = model.stages.find((st) => st.layer === stepLayer);
+
+  const impactStrip = story ? (
+    <div className="rx-impact">
+      {story.domains.map((d) => (
+        <div key={d.id} className={`rx-itile ${levelClass(d.then)}`}>
+          <span>{d.label}</span>
+          <b>{d.delta === 0 ? "–" : `${d.delta > 0 ? "+" : ""}${d.delta}`}</b>
+          <small>{d.nowLabel}{d.delta !== 0 ? ` → ${d.thenLabel}` : ""}</small>
+        </div>
+      ))}
+    </div>
+  ) : null;
+
+
   const bar = (r: (typeof all)[number]) => (
     <span className="rx-track"><i className="z1" /><i className="z2" /><i className="z3" />{r.p !== null ? <em style={{ left: `${r.p * 100}%` }} className={r.zone ?? ""}>{r.score}</em> : null}</span>
   );
@@ -206,8 +262,20 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
         )}
       </div>
 
-      <div className="rx-layers" aria-label="The four layers, always underneath">
-        {LAYERS.map(([id, label]) => <span key={id} className={STEPS[step]!.layer === id ? "on" : ""}>{label}</span>)}
+      {/* The coaching model is always visible, with the part we are in lit up. */}
+      <div className="rx-rail" aria-label={`${model.name}: where we are`}>
+        <div className="rx-rail-name"><b>{model.name}</b>{hereStage ? <span>You are here: {hereStage.label}</span> : <span>You are here: {LAYERS.find(([i]) => i === stepLayer)![1]}</span>}</div>
+        <div className="rx-rail-cols">
+          {LAYERS.map(([id, label]) => {
+            const sts = model.stages.filter((st) => st.layer === id);
+            return (
+              <div key={id} className={`rx-rail-col ${stepLayer === id ? "on" : ""}`}>
+                <span className="rx-rail-layer">{label}</span>
+                <div>{model.stages.length ? (sts.length ? sts.map((st) => <em key={st.id}>{st.label}</em>) : <em className="none">built in</em>) : <em>{label}</em>}</div>
+              </div>
+            );
+          })}
+        </div>
       </div>
       <nav className="rx-steps" aria-label="Steps">
         {STEPS.map((st, i) => (
@@ -221,10 +289,14 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       {step === 0 ? (
         <div className="rx-grid">
           <div className="panel rx-main">
-            <h2>Here is your picture</h2>
-            <p className="rx-sub">{plugin.name}: {scored.filter((r) => r.depth === 1 && r.zone === "high").length} of the main scales in the upper range, {scored.filter((r) => r.depth === 1 && r.zone === "low").length} in the lower range. Hover a name to see what it looks at. Use the arrow to open what sits underneath. Click a bar to explore it.</p>
+            <div className="rx-tiles">
+              <div className="good"><b>{tiles.strong}</b><span>Strengths</span></div>
+              <div className="bad"><b>{tiles.watch}</b><span>Watch-outs</span></div>
+              <div className="plain"><b>{tiles.style}</b><span>Styles</span></div>
+            </div>
+            <h2>{plugin.name}</h2>
+            <p className="rx-sub">Tap a bar to explore it. Tap the arrow for what sits underneath.</p>
             <div className="rx-chart">
-              <div className="rx-axis"><span>Lower</span><span>Middle</span><span>Upper</span></div>
               {visible.map((r) => (
                 <div key={r.name} className={`rx-line d${Math.min(r.depth, 3)}`}>
                   {r.kids.length ? <button type="button" className="rx-arrow" aria-label={open.has(r.name) ? `Hide ${r.name} detail` : `Show ${r.name} detail`} aria-expanded={open.has(r.name)} onClick={() => toggle(r.name)}>{open.has(r.name) ? "▾" : "▸"}</button> : <span className="rx-arrow" />}
@@ -233,29 +305,29 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                   ) : enter ? (
                     <label className="rx-enterrow"><span className="rx-name"><Tip text={tipFor(r.name)}>{r.name}</Tip></span><input type="range" min={r.min} max={r.max} value={r.score ?? r.min} onChange={(e) => setScores({ ...scores, [r.name]: Number(e.target.value) })} /><b>{r.score ?? "-"}</b></label>
                   ) : (
-                    <button type="button" className={`rx-row ${r.score === null ? "off" : ""}`} onClick={() => r.score !== null && choose(r.name, 2)} disabled={r.score === null}>
+                    <button type="button" className={`rx-row ${r.score === null ? "off" : ""}`} onClick={() => r.score !== null && choose(r.name, 3)} disabled={r.score === null}>
                       <span className="rx-name"><Tip text={tipFor(r.name)}>{r.name}</Tip></span>{bar(r)}
                     </button>
                   )}
                 </div>
               ))}
+              <div className="rx-axis2"><span>Lower</span><span>Middle</span><span>Upper</span></div>
             </div>
             <div className="rx-actions">
               <button type="button" className="rx-link" onClick={() => setEnter((v) => !v)}>{enter ? "Done entering" : "Enter or change results"}</button>
               {enter && coachee ? <button type="button" className="btn" disabled={saving} onClick={saveScores}>{saving ? "Saving…" : "Save these scores"}</button> : null}
               {saved ? <span className="rx-note">{saved}</span> : null}
             </div>
-            {enter ? <p className="rx-note">Open a scale with the arrow to enter the subscale scores from the full report. Everything you enter is used in the story, the combinations and the AI explanation.</p> : null}
           </div>
           <aside className="panel rx-side">
-            <h3>How to use this with your coachee</h3>
-            <ol>
-              <li>Start with the picture. Ask what they notice first.</li>
-              <li>Pick the one or two scales that matter for their goal.</li>
-              <li>Move a score to see what it could change, then choose what to try.</li>
+            <h3>Start here</h3>
+            <ol className="rx-icons">
+              <li><i>1</i>Ask what they notice first.</li>
+              <li><i>2</i>Pick one or two scales for their goal.</li>
+              <li><i>3</i>Move a score. See what changes.</li>
             </ol>
-            {report.patterns.length ? <div className="rx-pattern"><b>{report.patterns[0]!.title}</b><p>{report.patterns[0]!.why}</p></div> : null}
-            <p className="rx-note">Scores show preferences and tendencies, not ability. Let the coachee say what fits.</p>
+            {report.patterns.length ? <div className="rx-pattern"><b>{report.patterns[0]!.title}</b><p>{first(report.patterns[0]!.why)}</p></div> : null}
+            <p className="rx-note">Tendencies, not ability. Let them say what fits.</p>
           </aside>
         </div>
       ) : null}
@@ -263,82 +335,86 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       {/* 2. Stands out */}
       {step === 1 ? (
         <div>
-          <div className="panel">
-            <h2>What stands out</h2>
-            <p className="rx-sub">The scales furthest from the middle. Pick the ones the coachee reacts to.</p>
-            <div className="rx-cards">
-              {standing.slice(0, 6).map((r) => {
-                const tag = tagFor(r.curve, r.zone!);
-                const st = buildStory({ assessmentId: a, scale: r.name, score: r.score!, modelId: m, role });
-                const stage = stageTag(r.name);
-                return (
-                  <button type="button" key={r.name} className={`rx-card ${tag.tone}`} onClick={() => choose(r.name, 2)}>
+          <div className="rx-cards">
+            {standing.slice(0, 6).map((r) => {
+              const tag = tagFor(r.curve, r.zone!);
+              const st = buildStory({ assessmentId: a, scale: r.name, score: r.score!, modelId: m, role });
+              const stage = stageTag(r.name);
+              return (
+                <button type="button" key={r.name} className={`rx-card ${tag.tone}`} onClick={() => choose(r.name, 3)}>
+                  <Ring p={r.p!} score={r.score!} tone={toneOf(r.curve, r.zone)} size={72} />
+                  <div>
                     <span className={`rx-tag ${tag.tone}`}>{tag.text}</span>
                     <h3><Tip text={tipFor(r.name)}>{r.name}</Tip></h3>
                     {r.parent ? <span className="rx-parent">within {r.parent}</span> : null}
-                    <span className="rx-mini"><i style={{ width: `${r.p! * 100}%` }} /></span>
-                    <p>{st.looks}</p>
+                    <p>{first(st.looks)}</p>
                     {stage ? <span className="rx-stage">{stage}</span> : null}
-                    <span className="rx-go">Explore →</span>
-                  </button>
-                );
-              })}
-            </div>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           {combos.length ? (
             <div className="panel">
-              <h2>What the combinations say</h2>
-              <p className="rx-sub">Two scales together tell us more than either alone. These are hypotheses to test with the coachee, not conclusions.</p>
-              {combos.map((c) => (
-                <div className="rx-combo" key={c.id}>
-                  <h3>{c.title}</h3>
-                  <p className="rx-pair">{[c.a, c.b].map((r) => `${r[1]} ${r[2]}`).join(" + ")}{c.a[0] !== c.b[0] ? " (across two assessments)" : ""}</p>
-                  <dl>
-                    <dt>What it tells us</dt><dd>{c.tells}</dd>
-                    <dt>How it plays out{level ? ` as a ${level.name.toLowerCase()}` : ""}</dt><dd>{c.plays}</dd>
-                    <dt>How to coach it</dt><dd>{c.coach}</dd>
-                    <dt>Ask</dt><dd className="ask">{c.ask}</dd>
-                  </dl>
-                </div>
-              ))}
+              <h2>Combinations that stand out</h2>
+              <div className="rx-combos">
+                {combos.map((c) => (
+                  <div className="rx-combo" key={c.id}>
+                    <div className="rx-pair2"><span>{c.a[1]} <em>{c.a[2]}</em></span><i>+</i><span>{c.b[1]} <em>{c.b[2]}</em></span></div>
+                    <h3>{c.title}</h3>
+                    <p>{first(c.tells)}</p>
+                    <details><summary>How it plays out · how to coach it</summary><p>{c.plays}</p><p><b>Coach:</b> {c.coach}</p></details>
+                    <p className="ask">“{c.ask}”</p>
+                  </div>
+                ))}
+              </div>
+              <button type="button" className="btn" onClick={() => go(2)}>Try your own combination →</button>
             </div>
-          ) : null}
+          ) : <div className="panel"><button type="button" className="btn" onClick={() => go(2)}>Combine any scales →</button></div>}
 
           {coachee ? (
             <div className="panel">
-              <h2>The whole picture</h2>
-              <p className="rx-sub">Every assessment and the pre-coaching questionnaire, put side by side by what they say about the person. Agreement is a finding. Disagreement is the best question to ask.</p>
-              {whole.length ? whole.slice(0, 8).map((t) => (
-                <div className={`rx-whole ${t.verdict}`} key={t.theme}>
-                  <h3>{t.label}</h3>
-                  {t.note ? <p className="rx-wnote">{t.note}</p> : null}
-                  <div className="rx-ev">
-                    {t.strengths.slice(0, 4).map((e, i) => <span key={`s${i}`} className="good" title={e.assessment}>{e.scale}: strong</span>)}
-                    {t.watch.slice(0, 4).map((e, i) => <span key={`w${i}`} className="warn" title={e.assessment}>{e.scale}: {e.zone}</span>)}
-                    {t.style.slice(0, 3).map((e, i) => <span key={`y${i}`} className="plain" title={e.assessment}>{e.scale}: {e.zone}</span>)}
+              <h2>All the data, side by side</h2>
+              <p className="rx-note">Assessments and the pre-coaching questionnaire, by theme. Where they agree it is a finding. Where they disagree, ask.</p>
+              <div className="rx-wholegrid">
+                {whole.length ? whole.slice(0, 8).map((t) => (
+                  <div className={`rx-whole ${t.verdict}`} key={t.theme}>
+                    <h3>{t.label}</h3>
+                    {t.note ? <p className="rx-wnote">{first(t.note)}</p> : null}
+                    <div className="rx-ev">
+                      {t.strengths.slice(0, 3).map((e, i) => <span key={`s${i}`} className="good" title={e.assessment}>{e.scale}</span>)}
+                      {t.watch.slice(0, 3).map((e, i) => <span key={`w${i}`} className="warn" title={e.assessment}>{e.scale}</span>)}
+                      {t.style.slice(0, 2).map((e, i) => <span key={`y${i}`} className="plain" title={e.assessment}>{e.scale}</span>)}
+                    </div>
                   </div>
-                </div>
-              )) : <p className="rx-note">Add more results and the needs analysis to see how they line up.</p>}
-              {coachee.goal ? <p className="rx-note">Their goal: {coachee.goal}</p> : null}
+                )) : <p className="rx-note">Add more results and the needs analysis to see how they line up.</p>}
+              </div>
             </div>
           ) : null}
         </div>
       ) : null}
 
-      {/* 3. Explore */}
-      {step === 2 && story && cur ? (
+      {/* 3. Combine */}
+      {step === 2 ? <CombinationExplainer pool={poolItems} start={startPick} /> : null}
+
+      {/* 4. Explore */}
+      {step === 3 && story && cur ? (
         <div>
           <div className="rx-pick">{[...scored].filter((r) => r.depth === 1 || r.name === current || (r.zone && r.zone !== "mid")).slice(0, 40).map((r) => <button type="button" key={r.name} className={r.name === current ? "on" : ""} onClick={() => setFocus(r.name)}>{r.name}</button>)}</div>
           <div className="rx-grid">
             <div className="panel rx-main">
-              <h2><Tip text={tipFor(cur.name)}>{cur.name}</Tip></h2>
-              {cur.parent ? <p className="rx-parent">within {cur.parent}</p> : null}
-              <p className="rx-sub">{story.about}</p>
-              <p className={`rx-move ${story.move}`}><b>{MOVE_LABEL[story.move]}.</b> {story.moveNote}</p>
-              <p className="rx-looks"><b>What it looks like at {story.zone === "mid" ? "this level" : `${story.zone === "high" ? "the high" : "the low"} end`}:</b> {story.looks}</p>
+              <div className="rx-hero">
+                <Ring p={(cur.score! - cur.min) / (cur.max - cur.min)} score={cur.score!} tone={toneOf(cur.curve, cur.zone)} size={96} />
+                <div>
+                  <h2><Tip text={tipFor(cur.name)}>{cur.name}</Tip></h2>
+                  {cur.parent ? <span className="rx-parent">within {cur.parent}</span> : null}
+                  <Tip text={story.moveNote}><span className={`rx-movechip ${story.move}`}>{MOVE_LABEL[story.move]}</span></Tip>
+                  <p className="rx-looks1">{first(story.looks)}</p>
+                </div>
+              </div>
               <div className="rx-slide">
-                <div className="rx-slide-top"><span>{story.curve === "preference" ? "Their preference" : "Where you are"} <b>{cur.score}</b></span><span>{story.curve === "preference" ? "How hard to lean on it" : "Where we could aim"} <b>{target}</b></span></div>
+                <div className="rx-slide-top"><span>{story.curve === "preference" ? "Preference" : "Now"} <b>{cur.score}</b></span><span>{story.curve === "preference" ? "Lean on it" : "Aim"} <b>{target}</b></span></div>
                 <div className="rx-slider">
                   <i className="mark" style={{ left: `${((cur.score! - cur.min) / (cur.max - cur.min)) * 100}%` }} title="Where you are now" />
                   <input type="range" min={cur.min} max={cur.max} value={target} aria-label={`Aim for ${cur.name}`} onChange={(e) => setCustom({ ...custom, [cur.name]: Number(e.target.value) })} />
@@ -348,145 +424,150 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                   <button type="button" onClick={() => setCustom({ ...custom, [cur.name]: cur.score! })}>Where I am</button>
                   <button type="button" onClick={() => setCustom({ ...custom, [cur.name]: defaultTarget(cur.curve, cur.min, cur.max, cur.score!) })}>{story.curve === "preference" ? "Balanced use" : "Suggested aim"}</button>
                 </div>
-                {story.curve === "preference" ? <p className="rx-note">The score itself will not change. The dial shows how hard they lean on this preference at work: very high or very low use strains the areas on the right.</p> : null}
               </div>
               <div className="rx-three">
-                <div className="best"><b>At its best</b><p>{story.card.best}</p></div>
-                <div className="cost"><b>{story.curve === "preference" ? "When it strains" : "When it costs"}</b><p>{story.card.costs}</p></div>
-                <div className="chg"><b>{story.direction === "hold" ? "As it stands" : "If we move it"}</b><p>{story.card.change}</p></div>
+                <div className="best"><i>✓</i><b>At its best</b><p>{first(story.card.best)}</p></div>
+                <div className="cost"><i>!</i><b>{story.curve === "preference" ? "When it strains" : "When it costs"}</b><p>{first(story.card.costs)}</p></div>
+                <div className="chg"><i>→</i><b>{story.direction === "hold" ? "As it stands" : "If we move it"}</b><p>{first(story.card.change)}</p></div>
               </div>
               {story.inRole.length ? (
-                <div className="rx-inrole">
-                  <b>Where this shows up for a {level!.name.toLowerCase()}</b>
-                  <ul>{story.inRole.map((t) => <li key={t}>{t}</li>)}</ul>
-                </div>
+                <details className="rx-inrole" open>
+                  <summary>Where this shows up for a {level!.name.toLowerCase()}</summary>
+                  <div className="rx-moments2">{story.inRole.map((t, i) => <div key={t}><i>{i + 1}</i><span>{t}</span></div>)}</div>
+                </details>
               ) : <p className="rx-note">Set the job level to see where this shows up in their week.</p>}
 
               <div className="rx-ai">
                 <h3>Explain this to me</h3>
-                {!coachee ? <p className="rx-note">On a coachee&apos;s walkthrough, this writes a plain explanation of this result using everything we know about them: their job level, goal, questionnaire answers and other assessments. It costs 1 credit.</p>
+                {!coachee ? <p className="rx-note">On a coachee&apos;s walkthrough, AI explains this result using their job level, goal, questionnaire and other assessments. 1 credit.</p>
                   : aiState && aiState !== "loading" && !("error" in aiState) ? (
                     <div className="rx-ai-out">
                       <p>{aiState.explain}</p>
-                      {aiState.connects ? <p><b>How it links to their other results:</b> {aiState.connects}</p> : null}
+                      {aiState.connects ? <p><b>Links to their other results:</b> {aiState.connects}</p> : null}
                       {aiState.ask.length ? <><b>Ask</b><ul>{aiState.ask.map((q) => <li key={q}>{q}</li>)}</ul></> : null}
                       {aiState.try ? <p><b>Try this week:</b> {aiState.try}</p> : null}
-                      <p className="rx-note">AI-written. Check it against what you know about the coachee.</p>
+                      <p className="rx-note">AI-written. Check it against what you know.</p>
                     </div>
                   ) : (
                     <>
                       {aiState && aiState !== "loading" && "error" in aiState ? <p className="rx-err">{aiState.error}</p> : null}
                       <button type="button" className="btn" disabled={aiState === "loading" || outOfCredits} onClick={runExplain}>{aiState === "loading" ? "Writing…" : "Explain this to me · 1 credit"}</button>
-                      {outOfCredits ? <p className="rx-err">You are out of credits. <Link href="/billing">Top up</Link> to use AI.</p> : null}
+                      {outOfCredits ? <p className="rx-err">Out of credits. <Link href="/billing">Top up</Link> to use AI.</p> : null}
                     </>
                   )}
               </div>
             </div>
             <aside className="panel rx-side">
-              {story.domains ? (
-                <>
-                  <h3>{pressure && story.pressured ? "Under pressure" : "What it could change"}</h3>
-                  <p className="rx-note">A way to talk it through, not a prediction.</p>
-                  {story.pressured ? (
-                    <div className="rx-toggle" role="group" aria-label="Normal days or under pressure">
-                      <button type="button" className={!pressure ? "on" : ""} onClick={() => setPressure(false)}>Normal days</button>
-                      <button type="button" className={pressure ? "on" : ""} onClick={() => setPressure(true)}>Under pressure</button>
-                    </div>
-                  ) : null}
-                  {(pressure && story.pressured ? story.pressured : story.domains).map((d) => (
-                    <div className="rx-meter" key={d.id}>
-                      <div className="rx-meter-top"><Tip text={d.hint}>{d.label}</Tip><span className={d.delta > 0 ? "up" : d.delta < 0 ? "down" : ""}>{d.delta > 0 ? "+" : ""}{d.delta || ""}</span></div>
-                      <div className="rx-bar"><i className="now" style={{ width: `${d.now}%` }} /><i className={`then ${levelClass(d.then)}`} style={{ width: `${d.then}%` }} /></div>
-                      <div className="rx-meter-lab"><span>{d.nowLabel}</span>{d.delta !== 0 ? <span>→ {d.thenLabel}</span> : null}</div>
-                    </div>
-                  ))}
-                </>
+              <h3>{pressure && story.pressured ? "Under pressure" : "What it changes"}</h3>
+              {story.pressured ? (
+                <div className="rx-toggle" role="group" aria-label="Normal days or under pressure">
+                  <button type="button" className={!pressure ? "on" : ""} onClick={() => setPressure(false)}>Normal days</button>
+                  <button type="button" className={pressure ? "on" : ""} onClick={() => setPressure(true)}>Under pressure</button>
+                </div>
               ) : null}
+              {(pressure && story.pressured ? story.pressured : story.domains).map((d) => (
+                <div className="rx-meter" key={d.id}>
+                  <div className="rx-meter-top"><Tip text={d.hint}>{d.label}</Tip><span className={d.delta > 0 ? "up" : d.delta < 0 ? "down" : ""}>{d.delta > 0 ? "+" : ""}{d.delta || ""}</span></div>
+                  <div className="rx-bar"><i className="now" style={{ width: `${d.now}%` }} /><i className={`then ${levelClass(d.then)}`} style={{ width: `${d.then}%` }} /></div>
+                  <div className="rx-meter-lab"><span>{d.nowLabel}</span>{d.delta !== 0 ? <span>→ {d.thenLabel}</span> : null}</div>
+                </div>
+              ))}
+              <p className="rx-note">Grey: now. Colour: after the change. A way to talk it through, not a prediction.</p>
             </aside>
           </div>
         </div>
       ) : null}
 
-      {/* 4. Develop */}
-      {step === 3 && story ? (
-        <div className="rx-grid">
-          <div className="panel rx-main">
-            <h2>How to coach {story.scale}</h2>
-            <p className={`rx-move ${story.move}`}><b>{MOVE_LABEL[story.move]}.</b> {story.moveNote}</p>
-            <ol className="rx-guide">
-              {story.guide.map((g) => <li key={g.step}><b>{g.step}</b><p>{g.text}</p></li>)}
+      {/* 5. Develop */}
+      {step === 4 && story ? (
+        <div>
+          <div className="panel">
+            <h2>If {story.scale} {story.curve === "preference" ? "is used on purpose" : story.direction === "down" ? "eases back" : story.direction === "up" ? "grows" : "stays as it is"}, work life changes like this</h2>
+            {impactStrip}
+          </div>
+          <div className="panel">
+            <h2>How to coach it <Tip text={story.moveNote}><span className={`rx-movechip ${story.move}`}>{MOVE_LABEL[story.move]}</span></Tip></h2>
+            <ol className="rx-flow">
+              {story.guide.map((g, i) => <li key={g.step}><i>{i + 1}</i><b>{g.step}</b><p>{first(g.text)}</p></li>)}
             </ol>
-            <h2>In the conversation</h2>
-            <p className="rx-sub">{model.stages.length ? `${model.name}: each stage with a question for ${story.scale}.` : "The four layers, with a question for " + story.scale + "."}</p>
-            <ol className="rx-time">
-              {story.stages.map((st) => (
-                <li key={st.stageId} className={st.specific ? "hot" : ""}>
-                  <span className="rx-dot" />
-                  <div><b>{st.label}</b> <em>{st.layer}</em><p className="rx-prompt">{st.prompt}</p>{st.specific ? <p className="rx-ask">{st.specific}</p> : null}</div>
-                </li>
+          </div>
+          <div className="rx-grid">
+            <div className="panel rx-main">
+              <h2>In the conversation</h2>
+              <p className="rx-sub">{model.name}{model.stages.length ? "" : ""}: one question per stage.</p>
+              <ol className="rx-time">
+                {story.stages.map((st) => (
+                  <li key={st.stageId} className={st.specific ? "hot" : ""}>
+                    <span className="rx-dot" />
+                    <div><b>{st.label}</b> <em>{st.layer}</em>{st.specific ? <p className="rx-ask">{st.specific}</p> : <p className="rx-prompt">{st.prompt}</p>}</div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <aside className="panel rx-side">
+              <h3>Try this week</h3>
+              {story.exercises.map((e, i) => (
+                <button type="button" key={e.title} className={`rx-ex ${pick === i ? "on" : ""}`} onClick={() => setPick(i)}>
+                  <span className="rx-ex-top"><b>{e.title}</b><em>{e.minutes} min</em></span>
+                  <span>{first(e.how)}</span>
+                  {e.inRole ? <span className="rx-where">{e.inRole}</span> : null}
+                </button>
               ))}
-            </ol>
+            </aside>
           </div>
-          <aside className="panel rx-side">
-            <h3>Try this week</h3>
-            <p className="rx-note">{story.curve === "preference" ? `Using ${story.scale} on purpose, without changing the score.` : story.direction === "down" ? `Easing ${story.scale} back from ${story.score} towards ${story.target}.` : story.direction === "up" ? `Building ${story.scale} from ${story.score} towards ${story.target}.` : `Working with ${story.scale} as it is.`}</p>
-            {story.exercises.map((e, i) => (
-              <button type="button" key={e.title} className={`rx-ex ${pick === i ? "on" : ""}`} onClick={() => setPick(i)}>
-                <span className="rx-ex-top"><b>{e.title}</b><em>{e.minutes} min</em></span>
-                <span>{e.how}</span>
-                {e.inRole ? <span className="rx-where">{e.inRole}</span> : null}
-              </button>
-            ))}
-          </aside>
         </div>
       ) : null}
 
-      {/* 5. Commit */}
-      {step === 4 && story && chosen ? (
-        <div className="rx-grid">
-          <div className="panel rx-main">
-            <h2>Make it theirs</h2>
-            <p className="rx-sub">One specific moment, one specific behaviour, and how they will know it is working. Fill it in together.</p>
-            <div className="rx-sum"><div><span>Working on</span><b>{story.scale}</b></div><div><span>{story.curve === "preference" ? "Preference" : "From"}</span><b>{story.score}</b></div><div><span>{story.curve === "preference" ? "Lean on it" : "Towards"}</span><b>{story.target}</b></div></div>
+      {/* 6. Commit */}
+      {step === 5 && story && chosen ? (
+        <div>
+          <div className="panel"><h2>The change we are aiming for</h2>{impactStrip}</div>
+          <div className="rx-grid">
+            <div className="panel rx-main">
+              <h2>Make it theirs</h2>
+              <div className="rx-sum"><div><span>Working on</span><b>{story.scale}</b></div><div><span>{story.curve === "preference" ? "Preference" : "From"}</span><b>{story.score}</b></div><div><span>{story.curve === "preference" ? "Lean on it" : "Towards"}</span><b>{story.target}</b></div></div>
 
-            <div className="rx-step"><b>1. Pick the moment</b>
-              <div className="rx-moments">{moments.map((mo) => <button type="button" key={mo} className={plan.moment === mo ? "on" : ""} onClick={() => setPlan({ ...plan, moment: mo })}>{mo}</button>)}</div>
-              <input value={plan.moment} onChange={(e) => setPlan({ ...plan, moment: e.target.value })} placeholder="Or write your own moment" />
+              <div className="rx-step"><b>1. Pick the moment</b>
+                <div className="rx-moments">{moments.map((mo) => <button type="button" key={mo} className={plan.moment === mo ? "on" : ""} onClick={() => setPlan({ ...plan, moment: mo })}>{mo}</button>)}</div>
+                <input value={plan.moment} onChange={(e) => setPlan({ ...plan, moment: e.target.value })} placeholder="Or write your own moment" />
+              </div>
+              <div className="rx-step"><b>2. Say it as a sentence</b>
+                <p className="rx-sentence">In <em>{plan.moment || "this moment"}</em>, I will <em>{plan.will || chosen.title.toLowerCase()}</em> instead of <em>{plan.instead || "my usual pattern"}</em>.</p>
+                <label>I will<input value={plan.will} onChange={(e) => setPlan({ ...plan, will: e.target.value })} placeholder={chosen.title} /></label>
+                <label>Instead of<input value={plan.instead} onChange={(e) => setPlan({ ...plan, instead: e.target.value })} placeholder={first(story.looks)} /></label>
+                <p className="rx-note">{chosen.how}</p>
+              </div>
+              <div className="rx-step"><b>3. How we will know it is working</b>
+                <label>What I would see in myself<input value={plan.see} onChange={(e) => setPlan({ ...plan, see: e.target.value })} placeholder="e.g. I ask two questions before giving my view" /></label>
+                <label>What others might say<input value={plan.say} onChange={(e) => setPlan({ ...plan, say: e.target.value })} placeholder="e.g. 'You listened to us this time'" /></label>
+              </div>
+              <div className="rx-step"><b>4. Support</b>
+                <label>Who will help<input value={plan.who} onChange={(e) => setPlan({ ...plan, who: e.target.value })} placeholder={level ? level.people[0] : "e.g. my manager"} /></label>
+                <label>What I will ask them<input value={plan.ask} onChange={(e) => setPlan({ ...plan, ask: e.target.value })} placeholder="e.g. Tell me after the meeting if I cut anyone off" /></label>
+              </div>
+              <div className="rx-step"><b>5. If it gets hard</b>
+                <label>If<input value={plan.hard} onChange={(e) => setPlan({ ...plan, hard: e.target.value })} placeholder="e.g. I feel myself getting impatient" /></label>
+                <label>Then I will<input value={plan.then} onChange={(e) => setPlan({ ...plan, then: e.target.value })} placeholder="e.g. slow down, take a breath and ask one question" /></label>
+              </div>
+              <div className="rx-step"><b>6. Check in</b>
+                <label>Date<input type="date" value={plan.check} onChange={(e) => setPlan({ ...plan, check: e.target.value })} /></label>
+                <p className="rx-note">At the check-in: What did you do? What happened? What did others notice? Keep, change or drop?</p>
+              </div>
+              <button type="button" className="btn ghost" onClick={async () => { try { await navigator.clipboard.writeText(planText); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ } }}>{copied ? "Copied" : "Copy the plan"}</button>
             </div>
-            <div className="rx-step"><b>2. Say it as a sentence</b>
-              <p className="rx-sentence">In <em>{plan.moment || "this moment"}</em>, I will <em>{plan.will || chosen.title.toLowerCase()}</em> instead of <em>{plan.instead || "my usual pattern"}</em>.</p>
-              <label>I will<input value={plan.will} onChange={(e) => setPlan({ ...plan, will: e.target.value })} placeholder={chosen.title} /></label>
-              <label>Instead of<input value={plan.instead} onChange={(e) => setPlan({ ...plan, instead: e.target.value })} placeholder={story.looks.split(/(?<=\.)\s/)[0]} /></label>
-              <p className="rx-note">{chosen.how}</p>
-            </div>
-            <div className="rx-step"><b>3. How we will know it is working</b>
-              <label>What I would see in myself<input value={plan.see} onChange={(e) => setPlan({ ...plan, see: e.target.value })} placeholder="e.g. I ask two questions before giving my view" /></label>
-              <label>What others might say<input value={plan.say} onChange={(e) => setPlan({ ...plan, say: e.target.value })} placeholder="e.g. 'You listened to us this time'" /></label>
-            </div>
-            <div className="rx-step"><b>4. Support</b>
-              <label>Who will help<input value={plan.who} onChange={(e) => setPlan({ ...plan, who: e.target.value })} placeholder={level ? level.people[0] : "e.g. my manager"} /></label>
-              <label>What I will ask them<input value={plan.ask} onChange={(e) => setPlan({ ...plan, ask: e.target.value })} placeholder="e.g. Tell me after the meeting if I cut anyone off" /></label>
-            </div>
-            <div className="rx-step"><b>5. If it gets hard</b>
-              <label>If<input value={plan.hard} onChange={(e) => setPlan({ ...plan, hard: e.target.value })} placeholder="e.g. I feel myself getting impatient" /></label>
-              <label>Then I will<input value={plan.then} onChange={(e) => setPlan({ ...plan, then: e.target.value })} placeholder="e.g. slow down, take a breath and ask one question" /></label>
-            </div>
-            <div className="rx-step"><b>6. Check in</b>
-              <label>Date<input type="date" value={plan.check} onChange={(e) => setPlan({ ...plan, check: e.target.value })} /></label>
-              <p className="rx-note">Ask at the check-in: What did you do? What happened? What did others notice? What will you keep, change or drop?</p>
-            </div>
-            <button type="button" className="btn ghost" onClick={async () => { try { await navigator.clipboard.writeText(planText); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ } }}>{copied ? "Copied" : "Copy the plan"}</button>
+            <aside className="panel rx-side">
+              <h3>Remember</h3>
+              <ol className="rx-icons">
+                <li><i>1</i>Review in six to eight weeks.</li>
+                <li><i>2</i>{story.move === "stable" ? "The score will not move. Look at behaviour." : "Look at what others notice, not only the score."}</li>
+                <li><i>3</i>One scale, one behaviour, one check-in.</li>
+              </ol>
+            </aside>
           </div>
-          <aside className="panel rx-side">
-            <h3>What could be different</h3>
-            {story.domains ? story.domains.filter((d) => d.delta !== 0).slice(0, 3).map((d) => <p key={d.id} className="rx-gain"><b>{d.label}</b><span>{d.nowLabel} → {d.thenLabel}</span></p>) : null}
-            {story.curve === "preference" ? <p className="rx-note">A preference does not change. Agree how you will notice it helping, and not straining.</p> : null}
-            <p className="rx-note">Look at the results again in six to eight weeks and ask what moved.{story.move === "stable" ? " The score will stay the same: look at behaviour instead." : ""}</p>
-          </aside>
         </div>
       ) : null}
 
-      {(step === 2 || step === 3 || step === 4) && !story ? <div className="panel"><p>Enter a score for at least one scale on step 1 to continue.</p></div> : null}
+      {(step === 3 || step === 4 || step === 5) && !story ? <div className="panel"><p>Enter a score for at least one scale on step 1 to continue.</p></div> : null}
 
       <div className="rx-nav">
         <button type="button" className="btn ghost" disabled={step === 0} onClick={() => go(step - 1)}>Back</button>
