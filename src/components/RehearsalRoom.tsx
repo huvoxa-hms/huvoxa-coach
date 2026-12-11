@@ -8,6 +8,16 @@ import { bandsOf, levelOf } from "./face-audio";
  * The live practice screen. The phone talks straight to OpenAI over WebRTC using a short-lived key from our server.
  * Audio never passes through our server and nothing is recorded. The face is driven by the loudness of the two voices.
  */
+/** What OpenAI reports per response (token counts, split by audio and text). Added up over the whole practice and saved so we know the real cost. */
+export type Usage = Record<string, number>;
+type RtUsage = { input_tokens?: number; output_tokens?: number; input_token_details?: { text_tokens?: number; audio_tokens?: number; cached_tokens?: number }; output_token_details?: { text_tokens?: number; audio_tokens?: number } };
+function addUsage(into: Usage, u?: RtUsage) {
+  if (!u) return;
+  const add = (k: string, n?: number) => { if (typeof n === "number" && n > 0) into[k] = (into[k] ?? 0) + n; };
+  add("responses", 1); add("in", u.input_tokens); add("out", u.output_tokens);
+  add("inText", u.input_token_details?.text_tokens); add("inAudio", u.input_token_details?.audio_tokens); add("inCached", u.input_token_details?.cached_tokens);
+  add("outText", u.output_token_details?.text_tokens); add("outAudio", u.output_token_details?.audio_tokens);
+}
 type Phase = "ready" | "connecting" | "live" | "wrapping" | "review" | "done" | "error";
 
 const SUMMARY_ASK =
@@ -15,7 +25,7 @@ const SUMMARY_ASK =
 
 export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   token: string; id: string; persona: string; mood: string;
-  finish: (seconds: number, summary: string, share: boolean, transcript: { who: "me" | "partner"; text: string }[]) => Promise<{ error?: string }>;
+  finish: (seconds: number, summary: string, share: boolean, transcript: { who: "me" | "partner"; text: string }[], usage?: Usage) => Promise<{ error?: string }>;
 }) {
   const live = useRef<FaceLive>({ mode: "idle", level: 0 });
   const [phase, setPhase] = useState<Phase>("ready");
@@ -24,7 +34,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [summary, setSummary] = useState("");
   const [share, setShare] = useState(false);
   const [saving, setSaving] = useState(false);
-  const r = useRef<{ pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean; turns: { key: string; who: "me" | "partner"; text: string }[] }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false, turns: [] });
+  const r = useRef<{ usage: Usage; pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean; turns: { key: string; who: "me" | "partner"; text: string }[] }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false, turns: [], usage: {} });
 
   function cleanup() {
     const s = r.current;
@@ -82,7 +92,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   function onEvent(raw: string) {
     const s = r.current;
-    let e: { type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[] } };
+    let e: { type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[]; usage?: RtUsage } };
     try { e = JSON.parse(raw); } catch { return; }
     switch (e.type) {
       // Transcript: placeholders keep the order; the text arrives later and fills them in.
@@ -96,6 +106,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       case "response.output_text.done": case "response.text.done": if (s.summaryResolve && e.text) { s.summaryResolve(e.text); s.summaryResolve = undefined; } break;
       case "response.done": {
         s.waiting = false;
+        addUsage(s.usage, e.response?.usage);
         if (s.summaryResolve) {
           const t = (e.response?.output ?? []).flatMap((o) => o.content ?? []).map((c) => c.text ?? "").join(" ").trim();
           if (t) { s.summaryResolve(t); s.summaryResolve = undefined; }
@@ -127,7 +138,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   async function save() {
     setSaving(true);
-    const res = await finish(left, summary, share, r.current.turns.filter((t) => t.text.trim()).map(({ who, text }) => ({ who, text })));
+    const res = await finish(left, summary, share, r.current.turns.filter((t) => t.text.trim()).map(({ who, text }) => ({ who, text })), r.current.usage);
     setSaving(false);
     if (res.error) { setErr(res.error); return; }
     setPhase("done");

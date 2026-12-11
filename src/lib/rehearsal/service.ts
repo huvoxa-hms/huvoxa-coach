@@ -186,7 +186,15 @@ export function cleanTranscript(raw: unknown): Turn[] {
 }
 
 /** Ends the call. Seconds are clamped to the agreed length. The transcript is kept encrypted for 12 months. The summary is the coachee's own note and is shown to the coach only if they chose to share it. */
-export async function endRehearsal(db: Db, cipher: Cipher, token: string, rehearsalId: string, input: { seconds: number; summary?: string; share: boolean; transcript?: unknown }) {
+/** Token counts reported by the browser, kept as plain numbers only (for cost tracking, never shown to the coachee). */
+function cleanUsage(u: unknown): Record<string, number> | null {
+  if (!u || typeof u !== "object") return null;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(u as Record<string, unknown>)) if (/^[a-zA-Z]{1,12}$/.test(k) && typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = Math.min(Math.round(v), 5_000_000);
+  return Object.keys(out).length ? out : null;
+}
+
+export async function endRehearsal(db: Db, cipher: Cipher, token: string, rehearsalId: string, input: { seconds: number; summary?: string; share: boolean; transcript?: unknown; usage?: unknown }) {
   const { r, coacheeId } = await rehearsalForToken(db, token, rehearsalId);
   if (r.status !== "started") throw new Error("This practice is not running");
   const seconds = Math.max(0, Math.min(Math.round(input.seconds) || 0, r.maxMinutes * 60 + 60));
@@ -195,7 +203,7 @@ export async function endRehearsal(db: Db, cipher: Cipher, token: string, rehear
   const turns = cleanTranscript(input.transcript);
   const retainUntil = new Date(); retainUntil.setMonth(retainUntil.getMonth() + RETENTION_MONTHS);
   await db.update(rehearsals).set({
-    status: "ended", endedAt: new Date(), seconds,
+    status: "ended", endedAt: new Date(), seconds, usage: cleanUsage(input.usage),
     summaryEnc: share ? cipher.encrypt(text) : null, summarySharedAt: share ? new Date() : null,
     transcriptEnc: turns.length ? cipher.encrypt(JSON.stringify(turns)) : null, retainUntil: turns.length ? retainUntil : null,
   }).where(eq(rehearsals.id, r.id));

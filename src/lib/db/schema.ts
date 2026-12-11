@@ -966,6 +966,8 @@ export const rehearsals = pgTable("rehearsals", {
   startedAt: timestamp("started_at", { withTimezone: true }),
   endedAt: timestamp("ended_at", { withTimezone: true }),
   seconds: integer("seconds"),
+  /** OpenAI token counts for this practice (audio/text in and out), added up in the browser. Only for working out real cost. */
+  usage: jsonb("usage").$type<Record<string, number>>(),
   /** The coachee's short summary, encrypted. Only set when they chose to share it with the coach. */
   summaryEnc: text("summary_enc"),
   summarySharedAt: timestamp("summary_shared_at", { withTimezone: true }),

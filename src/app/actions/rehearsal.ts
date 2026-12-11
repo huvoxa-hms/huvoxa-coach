@@ -29,8 +29,8 @@ export async function declineRehearsalAction(token: string, rehearsalId: string)
   redirect(`/me/${token}`);
 }
 /** Called by the practice screen when it ends. Returns an error message instead of redirecting, so the screen can show it. */
-export async function finishRehearsalAction(token: string, rehearsalId: string, seconds: number, summary: string, share: boolean, transcript: unknown): Promise<{ error?: string }> {
-  try { await endRehearsal(db(), getCipher(), token, rehearsalId, { seconds, summary, share, transcript }); return {}; } catch (e) { return { error: e instanceof Error ? e.message : "Could not save" }; }
+export async function finishRehearsalAction(token: string, rehearsalId: string, seconds: number, summary: string, share: boolean, transcript: unknown, usage?: unknown): Promise<{ error?: string }> {
+  try { await endRehearsal(db(), getCipher(), token, rehearsalId, { seconds, summary, share, transcript, usage }); return {}; } catch (e) { return { error: e instanceof Error ? e.message : "Could not save" }; }
 }
 
 /** Coach: standing practice settings. The form has up to 3 scenario rows (names p1..p3). */

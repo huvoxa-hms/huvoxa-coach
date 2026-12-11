@@ -169,6 +169,13 @@
       "when": 1796912172869,
       "tag": "0023_tough_scream",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796961145330,
+      "tag": "0024_fearless_warbound",
+      "breakpoints": true
     }
   ]
 }
