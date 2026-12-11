@@ -1,4 +1,3 @@
-import InstallGuide from "@/components/InstallGuide";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
 import { nextSessionForCoachee } from "@/lib/schedule/service";
 import { openRehearsal, standingStatus } from "@/lib/rehearsal/service";
@@ -11,7 +10,6 @@ import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome } from "@/lib/phase2/coachee-app";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
-import InstallHint from "@/components/InstallHint";
 import PushToggle from "@/components/PushToggle";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import Link from "next/link";
@@ -86,7 +84,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
       {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : "Thank you. Your answers are with your coach."}</div> : null}
-      <details className="panel"><summary style={{ cursor: "pointer", fontWeight: 600 }}>Keep this on your phone</summary><div style={{ marginTop: 12 }}><InstallGuide who="coachee" /></div></details>
       <nav className="tabs" aria-label="Sections">{TABS.map(([k, t]) => <Link key={k} href={`${base}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}</Link>)}</nav>
 
       {tab === "home" ? (
@@ -135,7 +132,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={stopSponsorSharingAction.bind(null, token)}><button className="btn ghost">Stop sharing now</button></form>
         </div>
       ) : null}
-      <InstallHint />
 <div id="todo">
       {pendingQs.length ? (
         <div className="panel"><h2>Please complete before your next session</h2>
