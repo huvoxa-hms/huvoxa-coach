@@ -757,3 +757,4 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 .rx-script-rows{display:grid;gap:8px}.rx-script-rows>div{display:grid;grid-template-columns:90px 1fr;gap:10px;align-items:start}.rx-script-rows span{font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;color:#0b1f3a;background:#fdf0c8;border-radius:8px;padding:3px 8px;text-align:center}.rx-script-rows p{margin:0}.rx-script-rows small{display:block;color:#6b7a8c;font-style:italic}
 .rx .rx-focus{background:#fff!important;backdrop-filter:none;box-shadow:0 4px 14px rgba(11,31,58,.12)}
 .rx .rx-script li{display:block!important;grid-template-columns:none!important}.rx .rx-script-head{display:flex}.rx .rx-script-rows>div{display:grid}
+.rx .rx-pick.sub button.on{background:#0b1f3a;color:#fff;border-style:solid}.rx .rx-pick button.on{color:#fff}
