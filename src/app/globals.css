@@ -852,3 +852,7 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 .rz-pm-rail{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:10px}.rz-pm-rail i{font-style:normal;font-size:9.5px;text-align:center;padding:6px 2px;border-radius:8px;background:rgba(255,255,255,.07);color:#9fb0c2}.rz-pm-rail i.on{background:#4ad2e4;color:#04202a;font-weight:700}
 @media(max-width:900px){.rz-moves{grid-template-columns:1fr}.rz-script{grid-template-columns:1fr}.rz-layers{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.rz-coach,.rz-cm{grid-template-columns:1fr}.rz-area{grid-template-columns:1fr auto}.rz-area .rz-bar{grid-column:1/-1;order:3}}
+.home-btn{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-weight:600;font-size:14px;color:var(--accent);background:var(--soft);border:1px solid var(--glass-edge);border-radius:999px;padding:7px 12px}.home-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.side-home{margin:0 0 10px;justify-content:center}
+@media(max-width:860px){.side-home{display:none}.mtop .home-btn{margin-inline-start:auto;margin-inline-end:8px;padding:6px 10px}.mtop .credit-pill{margin-inline-start:0}}
+@media(min-width:861px){.mtop .home-btn{display:none}}

@@ -61,11 +61,12 @@ export default async function Shell({ children, name, supervisor, active }: { ch
   );
   return (
     <div className="app">
-      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>{creditPill}<Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
+      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link><Link href="/dashboard" className="home-btn" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /></svg><span>Home</span></Link>{creditPill}<Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
       <aside className="side" aria-label="Main">
         <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>
         {supervisor ? null : (
           <>
+            <Link href="/dashboard" className="home-btn side-home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /></svg><span>Home</span></Link>
             <div className="navgroup">Your day</div>
             {link("/dashboard", "Today", I.today, "today")}
             {link("/coachees", "Coachees", I.people, "coachees", unread)}

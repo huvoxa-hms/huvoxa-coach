@@ -10,6 +10,7 @@ export default function MkMenu() {
     <>
       <button className="mk-burger" type="button" aria-expanded={open} aria-controls="mk-links" aria-label={open ? "Close menu" : "Open menu"} onClick={() => setOpen((o) => !o)}><span /><span /><span /></button>
       <nav id="mk-links" className={`mk-links${open ? " open" : ""}`} aria-label="Main">
+        <Link href="/" onClick={close}>Home</Link>
         <Link href="/for-coaches" onClick={close}>For coaches</Link>
         <Link href="/for-coachees" onClick={close}>For coachees</Link>
         <Link href="/results" onClick={close}>Results</Link>
