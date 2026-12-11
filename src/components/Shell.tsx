@@ -8,7 +8,7 @@ import { getAuth } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin/admin";
 import { getDb } from "@/lib/db";
 import { orgsForEmail } from "@/lib/team/service";
-import { coachees, coachMessages } from "@/lib/db/schema";
+import { coachees, coachMessages, coachProfiles } from "@/lib/db/schema";
 
 /**
  * The app frame. Menus are grouped by what the coach is doing, not by what the software stores:
@@ -39,6 +39,18 @@ export default async function Shell({ children, name, supervisor, active }: { ch
       .where(and(eq(coachees.coachId, session.user.id), eq(coachMessages.sender, "coachee"), isNull(coachMessages.readAt))).catch(() => []);
     unread = rows.length;
   }
+  // Credit balance, always visible top right: red under 10, orange under 30, green above.
+  let credits: number | null = null;
+  if (session && !supervisor) {
+    const [pr] = await getDb().select({ b: coachProfiles.creditsBalance }).from(coachProfiles).where(eq(coachProfiles.userId, session.user.id)).limit(1).catch(() => []);
+    credits = pr?.b ?? null;
+  }
+  const creditTone = credits === null ? "" : credits < 10 ? "red" : credits < 30 ? "orange" : "green";
+  const creditPill = credits === null ? null : (
+    <Link href="/billing" className={`credit-pill ${creditTone}`} title={credits < 10 ? "Running low. Buy credits so AI keeps working." : "Credits left for AI. Click to top up."}>
+      <i aria-hidden="true" />{credits} credit{credits === 1 ? "" : "s"}{credits < 10 ? <b> · top up</b> : null}
+    </Link>
+  );
   const MATCH: Record<string, string[]> = {
     record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], feedback: ["/feedback"], billings: ["/billings"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
@@ -49,7 +61,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
   );
   return (
     <div className="app">
-      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link><Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
+      {supervisor ? null : <header className="mtop"><Link href="/dashboard" className="mtop-b"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>{creditPill}<Link href="/more" className="mtop-m" aria-label="Menu">Menu ☰</Link></header>}
       <aside className="side" aria-label="Main">
         <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>
         {supervisor ? null : (
@@ -74,7 +86,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
         {admin ? link("/admin", "Admin", I.admin, "admin", 0, "more") : null}
         <div className="who"><ThemeToggle />{name ? <div style={{ fontWeight: 600 }}>{name}</div> : null}<SignOut /></div>
       </aside>
-      <main className="main"><div className="wrap">{children}</div></main>
+      <main className="main">{creditPill ? <div className="credit-bar">{creditPill}</div> : null}<div className="wrap">{children}</div></main>
     </div>
   );
 }

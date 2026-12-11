@@ -1,5 +1,6 @@
 "use server";
 import { getType } from "@/lib/model/coaching-types";
+import { getJobLevel } from "@/lib/model/job-levels";
 import { and, eq } from "drizzle-orm";
 import { listModels } from "@/lib/model/custom-models";
 import { redirect } from "next/navigation";
@@ -12,6 +13,7 @@ import { addVaultEntity } from "@/lib/privacy/vault";
 import { importAssessment } from "@/lib/assessments/import";
 import { resolveAssessment } from "@/lib/library/assessments";
 import { extractScalesFromText, pdfToText } from "@/lib/assessments/pdf-extract";
+import { requiredScales } from "@/lib/assessments/types";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 
 import { deleteCoachee } from "@/lib/retention/coachee";
@@ -49,7 +51,7 @@ export async function createCoachee(f: FormData) {
     const letter = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"[existing.length] ?? String(existing.length + 1);
     const label = `Coachee ${letter}`;
     const type = str(f, "type");
-    const [c] = await db().insert(coachees).values({ coachId: actor.userId, label, coachingType: getType(type) ? type : null }).returning();
+    const [c] = await db().insert(coachees).values({ coachId: actor.userId, label, coachingType: getType(type) ? type : null, jobTitle: str(f, "role") || null, jobLevel: getJobLevel(str(f, "level")) ? str(f, "level") : null }).returning();
     id = c!.id;
     const cipher = getCipher();
     await addVaultEntity(db(), cipher, id, { kind: "person", value: name, label });
@@ -126,7 +128,7 @@ export async function readPdfAction(_prev: PdfRead, f: FormData): Promise<PdfRea
     if (text.trim().length < 50) return { error: "No readable text found. A scanned (image) PDF cannot be read: type the scores in instead." };
     const r = extractScalesFromText(text, plugin);
     if (r.found === 0) return { error: "No scale scores were found in this PDF. Type the scores in instead." };
-    return { assessmentId, found: r.found, total: r.total, rows: plugin.scales.map((s) => ({ id: s.id, name: s.name, value: r.scores[s.id] ?? null })) };
+    return { assessmentId, found: r.found, total: r.total, rows: requiredScales(plugin).map((s) => ({ id: s.id, name: s.name, value: r.scores[s.id] ?? null })) };
   } catch {
     return { error: "This PDF could not be read. Type the scores in instead." };
   }
@@ -155,6 +157,20 @@ export async function deleteCoacheeAction(coacheeId: string, f: FormData) {
     return fail(`/coachees/${coacheeId}`, e);
   }
   redirect("/dashboard");
+}
+
+/** Job title and level, so examples and impact are specific to the coachee's role. */
+export async function setJobAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnCoachee(db(), actor, coacheeId);
+    const level = str(f, "level");
+    if (level && !getJobLevel(level)) throw new Error("Choose a level from the list");
+    await db().update(coachees).set({ jobTitle: str(f, "title").slice(0, 120) || null, jobLevel: level || null }).where(eq(coachees.id, coacheeId));
+  } catch (e) {
+    return fail(`/coachees/${coacheeId}?tab=setup`, e);
+  }
+  redirect(`/coachees/${coacheeId}?tab=setup`);
 }
 
 export async function setCoachingTypeAction(coacheeId: string, f: FormData) {
@@ -217,7 +233,7 @@ export async function confirmPdfImportAction(coacheeId: string, f: FormData) {
     const assessmentId = str(f, "assessment");
     const plugin = await resolveAssessment(db(), actor.userId, assessmentId);
     if (!plugin) throw new Error("Unknown assessment");
-    const lines = plugin.scales.map((s) => `${s.name},${str(f, `s_${s.id}`)}`).filter((l) => !l.endsWith(","));
+    const lines = requiredScales(plugin).map((s) => `${s.name},${str(f, `s_${s.id}`)}`).filter((l) => !l.endsWith(","));
     if (!lines.length) throw new Error("No scores to save");
     await importAssessment(db(), actor.userId, coacheeId, assessmentId, "scale,score\n" + lines.join("\n"), str(f, "label"));
   } catch (e) {

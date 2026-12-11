@@ -1,6 +1,7 @@
 import { CATALOGUE, catalogueItem } from "./catalogue";
 import { SCALE_NOTES } from "./scale-notes";
 import { getAssessment, interpret } from "./registry";
+import { requiredScales } from "./types";
 import { SCALE_MAP, THEMES, parseLink, stagesForTheme, themeById, type Polarity, type ThemeId } from "./model-map";
 import { getModel } from "@/lib/model/coaching-models";
 import { CHECKPOINTS, LAYERS, LAYER_LABEL, type Layer } from "@/lib/model/layers";
@@ -194,7 +195,7 @@ export function buildCoachingReport(input: {
       }),
     );
   }
-  const glance = plugin.scales.map((s) => readings.get(s.name)![0]!);
+  const glance = requiredScales(plugin).map((s) => readings.get(s.name)![0]!);
   const missing = glance.filter((g) => g.score === null).map((g) => g.scale);
   const all = [...readings.values()].flat();
 
@@ -267,7 +268,7 @@ export function buildCoachingReport(input: {
     fields: ["What I will try", "Which results it connects to", "When and where", "If it gets hard, I will", "How I will know it is working", "Who will support me"],
   };
 
-  const interp = interpret(plugin, Object.fromEntries(plugin.scales.flatMap((s) => (scoreOf(s.name) === null ? [] : [[s.id, scoreOf(s.name)!]]))));
+  const interp = interpret(plugin, Object.fromEntries(requiredScales(plugin).flatMap((s) => (scoreOf(s.name) === null ? [] : [[s.id, scoreOf(s.name)!]]))));
   const evidence: CoachingReport["evidence"] =
     interp.mode === "raw_only"
       ? { mode: "raw_only", note: "Scores and questions only. Explanations of what each score means are added once the interpretation framework for this assessment is approved.", statements: [] }

@@ -198,6 +198,9 @@ export const coachees = pgTable(
     coachingModel: text("coaching_model").notNull().default("huvoxa"),
     /** What the engagement is about (leadership, executive, career...). See src/lib/model/coaching-types.ts. */
     coachingType: text("coaching_type"),
+    /** Their role, so examples and impact can be made specific. Level is one of src/lib/model/job-levels.ts. */
+    jobTitle: text("job_title"),
+    jobLevel: text("job_level"),
     /** An AI-built plan waiting for the coach to accept (goal, success evidence, type, model). Cleared on accept. */
     planDraft: jsonb("plan_draft").$type<Record<string, unknown>>(),
     /** The coachee's own photo, small JPEG, encrypted. Shown only to their coach. */

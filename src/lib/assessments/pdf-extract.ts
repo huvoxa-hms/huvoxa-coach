@@ -1,5 +1,5 @@
 import { extractText, getDocumentProxy } from "unpdf";
-import type { AssessmentPlugin } from "./types";
+import { requiredScales, type AssessmentPlugin } from "./types";
 
 /**
  * Reads percentile scores from a results report PDF (for example a Hogan report). The PDF is read in memory and thrown away;
@@ -21,7 +21,8 @@ export function extractScalesFromText(text: string, plugin: AssessmentPlugin): E
   const flat = text.replace(/\s+/g, " ");
   const scores: Record<string, number | null> = {};
   let found = 0;
-  for (const s of plugin.scales) {
+  const todo = requiredScales(plugin);
+  for (const s of todo) {
     const names = [s.name, ...(ALIASES[s.id] ?? [])];
     let value: number | null = null;
     for (const name of names) {
@@ -35,7 +36,7 @@ export function extractScalesFromText(text: string, plugin: AssessmentPlugin): E
     scores[s.id] = value;
     if (value != null) found++;
   }
-  return { scores, found, total: plugin.scales.length };
+  return { scores, found, total: todo.length };
 }
 
 export const toCsv = (plugin: AssessmentPlugin, scores: Record<string, number>) =>

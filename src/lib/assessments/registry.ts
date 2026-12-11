@@ -1,5 +1,6 @@
 import { CATALOGUE } from "./catalogue";
 import { createPercentilePlugin } from "./percentile-plugin";
+import { scoredNames } from "./tree";
 import type { AssessmentPlugin, Interpretation, Statement } from "./types";
 
 /**
@@ -12,6 +13,7 @@ export const hoganHds = createPercentilePlugin({
   name: "Hogan Development Survey (HDS)",
   publisher: "Hogan Assessments",
   scales: ["Excitable", "Skeptical", "Cautious", "Reserved", "Leisurely", "Bold", "Mischievous", "Colorful", "Imaginative", "Diligent", "Dutiful"],
+  extraScales: scoredNames("hogan-hds"),
 });
 
 export const hoganMvpi = createPercentilePlugin({
@@ -19,6 +21,7 @@ export const hoganMvpi = createPercentilePlugin({
   name: "Hogan Motives, Values, Preferences Inventory (MVPI)",
   publisher: "Hogan Assessments",
   scales: ["Aesthetic", "Affiliation", "Altruistic", "Commercial", "Hedonistic", "Power", "Recognition", "Science", "Security", "Tradition"],
+  extraScales: scoredNames("hogan-mvpi"),
 });
 
 export const hoganHpi = createPercentilePlugin({
@@ -26,6 +29,7 @@ export const hoganHpi = createPercentilePlugin({
   name: "Hogan Personality Inventory (HPI)",
   publisher: "Hogan Assessments",
   scales: ["Adjustment", "Ambition", "Sociability", "Interpersonal Sensitivity", "Prudence", "Inquisitive", "Learning Approach"],
+  extraScales: scoredNames("hogan-hpi"),
 });
 
 const registry = new Map<string, AssessmentPlugin>();
@@ -40,7 +44,7 @@ registerAssessment(hoganHpi);
 // The rest of the catalogue: any tool whose report gives one number per scale.
 for (const c of CATALOGUE) {
   if (c.kind !== "assessment" || !c.scales || registry.has(c.id)) continue;
-  registerAssessment(createPercentilePlugin({ id: c.id, name: c.name, publisher: c.by, scales: c.scales, min: c.min, max: c.max }));
+  registerAssessment(createPercentilePlugin({ id: c.id, name: c.name, publisher: c.by, scales: c.scales, extraScales: scoredNames(c.id), min: c.min, max: c.max }));
 }
 
 /** "No evidence = no interpretation": the app explains only what an approved framework says. */

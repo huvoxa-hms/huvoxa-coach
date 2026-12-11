@@ -44,7 +44,7 @@ export type GatewayContext = {
   cipher: Cipher;
   coachId: string;
   sessionId?: string;
-  purpose: "briefing" | "debrief" | "coachee_feedback" | "insight" | "resource_search" | "plan";
+  purpose: "briefing" | "debrief" | "coachee_feedback" | "insight" | "resource_search" | "plan" | "explain";
   /** Allow web search for this call (resource finding only). */
   search?: boolean;
   instruction: string;

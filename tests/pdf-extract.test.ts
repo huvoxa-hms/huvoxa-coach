@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import { extractScalesFromText, pdfToText, toCsv } from "@/lib/assessments/pdf-extract";
 import { hoganHds, hoganHpi } from "@/lib/assessments/registry";
+import { requiredScales } from "@/lib/assessments/types";
 
 describe("PDF score extraction", () => {
   it("finds each scale's number in plain text, UK or US spelling", () => {
@@ -30,7 +31,7 @@ describe("PDF score extraction", () => {
     expect(r.scores.imaginative).toBe(90);
     expect(r.scores.dutiful).toBe(47);
   });
-  it("has an HPI plug-in with 7 scales", () => expect(hoganHpi.scales.length).toBe(7));
+  it("has an HPI plug-in with 7 scales", () => expect(requiredScales(hoganHpi).length).toBe(7));
   it("reads a real PDF file", async () => {
     if (!existsSync("/tmp/hds.pdf")) return;
     const text = await pdfToText(new Uint8Array(readFileSync("/tmp/hds.pdf")));

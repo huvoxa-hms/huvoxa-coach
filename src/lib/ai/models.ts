@@ -13,6 +13,8 @@ export const CREDIT_COST: Record<string, number> = {
   insight: 1,
   resource_search: 8,
   plan: 1,
+  /** "Explain this to me" on a result. Cost is about $0.01 to $0.03, so one credit covers it. */
+  explain: 1,
 };
 /** 1 credit is worth $0.05 to the coach. Prices are about 2.5 times our measured cost. */
 export const creditsFor = (purpose: string) => CREDIT_COST[purpose] ?? 1;

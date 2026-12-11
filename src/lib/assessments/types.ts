@@ -16,6 +16,8 @@ export type AssessmentPlugin = {
   version: string;
   publisher: string;
   scales: ScaleDef[];
+  /** The scales every import must contain. Anything else in `scales` (subscales, facets) is optional. Unset = all scales. */
+  requiredIds?: string[];
   /** Until a qualified person approves the framework, the app shows raw scores only (spec s20). */
   frameworkStatus: FrameworkStatus;
   /** Reviewed interpretation text per scale and band. Empty until supplied and approved. */
@@ -30,3 +32,6 @@ export type AssessmentPlugin = {
 export type Interpretation =
   | { mode: "raw_only"; reason: string; rows: { scaleId: string; scaleName: string; score: number }[] }
   | { mode: "framework"; statements: Statement[] };
+
+/** The scales a PDF import or a manual import form asks for. Subscales are entered in the walkthrough instead. */
+export const requiredScales = (p: AssessmentPlugin): ScaleDef[] => (p.requiredIds ? p.scales.filter((s) => p.requiredIds!.includes(s.id)) : p.scales);

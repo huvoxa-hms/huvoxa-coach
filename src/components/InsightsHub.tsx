@@ -1,3 +1,4 @@
+import { requiredScales } from "@/lib/assessments/types";
 import Link from "next/link";
 import AssessmentCard from "./AssessmentCard";
 import { PdfImport } from "./PdfImport";
@@ -35,7 +36,7 @@ export default function InsightsHub({ coacheeId, plugins, results, open, extraCu
                     <form action={assignQuestionnaireAction.bind(null, coacheeId)}><input type="hidden" name="questionnaire" value={it.id} /><button className="btn">Send to coachee</button> <span className="note">They get it in their app and you see the result here. You can send it again later to show change.</span></form>
                   ) : it.kind === "360" ? (
                     <div className="row"><Link className="btn" href={`/coachees/${coacheeId}/360`}>Open 360 rounds</Link><span className="note">Start a before round, add raters, send their links. Start another round later to compare.</span></div>
-                  ) : p ? <PdfImport coacheeId={coacheeId} assessmentId={it.id} scales={p.scales.map((s) => ({ id: s.id, name: s.name }))} min={p.scales[0]?.min} max={p.scales[0]?.max} /> : null}
+                  ) : p ? <PdfImport coacheeId={coacheeId} assessmentId={it.id} scales={requiredScales(p).map((s) => ({ id: s.id, name: s.name }))} min={p.scales[0]?.min} max={p.scales[0]?.max} /> : null}
                 </AssessmentCard>
               );
             })}

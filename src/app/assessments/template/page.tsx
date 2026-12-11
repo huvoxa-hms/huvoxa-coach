@@ -14,7 +14,7 @@ export default async function Page() {
     <Shell name={name}>
       <p className="note"><Link href="/assessments">Assessments</Link></p>
       <h1>Walk through the results</h1>
-      <p className="lead">A guided story for the coach and coachee: see the picture, notice what stands out, explore one scale and what moving it could change, then choose what to try. Sample scores for now.</p>
+      <p className="lead">A guided story for the coach and coachee: see the picture, notice what stands out, explore one scale and what moving it could change, then choose what to try. Sample scores for now: open the arrows to see the subscales, and pick an example job level.</p>
       <ReportStory assessments={MAPPABLE.map((x) => ({ id: x.id, name: catalogueItem(x.id)!.name }))} />
     </Shell>
   );

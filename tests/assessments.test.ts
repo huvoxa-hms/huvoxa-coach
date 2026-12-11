@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createTestDb, makeCoach, makeCoachee, testCipher } from "./helpers";
 import { hoganHds, interpret, highlights } from "@/lib/assessments/registry";
 import { ImportInvalid, importAssessment } from "@/lib/assessments/import";
+import { requiredScales } from "@/lib/assessments/types";
 
 const long = `scale,score
 Excitable,34
@@ -84,6 +85,6 @@ describe("catalogue", () => {
     const { getAssessment } = await import("@/lib/assessments/registry");
     const tools = CATALOGUE.filter((c) => c.kind === "assessment");
     expect(tools.length).toBeGreaterThan(15);
-    for (const t of tools) { expect(getAssessment(t.id)?.scales.length).toBe(t.scales!.length); expect(t.example.rows.length).toBeGreaterThan(0); }
+    for (const t of tools) { expect(requiredScales(getAssessment(t.id)!).length).toBe(t.scales!.length); expect(t.example.rows.length).toBeGreaterThan(0); }
   });
 });

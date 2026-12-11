@@ -29,13 +29,18 @@ export function createPercentilePlugin(opts: {
   publisher: string;
   version?: string;
   scales: string[];
+  /** Optional deeper scores (subscales, facets, competencies). Accepted when present, never required. */
+  extraScales?: string[];
   /** Score range printed in the report. Most are 0 to 100 percentiles; some (FIRO-B, TKI) use small whole numbers. */
   min?: number;
   max?: number;
   frameworkStatus?: FrameworkStatus;
   framework?: AssessmentPlugin["framework"];
 }): AssessmentPlugin {
-  const scales: ScaleDef[] = opts.scales.map((n) => ({ id: norm(n), name: n, min: opts.min ?? 0, max: opts.max ?? 100 }));
+  const main: ScaleDef[] = opts.scales.map((n) => ({ id: norm(n), name: n, min: opts.min ?? 0, max: opts.max ?? 100 }));
+  const extra: ScaleDef[] = (opts.extraScales ?? []).filter((n) => !main.some((m) => m.id === norm(n))).map((n) => ({ id: norm(n), name: n, min: opts.min ?? 0, max: opts.max ?? 100 }));
+  const scales: ScaleDef[] = [...main, ...extra];
+  const requiredIds = main.map((m) => m.id);
   const byNorm = new Map(scales.map((s) => [s.id, s]));
 
   return {
@@ -44,6 +49,7 @@ export function createPercentilePlugin(opts: {
     version: opts.version ?? "1",
     publisher: opts.publisher,
     scales,
+    requiredIds: extra.length ? requiredIds : undefined,
     frameworkStatus: opts.frameworkStatus ?? "draft",
     framework: opts.framework ?? {},
     highAt: 75,
@@ -80,7 +86,7 @@ export function createPercentilePlugin(opts: {
       const issues: string[] = [];
       for (const s of scales) {
         const v = scores[s.id];
-        if (v === undefined) issues.push(`Missing scale: ${s.name}`);
+        if (v === undefined) { if (requiredIds.includes(s.id)) issues.push(`Missing scale: ${s.name}`); }
         else if (v < s.min || v > s.max) issues.push(`${s.name} is ${v}, outside ${s.min} to ${s.max}`);
       }
       return { ok: issues.length === 0, issues };

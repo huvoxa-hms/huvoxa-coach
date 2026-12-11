@@ -18,6 +18,7 @@ import { reviewCoacheeAction, findResourcesAction, decideSuggestionAction, dismi
 import { requireOwnCoachee } from "@/lib/security/access";
 import { getCipher } from "@/lib/security/crypto";
 import { loadVault } from "@/lib/privacy/vault";
+import { JOB_LEVELS } from "@/lib/model/job-levels";
 import { listAssessments } from "@/lib/assessments/registry";
 import { listCustom, resolveAssessment } from "@/lib/library/assessments";
 import ProgressPanel from "@/components/ProgressPanel";
@@ -46,7 +47,7 @@ import { offerRehearsalAction, cancelRehearsalAction, setStandingAction, deleteT
 import { draftReplyAction, saveAdviceAction, createCoacheeLinkAction, createConsentLinkAction, revokeCoacheeLinkAction, startPairingAction, createSponsorLinkAction, revokeSponsorLinksAction } from "@/app/actions/phase2";
 import { listModels } from "@/lib/model/custom-models";
 import { COACHING_TYPES, getType } from "@/lib/model/coaching-types";
-import { setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, bookSessionAction, deleteCoacheeAction, saveGoal, setMilestones } from "@/app/actions/coachee";
+import { setJobAction, setCoachingTypeAction, setCoachingModelAction, addName, createSessionAction, bookSessionAction, deleteCoacheeAction, saveGoal, setMilestones } from "@/app/actions/coachee";
 
 export const dynamic = "force-dynamic";
 
@@ -278,6 +279,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "insights" ? (
         <>
           <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
+      <div className="panel"><h2>Results walkthrough</h2><p className="note">Read all of this coachee&apos;s results together with their job level, goal and questionnaire answers: what stands out, what the combinations say, how to coach it.</p><Link className="btn" href={`/coachees/${id}/walkthrough`}>Open the walkthrough</Link></div>
       <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
       {results.length ? (
         <div className="panel" id="share-results"><h2>Show results to the coachee</h2>
@@ -444,6 +446,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "setup" ? (
         <>
+      <div className="panel">
+        <h2>Role</h2>
+        <p className="note">Used to make examples, questions and commitments specific to their job. Only the level goes to the AI, and the title only if it passes the privacy check.</p>
+        <form action={setJobAction.bind(null, id)} className="row">
+          <input name="title" type="text" aria-label="Job title" placeholder="Job title" defaultValue={c.jobTitle ?? ""} style={{ width: 240 }} />
+          <select name="level" aria-label="Job level" defaultValue={c.jobLevel ?? ""} style={{ width: 240 }}><option value="">Level not set</option>{JOB_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
+          <button className="btn ghost">Save role</button>
+        </form>
+      </div>
       <div className="panel">
         <h2>Invoice details (optional)</h2>
         <p className="note">Skip this if you bill in your own system. These feed your invoices: who they are addressed to, which can be the coachee or their company.</p>
