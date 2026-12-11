@@ -441,7 +441,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className="note">Notifications on your phone, like a chat app: a gentle nudge for your experiments and sessions, and a notice when your coach writes to you. Nothing private ever shows on your lock screen. Turn it on or off here at any time.</p>
         <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} bare />
       </div>
-      <div className="panel"><h2>Download as an app on your phone</h2>
+      <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Download as an app on your phone</h2>
         <p className="note">Put this page on your home screen so it opens like an app, with its own icon. It also lets notifications reach you.</p>
         <div className="ca-install">
           <div><span className="eyebrow">iPhone (Safari)</span>
