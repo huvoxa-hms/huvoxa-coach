@@ -12,6 +12,7 @@ import { coacheeHome } from "@/lib/phase2/coachee-app";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
 import PushToggle from "@/components/PushToggle";
 import Chat from "@/components/Chat";
+import { sharedResultsForCoachee } from "@/lib/phase2/shared-results";
 import { receiptFor, requestStatus } from "@/lib/phase2/data-request";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import Link from "next/link";
@@ -96,6 +97,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const miles = o2 ? await milestonesFor(getDb(), o2.coachee.id).catch(() => []) : [];
   const fresh = miles.filter((m) => m.at && Date.now() - m.at.getTime() < 14 * 86_400_000).sort((a, b) => b.at!.getTime() - a.at!.getTime())[0];
   const Letter = ({ text, kind }: { text: string; kind: string }) => <div className="panel ca-letter" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">{kind === "welcome" ? "A welcome from your coach" : "A closing letter from your coach"}</span><p className="ca-hand">{text}</p><p className="ca-sign">{h.coachName}</p></div>;
+  const fromCoach = await sharedResultsForCoachee(getDb(), token).catch(() => []);
   const myReportsList = await myReports(getDb(), token).catch(() => []);
   const myInv = await myInvoiceTo(getDb(), getCipher(), token).catch(() => ({ name: "", details: "", email: "", tax: "" }));
   return (
@@ -400,9 +402,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
       {tab === "reports" ? (
         <>
-      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Keep your assessment reports here, such as personality, 360 or leadership reports from earlier work. They stay private until you release one to {h.coachName}. Once released, they help your coach, and the coaching tools (with names removed), give advice that fits you.</p>
-      <div className="panel half"><h2>Add a report</h2><p className="note">PDF only. The text is read on your device. The file itself is not uploaded.</p><ReportUpload action={addReportAction.bind(null, token)} /></div>
-      <div className="panel half"><h2>My reports</h2>
+      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Everything {h.coachName} shares with you from your assessments appears here, and you can add other reports of your own. Your own reports stay private until you release one to {h.coachName}.</p>
+      <div className="panel" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">From {h.coachName}</span><h2 style={{ margin: "4px 0 8px" }}>Shared with you</h2>
+        {fromCoach.length === 0 ? <p className="note" style={{ margin: 0 }}>Nothing yet. When {h.coachName} shares an assessment result with you, it will appear here.</p> : fromCoach.map((r) => (
+          <div key={r.id} className="card" style={{ marginBottom: 8 }}>
+            <div className="row" style={{ justifyContent: "space-between" }}><b>{r.name}</b><span className="note">{r.label ? `${r.label} · ` : ""}{r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" })}</span></div>
+            <div style={{ marginTop: 8 }}>{r.scales.map((x) => (
+              <div key={x.name} className="ca-bar"><span>{x.name}</span><div><i style={{ width: `${Math.max(2, Math.min(100, (x.score / (x.max || 100)) * 100))}%` }} /></div><b>{x.score}</b></div>
+            ))}</div>
+          </div>
+        ))}
+      </div>
+      <div className="panel half"><h2>Add another report</h2><p className="note">Have a report from somewhere else that you would like to share, such as a personality or 360 report from earlier work? Add it here. PDF only. The text is read on your device and the file itself is not uploaded.</p><ReportUpload action={addReportAction.bind(null, token)} /></div>
+      <div className="panel half"><h2>My own reports</h2>
         {myReportsList.length === 0 ? <p className="note" style={{ margin: 0 }}>Nothing yet.</p> : myReportsList.map((r) => (
           <div key={r.id} className="card" style={{ marginBottom: 8 }}>
             <b>{r.title}</b> <span className="note">{r.at.toLocaleDateString("en-GB")}</span>

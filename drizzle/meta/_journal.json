@@ -218,6 +218,13 @@
       "when": 1796975026951,
       "tag": "0030_faithful_timeslip",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1796976219988,
+      "tag": "0031_clean_maginty",
+      "breakpoints": true
     }
   ]
 }

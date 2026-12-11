@@ -261,6 +261,8 @@ export const assessmentResults = pgTable("assessment_results", {
   scores: jsonb("scores").$type<Record<string, number>>().notNull(),
   validation: jsonb("validation").$type<{ ok: boolean; issues: string[] }>().notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Set when the coach chooses to show this result in the coachee's own app. The coach can withdraw it again. */
+  sharedWithCoacheeAt: timestamp("shared_with_coachee_at", { withTimezone: true }),
 });
 
 /** Coach-added assessments wait here until a qualified person approves the interpretation framework (spec s20). */

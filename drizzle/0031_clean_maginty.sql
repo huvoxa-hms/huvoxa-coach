@@ -1,0 +1,1 @@
+ALTER TABLE "assessment_results" ADD COLUMN "shared_with_coachee_at" timestamp with time zone;

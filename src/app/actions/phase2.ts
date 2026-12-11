@@ -437,3 +437,10 @@ export async function approveDataRequestAction(coacheeId: string, f: FormData) {
   } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
   redirect("/dashboard");
 }
+
+import { setResultShared } from "@/lib/phase2/shared-results";
+export async function shareResultAction(coacheeId: string, resultId: string, shared: boolean) {
+  const { actor } = await requireCoach();
+  try { await setResultShared(db(), actor, coacheeId, resultId, shared); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}?tab=insights#share-results`);
+}

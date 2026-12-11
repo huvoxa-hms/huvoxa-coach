@@ -1,7 +1,7 @@
 import { threadForCoach } from "@/lib/messages/service";
 import Chat from "@/components/Chat";
 import { requestStatus } from "@/lib/phase2/data-request";
-import { approveDataRequestAction, markDataRequestAction } from "@/app/actions/phase2";
+import { approveDataRequestAction, markDataRequestAction, shareResultAction } from "@/app/actions/phase2";
 import { sponsorStatus, SECTIONS } from "@/lib/sponsor/service";
 import { ZONES } from "@/lib/schedule/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
@@ -279,6 +279,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <>
           <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
       <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
+      {results.length ? (
+        <div className="panel" id="share-results"><h2>Show results to the coachee</h2>
+          <p className="note">Pick the results this coachee can see in their own app, under My reports. They see the scores only, and you can withdraw a result at any time.</p>
+          <table className="t"><thead><tr><th>Assessment</th><th>Round</th><th>Date</th><th></th></tr></thead><tbody>
+            {results.map((r) => (
+              <tr key={r.id}><td>{resolved.get(r.assessmentId)?.name ?? r.assessmentId}</td><td>{r.label || "Result"}</td><td>{r.importedAt.toLocaleDateString("en-GB")}</td>
+                <td><form action={shareResultAction.bind(null, id, r.id, !r.sharedWithCoacheeAt)}><button className="btn ghost">{r.sharedWithCoacheeAt ? "Shared · Withdraw" : "Share with coachee"}</button></form></td></tr>
+            ))}
+          </tbody></table>
+        </div>
+      ) : null}
       <QuestionnairePanel coacheeId={id} data={qdata} />
         </>
       ) : null}
