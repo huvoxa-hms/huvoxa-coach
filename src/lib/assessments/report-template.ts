@@ -207,7 +207,8 @@ export function buildCoachingReport(input: {
   /** Scales away from the middle are the conversation; middle ones fill in only when fewer than two stand out. */
   const pick = (rs: ScaleReading[]) => {
     const out = rs.filter((r) => r.band === "high" || r.band === "low");
-    const rest = rs.filter((r) => r.band === "mid" || r.band === "none");
+    const hasScores = rs.some((r) => r.band !== "none");
+    const rest = rs.filter((r) => r.band === "mid" || (!hasScores && r.band === "none"));
     return out.concat(rest.slice(0, Math.max(0, 2 - out.length)));
   };
 
