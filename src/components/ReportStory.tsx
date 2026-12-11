@@ -149,6 +149,9 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
     const k = (r: typeof x) => (r.zone === "mid" ? 0 : 1) * 10 + Math.abs(r.p! - 0.5) + ((r.curve === "overplay" || r.curve === "less") && r.zone === "high" ? 0.6 : 0) - (r.depth > 1 ? 0.3 : 0);
     return k(y) - k(x);
   });
+  const topStanding = standing.filter((r) => r.depth === 1 && !r.group);
+  // Subscales are shown as the drivers inside a scale, never as equals: only the ones that are clearly high or low, two per scale at most.
+  const drivers = (parent: string) => standing.filter((r) => r.parent === parent && r.zone !== "mid").slice(0, 2);
   const current = focus && scored.find((r) => r.name === focus) ? focus : standing[0]?.name ?? null;
   const cur = all.find((r) => r.name === current);
   const target = cur && cur.score !== null ? Math.round(custom[cur.name] ?? defaultTarget(cur.curve, cur.min, cur.max, cur.score)) : 0;
@@ -225,6 +228,25 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       style: tops.filter((i) => i!.zone !== "mid" && i!.kind === "style").length,
     };
   }, [all, a]);
+  const family = cur ? (cur.parent ? all.find((r) => r.name === cur.parent) : cur) : undefined;
+  const partsOf = family ? all.filter((r) => r.parent === family.name && r.score !== null) : [];
+  const focusBar = scored.length ? (
+    <div className="rx-focus panel">
+      <span className="rx-lab">Working on</span>
+      <div className="rx-pick">
+        {topStanding.map((r) => <button type="button" key={r.name} className={r.name === family?.name ? "on" : ""} onClick={() => setFocus(r.name)}>{r.name}</button>)}
+      </div>
+      {partsOf.length ? (
+        <>
+          <span className="rx-lab">Parts of {family!.name} <small>(subscales: smaller levers)</small></span>
+          <div className="rx-pick sub">
+            {family!.score !== null ? <button type="button" className={cur?.name === family!.name ? "on" : ""} onClick={() => setFocus(family!.name)}>{family!.name} overall</button> : null}
+            {partsOf.map((r) => <button type="button" key={r.name} className={r.name === current ? "on" : ""} onClick={() => setFocus(r.name)}>{r.name}</button>)}
+          </div>
+        </>
+      ) : null}
+    </div>
+  ) : null;
   const stepLayer = STEPS[step]!.layer;
   const hereStage = model.stages.find((st) => st.layer === stepLayer);
 
@@ -295,10 +317,10 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
               <div className="plain"><b>{tiles.style}</b><span>Styles</span></div>
             </div>
             <h2>{plugin.name}</h2>
-            <p className="rx-sub">Tap a bar to explore it. Tap the arrow for what sits underneath.</p>
+            <p className="rx-sub">Scales are the main bars. Tap the arrow to see the subscales inside a scale: they explain it, and each moves work life less than the scale does.</p>
             <div className="rx-chart">
               {visible.map((r) => (
-                <div key={r.name} className={`rx-line d${Math.min(r.depth, 3)}`}>
+                <div key={r.name} className={`rx-line d${Math.min(r.depth, 3)} ${r.depth > 1 ? "sub" : ""}`}>
                   {r.kids.length ? <button type="button" className="rx-arrow" aria-label={open.has(r.name) ? `Hide ${r.name} detail` : `Show ${r.name} detail`} aria-expanded={open.has(r.name)} onClick={() => toggle(r.name)}>{open.has(r.name) ? "▾" : "▸"}</button> : <span className="rx-arrow" />}
                   {r.group ? (
                     <button type="button" className="rx-grouphead" onClick={() => toggle(r.name)}><Tip text={tipFor(r.name)}>{r.name}</Tip> <em>{r.kids.length} scales</em></button>
@@ -336,7 +358,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       {step === 1 ? (
         <div>
           <div className="rx-cards">
-            {standing.slice(0, 6).map((r) => {
+            {topStanding.slice(0, 6).map((r) => {
               const tag = tagFor(r.curve, r.zone!);
               const st = buildStory({ assessmentId: a, scale: r.name, score: r.score!, modelId: m, role });
               const stage = stageTag(r.name);
@@ -344,10 +366,10 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                 <button type="button" key={r.name} className={`rx-card ${tag.tone}`} onClick={() => choose(r.name, 3)}>
                   <Ring p={r.p!} score={r.score!} tone={toneOf(r.curve, r.zone)} size={72} />
                   <div>
-                    <span className={`rx-tag ${tag.tone}`}>{tag.text}</span>
+                    <span className={`rx-tag ${tag.tone}`}>{tag.text}</span><span className="rx-kind">Scale</span>
                     <h3><Tip text={tipFor(r.name)}>{r.name}</Tip></h3>
-                    {r.parent ? <span className="rx-parent">within {r.parent}</span> : null}
                     <p>{first(st.looks)}</p>
+                    {drivers(r.name).length ? <span className="rx-drv">Driven by: {drivers(r.name).map((d) => `${d.name} (${d.zone})`).join(", ")}</span> : null}
                     {stage ? <span className="rx-stage">{stage}</span> : null}
                   </div>
                 </button>
@@ -399,16 +421,16 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
       {step === 2 ? <CombinationExplainer pool={poolItems} start={startPick} /> : null}
 
       {/* 4. Explore */}
+      {(step === 3 || step === 4 || step === 5) ? focusBar : null}
       {step === 3 && story && cur ? (
         <div>
-          <div className="rx-pick">{[...scored].filter((r) => r.depth === 1 || r.name === current || (r.zone && r.zone !== "mid")).slice(0, 40).map((r) => <button type="button" key={r.name} className={r.name === current ? "on" : ""} onClick={() => setFocus(r.name)}>{r.name}</button>)}</div>
           <div className="rx-grid">
             <div className="panel rx-main">
               <div className="rx-hero">
                 <Ring p={(cur.score! - cur.min) / (cur.max - cur.min)} score={cur.score!} tone={toneOf(cur.curve, cur.zone)} size={96} />
                 <div>
                   <h2><Tip text={tipFor(cur.name)}>{cur.name}</Tip></h2>
-                  {cur.parent ? <span className="rx-parent">within {cur.parent}</span> : null}
+                  {cur.parent ? <span className="rx-subbadge">Subscale of {cur.parent}: a smaller lever (about half the effect of the scale itself)</span> : <span className="rx-kind">Scale</span>}
                   <Tip text={story.moveNote}><span className={`rx-movechip ${story.move}`}>{MOVE_LABEL[story.move]}</span></Tip>
                   <p className="rx-looks1">{first(story.looks)}</p>
                 </div>
@@ -493,13 +515,18 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
           </div>
           <div className="rx-grid">
             <div className="panel rx-main">
-              <h2>In the conversation</h2>
-              <p className="rx-sub">{model.name}{model.stages.length ? "" : ""}: one question per stage.</p>
-              <ol className="rx-time">
-                {story.stages.map((st) => (
-                  <li key={st.stageId} className={st.specific ? "hot" : ""}>
-                    <span className="rx-dot" />
-                    <div><b>{st.label}</b> <em>{st.layer}</em>{st.specific ? <p className="rx-ask">{st.specific}</p> : <p className="rx-prompt">{st.prompt}</p>}</div>
+              <h2>Running the conversation</h2>
+              <p className="rx-sub">About {story.flow.reduce((n, f) => n + f.minutes, 0)} minutes, in {model.name === "Huvoxa four layers" ? "the four layers" : `${model.name} order`}. For each step: ask, listen, leave with.</p>
+              <ol className="rx-script">
+                {story.flow.map((f, i) => (
+                  <li key={f.stageId} className={f.layer}>
+                    <div className="rx-script-head"><i>{i + 1}</i><b>{f.label}</b><em>{f.layer}</em><span>{f.minutes} min</span></div>
+                    <p className="rx-script-purpose">{f.purpose}</p>
+                    <div className="rx-script-rows">
+                      <div><span>Ask</span><p>{f.ask}</p>{f.modelPrompt ? <small>{model.name}: “{f.modelPrompt}”</small> : null}</div>
+                      <div><span>Listen for</span><p>{f.listen}</p></div>
+                      <div><span>Leave with</span><p>{f.capture}</p></div>
+                    </div>
                   </li>
                 ))}
               </ol>

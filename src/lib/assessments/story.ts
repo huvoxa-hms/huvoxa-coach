@@ -38,12 +38,20 @@ export function curveFor(assessmentId: string, scale: string): Curve {
   return assessmentId === "hogan-hds" ? "overplay" : "less";
 }
 
+/** A subscale is one part of a scale, so on its own it moves work life less than the scale does. */
+export const depthFactor = (assessmentId: string, scale: string) => {
+  const d = nodeFor(assessmentId, scale)?.depth ?? 1;
+  return d <= 1 ? 1 : d === 2 ? 0.55 : 0.4;
+};
+
 export function weightsFor(assessmentId: string, scale: string): Record<DomainId, number> {
   const out = { relationships: 0, trust: 0, results: 0, calm: 0, growth: 0 } as Record<DomainId, number>;
   for (const l of linksFor(assessmentId, scale)) {
     const w = THEME_WEIGHTS[parseLink(l).theme];
     for (const d of DOMAINS) out[d.id] = Math.max(out[d.id], w[d.id]);
   }
+  const f = depthFactor(assessmentId, scale);
+  for (const d of DOMAINS) out[d.id] *= f;
   return out;
 }
 
@@ -77,6 +85,7 @@ export function underPressure(curve: Curve, p: number): number {
 
 export type StoryStage = { stageId: string; label: string; layer: Layer; prompt: string; specific: string | null };
 export type StoryDomain = { id: DomainId; label: string; hint: string; now: number; then: number; delta: number; nowLabel: string; thenLabel: string };
+export type FlowStep = { stageId: string; label: string; layer: Layer; purpose: string; ask: string; modelPrompt: string; listen: string; capture: string; minutes: number };
 export type Role = { level?: string | null; title?: string | null } | null | undefined;
 export type Story = {
   scale: string;
@@ -109,6 +118,10 @@ export type Story = {
   exercises: (Exercise & { kind: "grow" | "temper" | "try"; inRole?: string })[];
   questions: string[];
   stages: StoryStage[];
+  /** A practical script for the session: what to ask, what to listen for, what to leave with, stage by stage. */
+  flow: FlowStep[];
+  depth: number;
+  parent: string | null;
 };
 
 const MOVE_NOTE: Record<Move, string> = {
@@ -186,6 +199,28 @@ export function buildStory(input: { assessmentId: string; scale: string; score: 
   ];
 
   const model = getModel(input.modelId);
+
+  // The session script. One step per stage of the chosen model (or per layer), each with what to ask, listen for and capture.
+  const m0 = moments[0] ?? "a recent situation at work";
+  const strengthLike = curve === "more" && zone === "high";
+  const layerPlan: Record<Layer, { ask: string; listen: string; capture: string; minutes: number }> = {
+    relationship: { ask: `We have your ${input.scale} result here. What would you like to get out of looking at it today?`, listen: "Do they want to look at it? Any defensiveness, or curiosity?", capture: "Their own goal for this conversation, in a sentence.", minutes: 5 },
+    insight: { ask: `This says: "${first(looks)}" What fits for you, and what does not? Think of ${m0}: what happened there?`, listen: strengthLike ? "Do they own it as a strength, or take it for granted?" : zone === "high" ? "Do they recognise it, or explain it away? Who would they say sees it?" : "Do they see the gap, or call it a choice? What are they protecting?", capture: "One real example, in their words.", minutes: 10 },
+    change: { ask: `What could you do differently in ${m0}? One option: ${lc(base[0]?.title ?? "one small step")}.`, listen: "A specific moment and action, not a general wish.", capture: `One behaviour to try this week${base[0] ? `: ${lc(base[0].title)}` : ""}.`, minutes: 10 },
+    transfer: { ask: "Who will notice, and when shall we look at this again?", listen: "Who they name, and whether the date is realistic.", capture: "Check-in date, and what working would look like.", minutes: 5 },
+  };
+  const steps = model.stages.length ? model.stages : (["relationship", "insight", "change", "transfer"] as Layer[]).map((l) => ({ id: l, label: l[0]!.toUpperCase() + l.slice(1), layer: l, purpose: LAYER_ASK[l], prompts: [] as string[] }));
+  const seen = new Set<Layer>();
+  const flow: FlowStep[] = steps.map((st) => {
+    const plan = layerPlan[st.layer];
+    const firstInLayer = !seen.has(st.layer);
+    seen.add(st.layer);
+    return {
+      stageId: st.id, label: st.label, layer: st.layer, purpose: st.purpose,
+      ask: firstInLayer ? plan.ask : st.prompts[0] ?? plan.ask, modelPrompt: firstInLayer ? st.prompts[0] ?? "" : "",
+      listen: plan.listen, capture: plan.capture, minutes: firstInLayer ? plan.minutes : 3,
+    };
+  });
   const themeStages = themeIds.flatMap((t) => stagesForTheme(model, t).map((st) => st.id));
   const stages: StoryStage[] = model.stages.length
     ? model.stages.map((st, i) => ({ stageId: st.id, label: st.label, layer: st.layer, prompt: st.prompts[0] ?? st.purpose, specific: themeStages.includes(st.id) ? questions[i % questions.length]! : null }))
@@ -197,7 +232,7 @@ export function buildStory(input: { assessmentId: string; scale: string; score: 
     themes: themeIds.map((id) => ({ id, label: themeById(id)!.label })),
     curve, move, moveNote: MOVE_NOTE[move], min, max, score: input.score, target,
     zone, targetZone: zoneOf(tp), direction, looks, opposite,
-    card, domains, pressured, inRole, guide, exercises, questions, stages,
+    card, domains, pressured, inRole, guide, exercises, questions, stages, flow, depth: node?.depth ?? 1, parent: node?.parent ?? null,
   };
 }
 

@@ -44,7 +44,7 @@ export function wholePicture(scores: ScoreSet, gaps: Gap[] = []): ThemeView[] {
     if (!plugin) continue;
     for (const [scale, score] of Object.entries(sc)) {
       const s = plugin.scales.find((x) => x.name === scale);
-      if (!s) continue;
+      if (!s || (nodeFor(aid, scale)?.depth ?? 1) > 1) continue; // scales only: subscales explain a scale, they do not add to it
       const z = zoneOf((score - s.min) / (s.max - s.min));
       if (z === "mid") continue;
       const first = linksFor(aid, scale).map(parseLink);
