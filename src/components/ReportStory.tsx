@@ -369,7 +369,7 @@ export default function ReportStory({ assessments, coachee, startPresent = false
       {step === 1 ? (
         <div>
           <div className="rx-cards">
-            {topStanding.slice(0, 6).map((r) => {
+            {(topStanding.some((r) => r.zone !== "mid") ? topStanding.filter((r) => r.zone !== "mid") : topStanding).slice(0, 6).map((r) => {
               const tag = tagFor(r.curve, r.zone!);
               const st = buildStory({ assessmentId: a, scale: r.name, score: r.score!, modelId: m, role });
               const stage = stageTag(r.name);
