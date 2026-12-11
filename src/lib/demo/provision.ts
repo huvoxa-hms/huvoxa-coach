@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { account, coachProfiles, coachees, coacheeAccess, rehearsals, user } from "@/lib/db/schema";
+import { account, coachMessages, coachProfiles, coachees, coacheeAccess, rehearsals, user } from "@/lib/db/schema";
 import { getAuth } from "@/lib/auth";
 import { getCipher, sha256Hex } from "@/lib/security/crypto";
 import { getStorage } from "@/lib/pipeline/byo-storage";
@@ -70,6 +70,11 @@ async function addDemoExtras(db: Db, coachId: string, coacheeId: string) {
     jobTitle: "Group Finance Director", jobLevel: "director",
   } as never).where(eq(coachees.id, coacheeId));
   const day = 86_400_000, at = new Date(Date.now() - 2 * day);
+  await db.insert(coachMessages).values([
+    { coacheeId, coachId, sender: "coachee", bodyEnc: cipher.encrypt("Quick one before Thursday: I wrote down my question for day two, like we agreed."), readAt: new Date(Date.now() - day), createdAt: new Date(Date.now() - 1.5 * day) },
+    { coacheeId, coachId, sender: "coach", bodyEnc: cipher.encrypt("That is a good move. Bring it on Thursday and we will test it."), readAt: new Date(Date.now() - day), createdAt: new Date(Date.now() - 1.4 * day) },
+    { coacheeId, coachId, sender: "coachee", bodyEnc: cipher.encrypt("Will do. One thing worries me: month end falls in the same week."), createdAt: new Date(Date.now() - 3 * 3_600_000) },
+  ]);
   await db.insert(rehearsals).values({
     coacheeId, coachId, personaName: "Sam", scenario: "Sam leads the team that runs the month-end close. You are telling Sam how you want to work together on the next close.", mood: "neutral", voice: "marin",
     maxMinutes: 5, status: "ended", consentAt: at, startedAt: at, endedAt: new Date(at.getTime() + 4 * 60_000), seconds: 240, standing: true,

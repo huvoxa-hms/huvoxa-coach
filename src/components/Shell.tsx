@@ -25,6 +25,7 @@ const I = {
   practice: <svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" /></svg>,
   settings: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   team: <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>,
+  msg: <svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1h-9l-5 4v-4H4a1 1 0 01-1-1V6a1 1 0 011-1z" /></svg>,
   rec: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6" fill="currentColor" /></svg>,
   admin: <svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z" /></svg>,
 };
@@ -53,7 +54,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
     </Link>
   );
   const MATCH: Record<string, string[]> = {
-    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], insights: ["/insights"], feedback: ["/feedback"], billings: ["/billings"], assessments: ["/assessments"], resources: ["/resources"],
+    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], messages: ["/messages"], insights: ["/insights"], feedback: ["/feedback"], billings: ["/billings"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
   };
   void active;
@@ -70,7 +71,8 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             <Link href="/dashboard" className="home-btn side-home" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" /></svg><span>Home</span></Link>
             <div className="navgroup">Your day</div>
             {link("/dashboard", "Today", I.today, "today")}
-            {link("/coachees", "Coachees", I.people, "coachees", unread)}
+            {link("/coachees", "Coachees", I.people, "coachees")}
+            {link("/messages", "Messages", I.msg, "messages", unread)}
             {link("/record", "Record", I.rec, "record", 0, "rec")}
             {link("/insights", "Insights", I.insights, "insights")}
             {link("/resources", "Resources", I.resources, "resources")}

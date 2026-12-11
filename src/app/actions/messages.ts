@@ -58,11 +58,19 @@ export async function sendCoachMessageAction(coacheeId: string, f: FormData) {
   redirect(`/coachees/${coacheeId}?tab=connect&part=messages#messages`);
 }
 
+/** Same as above, from the inbox: stay in the inbox on the same conversation. */
+export async function sendInboxMessageAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try { await sendFromCoach(db(), getCipher(), actor, coacheeId, str(f, "text")); } catch (e) { return fail(`/messages?c=${coacheeId}`, e); }
+  await notifyCoacheeOfMessage(coacheeId);
+  redirect(`/messages?c=${coacheeId}`);
+}
+
 export async function sendCoacheeMessageAction(token: string, f: FormData) {
   let r: { firstUnread: boolean; coachId: string; coacheeId: string };
   try { r = await sendFromCoachee(db(), getCipher(), token, str(f, "text")); } catch (e) { return fail(`/me/${token}`, e); }
   // Like a chat app: every message reaches the coach's phone at once. Email stays a once-per-unread-run backup.
-  try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoach(db(), new WebPushSender(), r.coachId, { title: "Huvoxa Coach", body: "A coachee sent you a message.", url: `/coachees/${r.coacheeId}?tab=connect&part=messages#messages`, tag: "msg" }); } catch { /* push is best effort */ }
+  try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoach(db(), new WebPushSender(), r.coachId, { title: "Huvoxa Coach", body: "A coachee sent you a message.", url: `/messages?c=${r.coacheeId}`, tag: "msg" }); } catch { /* push is best effort */ }
   if (r.firstUnread) {
     try {
       const to = await coachEmail(db(), r.coachId);
