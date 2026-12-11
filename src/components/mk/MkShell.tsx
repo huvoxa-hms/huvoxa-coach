@@ -17,6 +17,7 @@ export default function MkShell({ children }: { children: React.ReactNode }) {
           <span>© huvoxa Coach</span>
           <Link href="/for-coaches">For coaches</Link>
           <Link href="/for-coachees">For coachees</Link>
+          <Link href="/results">Results</Link>
           <Link href="/library">Library</Link>
           <Link href="/contact">Contact us</Link>
           <Link href="/login">Sign in</Link>

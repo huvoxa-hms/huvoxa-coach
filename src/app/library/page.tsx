@@ -30,7 +30,7 @@ export default function Page() {
 
       <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
-          <Reveal><h2 style={{ maxWidth: "16ch" }}>Bring in {tools.length} assessments you already use.</h2><p className="mk-lead">Upload the report or type the scores. They sit beside the coaching with a chart and the questions to ask. Repeat them to show change.</p></Reveal>
+          <Reveal><h2 style={{ maxWidth: "16ch" }}>Bring in {tools.length} assessments you already use.</h2><p className="mk-lead">Upload the report or type the scores. Every scale and subscale is explained, combined and turned into a conversation. Repeat them to show change. <Link href="/results" style={{ color: "var(--accent)", fontWeight: 600 }}>See the walkthrough →</Link></p></Reveal>
           <Reveal><ul className="mx-list">{tools.map((t) => <li key={t.id}>{t.name}<small>{t.category}</small></li>)}</ul></Reveal>
         </div>
       </section>

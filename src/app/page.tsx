@@ -8,6 +8,7 @@ import Journey from "@/components/mk/Journey";
 import LibraryShowcase from "@/components/mk/LibraryShowcase";
 import PhoneApp from "@/components/mk/PhoneApp";
 import ChatDemo from "@/components/mk/ChatDemo";
+import { RingCards, sampleItems, ComboMap, CommitCard } from "@/components/mk/ResultsShow";
 import { getAuth } from "@/lib/auth";
 import { CATALOGUE } from "@/lib/assessments/catalogue";
 import { ACTIVITIES } from "@/lib/model/activities";
@@ -64,6 +65,36 @@ export default async function Home() {
             <ul className="mk-ticks"><li>Any time of day, from their phone</li><li>You choose the characters, the mood and how often</li><li>You get the transcript, so your next session starts where they left off</li></ul>
           </Reveal>
           <Reveal delay={120}><div className="isl" style={{ padding: "clamp(18px,3vw,36px)" }}><div className="mk-stage" style={{ aspectRatio: "16 / 10", boxShadow: "none", marginBottom: 14 }}><HeroFace /></div><ChatDemo /></div></Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" id="results" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">New: results walkthrough</span><h2 style={{ maxWidth: "17ch" }}>A score is a number. A conversation is the change.</h2><p className="mk-lead">Bring in any of {tools.length} assessments. Every scale becomes a picture, a plain read on what it does at work and a commitment your coachee can keep.</p></Reveal>
+          <Reveal delay={80}><div className="isl" style={{ marginTop: 34 }}><RingCards items={sampleItems()} big /></div></Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
+        <div className="mk-w mx-split">
+          <Reveal>
+            <span className="mk-eyebrow">Combination explainer</span>
+            <h2>Drop two scales in. See what they do together.</h2>
+            <p className="mk-lead">Confident and distrustful is a different story from confident alone. The app shows how scales reinforce, offset or collide, where it lands at work and what to ask.</p>
+            <div className="mk-btns"><Link className="mk-btn p" href="/results">See the walkthrough</Link></div>
+          </Reveal>
+          <Reveal delay={120}><div className="isl"><ComboMap /></div></Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
+        <div className="mk-w mx-split">
+          <Reveal delay={80}><div className="isl"><CommitCard /></div></Reveal>
+          <Reveal>
+            <span className="mk-eyebrow">Present mode</span>
+            <h2>Turn the screen. The room is theirs.</h2>
+            <p className="mk-lead">One tap hides your notes and scripts and shows your coachee the clean picture. Every result ends in a small, specific commitment that comes back at the check-in.</p>
+          </Reveal>
         </div>
       </section>
 

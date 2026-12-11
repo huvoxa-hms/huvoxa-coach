@@ -36,7 +36,8 @@ export default function Page() {
               <div className="mx-row"><span className="n">2</span><h3>You are fully present.</h3><p>Your coachee agrees on their own phone, you tag the moments that matter, and the transcript is waiting afterwards. <b>Your eyes stay on them, not your notebook.</b></p></div>
               <div className="mx-row"><span className="n">3</span><h3>Follow-up writes itself.</h3><p>A first-draft debrief and a recap for your coachee, ready to edit. Nothing is sent until you approve it. <b>Ten minutes becomes two.</b></p></div>
               <div className="mx-row"><span className="n">4</span><h3>Coachees do the work between sessions.</h3><p>Experiments, reflections, reminders and messages in their own app, plus an AI coach to practise on. <b>Sessions start further along.</b></p></div>
-              <div className="mx-row"><span className="n">5</span><h3>You can prove it worked.</h3><p>Confidence over time, before-and-after results and sponsor reports your coachee approves. <b>Renewals get easier.</b></p></div>
+              <div className="mx-row"><span className="n">5</span><h3>Every assessment becomes a conversation.</h3><p>Pictures, combinations, what can move and what it changes at work, with a session script and a commitment at the end. <b>Present it with one tap.</b> <Link href="/results" style={{ color: "var(--accent)", fontWeight: 600 }}>See how →</Link></p></div>
+              <div className="mx-row"><span className="n">6</span><h3>You can prove it worked.</h3><p>Confidence over time, before-and-after results and sponsor reports your coachee approves. <b>Renewals get easier.</b></p></div>
             </div>
           </Reveal>
         </div>

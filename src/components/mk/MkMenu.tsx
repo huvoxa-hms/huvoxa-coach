@@ -12,6 +12,7 @@ export default function MkMenu() {
       <nav id="mk-links" className={`mk-links${open ? " open" : ""}`} aria-label="Main">
         <Link href="/for-coaches" onClick={close}>For coaches</Link>
         <Link href="/for-coachees" onClick={close}>For coachees</Link>
+        <Link href="/results" onClick={close}>Results</Link>
         <Link href="/library" onClick={close}>Library</Link>
         <Link href="/login" onClick={close}>Sign in</Link>
         <Link href="/contact" className="mk-cta" onClick={close}>Contact us</Link>
