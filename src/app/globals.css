@@ -541,3 +541,41 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 .ca-step.done .ca-dot, .ca-step.now .ca-dot { background: var(--accent); color: var(--accent-ink); }
 .ca-step.now { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
 @media (max-width: 899px) { .ca-steps { grid-template-columns: repeat(2, 1fr); } }
+
+/* ===== Coachee app: private-library look ===== */
+.ca { --ca-navy: #0b1f3a; --ca-gold: #b8923a; --ca-ivory: #fbf8f1; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+.ca h1, .ca h2, .ca .ca-card-name { font-family: var(--serif); letter-spacing: .005em; }
+.ca h2 { font-weight: 600; }
+.ca .panel { background: var(--ca-ivory); border: 1px solid rgba(184,146,58,.28); border-radius: 18px; box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 24px rgba(11,31,58,.06); padding: 22px 24px; }
+.ca .eyebrow { color: var(--ca-gold); letter-spacing: .14em; }
+.ca-intro { margin: 0 0 4px; color: var(--mute); max-width: 70ch; font-size: 15px; line-height: 1.55; border-inline-start: 3px solid var(--ca-gold); padding-inline-start: 14px; }
+.ca-brand { padding: 4px 6px 10px; border-bottom: 1px solid rgba(184,146,58,.3); }
+.ca-brand img { max-width: 100%; max-height: 54px; display: block; }
+.ca-powered { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mute); padding: 6px 8px; }
+.ca-powered img { height: 16px; }
+.ca-powered-foot { justify-content: center; margin-top: 28px; }
+.ca-welcome { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: 24px; align-items: stretch; padding: 34px; border-radius: 26px; color: #eef3fb; margin-bottom: 18px; background: radial-gradient(900px 400px at 85% -20%, rgba(184,146,58,.28), transparent 60%), linear-gradient(135deg, #0b1f3a, #12315a 60%, #0d2a4d); box-shadow: 0 18px 50px rgba(11,31,58,.35); }
+.ca-welcome h1 { color: #fff; margin: 6px 0 10px; font-size: clamp(28px, 3.4vw, 42px); line-height: 1.1; }
+.ca-welcome .lead { color: rgba(238,243,251,.82); max-width: 52ch; }
+.ca-welcome .eyebrow { color: #e0c27a; }
+.ca-today { display: grid; gap: 4px; margin-top: 18px; padding: 16px 18px; border-radius: 16px; background: rgba(255,255,255,.07); border: 1px solid rgba(224,194,122,.35); }
+.ca-today-k { color: #e0c27a; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; }
+.ca-today-d { color: rgba(238,243,251,.75); font-size: 14px; }
+.ca-today .btn { justify-self: start; margin-top: 8px; }
+.ca-card { align-self: center; border-radius: 20px; padding: 22px; aspect-ratio: 1.6 / 1; display: flex; flex-direction: column; justify-content: space-between; color: #1d1a12; background: linear-gradient(135deg, #f3e3b0, #d9b768 55%, #b8923a); box-shadow: 0 16px 36px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.6); transform: rotate(-2deg); }
+.ca-card-top { display: flex; justify-content: space-between; font-size: 11px; letter-spacing: .22em; font-weight: 700; opacity: .75; }
+.ca-card-name { font-size: 26px; font-weight: 600; }
+.ca-card-row { display: flex; gap: 24px; } .ca-card-row small { display: block; opacity: .65; font-size: 11px; } .ca-card-row b { font-size: 14px; }
+.ca-card-foot { font-size: 12px; opacity: .8; }
+.ca-stat span { font-family: var(--serif); color: var(--ca-navy); }
+.ca-link.on { background: var(--ca-navy); color: #fff; }
+.ca-side { background: var(--ca-ivory); border-color: rgba(184,146,58,.3); }
+.ca-step.now { border-color: var(--ca-gold); box-shadow: 0 0 0 2px rgba(184,146,58,.25); }
+.ca-step.done .ca-dot, .ca-step.now .ca-dot { background: var(--ca-navy); color: #fff; }
+@media (max-width: 899px) {
+  .ca-welcome { grid-template-columns: 1fr; padding: 22px; }
+  .ca-card { transform: none; aspect-ratio: auto; gap: 14px; }
+  .ca-side nav { overflow-x: auto; justify-content: flex-start; gap: 2px; }
+  .ca-link { min-width: 66px; flex: 0 0 auto; }
+  .ca-side .ca-brand, .ca-side .ca-powered { display: none; }
+}

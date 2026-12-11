@@ -368,3 +368,26 @@ export async function writeUpFeedbackAction() {
   try { await writeUpComments({ db: db(), cipher: getCipher() }, actor); } catch (e) { return fail("/feedback", e); }
   redirect("/feedback");
 }
+
+import { addReport, setReportShared, deleteReport, saveMyProfile } from "@/lib/phase2/reports";
+import { saveInvoiceToByToken } from "@/lib/billings/service";
+export async function addReportAction(token: string, f: FormData) {
+  try { await addReport(db(), getCipher(), token, str(f, "title"), String(f.get("text") ?? ""), f.get("share") === "on"); } catch (e) { return fail(`/me/${token}?tab=reports`, e); }
+  redirect(`/me/${token}?tab=reports&done=report`);
+}
+export async function reportSharedAction(token: string, id: string, shared: boolean) {
+  await setReportShared(db(), token, id, shared);
+  redirect(`/me/${token}?tab=reports`);
+}
+export async function deleteReportAction(token: string, id: string) {
+  await deleteReport(db(), token, id);
+  redirect(`/me/${token}?tab=reports`);
+}
+export async function saveMyProfileAction(token: string, f: FormData) {
+  try { await saveMyProfile(db(), token, str(f, "preferredName")); } catch (e) { return fail(`/me/${token}?tab=settings`, e); }
+  redirect(`/me/${token}?tab=settings&done=saved`);
+}
+export async function saveMyInvoiceToAction(token: string, f: FormData) {
+  try { await saveInvoiceToByToken(db(), getCipher(), token, { name: str(f, "name"), details: str(f, "details"), email: str(f, "email"), tax: str(f, "tax") }); } catch (e) { return fail(`/me/${token}?tab=settings`, e); }
+  redirect(`/me/${token}?tab=settings&done=saved`);
+}

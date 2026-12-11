@@ -10,7 +10,6 @@ export default function VoiceRecorder({ token, kind, label }: { token: string; k
   const [state, setState] = useState<"idle" | "recording" | "sending">("idle");
   const [sec, setSec] = useState(0);
   const [msg, setMsg] = useState<string | null>(null);
-  const [share, setShare] = useState(false);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -28,7 +27,7 @@ export default function VoiceRecorder({ token, kind, label }: { token: string; k
         setState("sending");
         const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
         const f = new FormData();
-        f.set("token", token); f.set("kind", kind); if (share) f.set("share", "on");
+        f.set("token", token); f.set("kind", kind); 
         f.set("audio", new File([blob], "voice", { type: blob.type }));
         try {
           const res = await fetch("/api/me/voice", { method: "POST", body: f });
@@ -46,7 +45,6 @@ export default function VoiceRecorder({ token, kind, label }: { token: string; k
   const mm = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   return (
     <div style={{ marginTop: 12 }}>
-      {kind === "note" ? <label className="f"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Send this to my coach</label> : null}
       <div className="row" style={{ marginTop: 6 }}>
         {state === "idle" ? <button type="button" className="btn ghost" onClick={start}>{label}</button> : null}
         {state === "recording" ? <button type="button" className="btn" onClick={stop}>Stop and save ({mm})</button> : null}

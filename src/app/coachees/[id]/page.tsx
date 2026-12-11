@@ -31,6 +31,7 @@ import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { setBillableAction, saveInvoiceToAction } from "@/app/actions/billings";
 import { getInvoiceTo } from "@/lib/billings/service";
+import { sharedReports } from "@/lib/phase2/reports";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import { recordTimeline } from "@/lib/record/timeline";
@@ -58,6 +59,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
+  const reportsIn = await sharedReports(db, getCipher(), actor, id);
   const rehearsalList = await rehearsalsForCoach(db, getCipher(), actor, id);
   const advice = await listAdvice(db, getCipher(), actor, id);
   const allAssessments = [...listAssessments(), ...(await listCustom(db, actor.userId))];
@@ -313,6 +315,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {app ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
         <div className="row"><form action={createCoacheeLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
         {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : n.kind === "reflection" ? "Reflection" : "Note"}</span> {n.text}
+        {reportsIn.length ? <><h3>Assessment reports released by the coachee</h3><ul className="clean">{reportsIn.map((r) => <li key={r.id}><details><summary>{r.title} <span className="note">{r.at.toLocaleDateString("en-GB")}</span></summary><p className="note" style={{ whiteSpace: "pre-line", maxHeight: 300, overflow: "auto" }}>{r.text.slice(0, 6000)}{r.text.length > 6000 ? " ..." : ""}</p></details></li>)}</ul><p className="note">The AI uses these (names removed) when it drafts insights and plans for this coachee.</p></> : null}
           {n.kind === "reflection" ? (() => {
             const r = advice.find((a) => a.sourceNoteId === n.id);
             return r ? (

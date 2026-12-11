@@ -151,3 +151,21 @@ export function statementText(coachee: string, rows: BillRow[], currency: string
   const total = rows.reduce((a, r) => a + r.amountCents, 0);
   return [`STATEMENT ${label}`, `Client: ${coachee}`, "", ...rows.map((r) => `Session ${r.number}, ${r.when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}   ${money(r.amountCents, currency)}   ${r.paidAt ? "PAID" : "outstanding"}`), "", `Total: ${money(total, currency)}`, `Paid: ${money(paid, currency)}`, `Outstanding: ${money(total - paid, currency)}`].join("\n");
 }
+
+/** The coachee updates the same invoice details from their own app. */
+export async function saveInvoiceToByToken(db: Db, cipher: Cipher, token: string, to: InvoiceTo) {
+  const { openAccess } = await import("@/lib/phase2/coachee-app");
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  const clean: InvoiceTo = { name: to.name.trim().slice(0, 160), details: to.details.trim().slice(0, 500), email: to.email.trim().slice(0, 200), tax: to.tax.trim().slice(0, 60) };
+  if (clean.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean.email)) throw new Error("That email address does not look right");
+  const empty = !clean.name && !clean.details && !clean.email && !clean.tax;
+  await db.update(coachees).set({ invoiceToEnc: empty ? null : cipher.encrypt(JSON.stringify(clean)) }).where(eq(coachees.id, o.coachee.id));
+}
+
+export async function myInvoiceTo(db: Db, cipher: Cipher, token: string): Promise<InvoiceTo> {
+  const { openAccess } = await import("@/lib/phase2/coachee-app");
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  return o.coachee.invoiceToEnc ? (JSON.parse(cipher.decrypt(o.coachee.invoiceToEnc)) as InvoiceTo) : { name: "", details: "", email: "", tax: "" };
+}

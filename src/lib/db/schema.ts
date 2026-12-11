@@ -186,6 +186,8 @@ export const coachees = pgTable(
     label: text("label").notNull(),
     /** Who an invoice is addressed to (name, details, email, tax number). Optional. Encrypted JSON. */
     invoiceToEnc: text("invoice_to_enc"),
+    /** How the coachee likes to be greeted. Set by the coachee in their app. */
+    preferredName: text("preferred_name"),
     status: text("status").notNull().default("active"),
     /** Set by the coach. They drive the proposed "current layer" (spec s25). */
     contractAgreedAt: timestamp("contract_agreed_at", { withTimezone: true }),
@@ -1071,4 +1073,18 @@ export const invoices = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("invoices_coach_idx").on(t.coachId)],
+);
+
+/** Assessment reports the coachee uploads (text read in their browser). Private until the coachee releases them to the coach. */
+export const coacheeReports = pgTable(
+  "coachee_reports",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    textEnc: text("text_enc").notNull(),
+    sharedAt: timestamp("shared_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("coachee_reports_coachee_idx").on(t.coacheeId)],
 );

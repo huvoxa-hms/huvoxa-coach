@@ -9,12 +9,13 @@ import type { AiProvider } from "@/lib/ai/provider";
 import { audit } from "@/lib/security/audit";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
+import { sharedReportTexts } from "@/lib/phase2/reports";
 import { signalHash, signalsForCoach } from "./signals";
 
 type Deps = { db: Db; cipher: Cipher; providerOverride?: AiProvider };
 const LABEL = /\b(Coachee [A-Z]|Sponsor [A-Z]|Team member \d+|Company [A-Z]|Place \d+|Person \d+)\b/;
 
-const INSTRUCTION = `You are a senior coaching supervisor quietly watching a coachee's progress for their coach. <data> holds the coachee's goal, coaching type and signals the app detected from their activity (counts and labels only).
+const INSTRUCTION = `You are a senior coaching supervisor quietly watching a coachee's progress for their coach. <data> holds the coachee's goal, coaching type, excerpts of assessment reports the coachee chose to share (assessmentReports, use them to ground your advice) and signals the app detected from their activity (counts and labels only).
 Write what the coach should know and do next. Plain business language, direct, no flattery, no therapy, no diagnosis, never invent facts that are not in <data>.
 Return JSON only: {"headline": "one sentence: what is going on (max 160 chars)", "focus": "the one thing to explore in the next conversation (max 200 chars)", "steps": ["2 to 4 concrete actions for the coach, each max 160 chars"], "themes": ["1 to 3 short development themes, 2-4 words each, e.g. 'delegating work'"]}`;
 
@@ -56,6 +57,7 @@ export async function reviewCoachee(deps: Deps, actor: Actor, coacheeId: string,
     goal: goal ? clean(goal.text) : null,
     coachingType: c.coachingType ?? null,
     signals: sigs.map((s) => ({ what: s.title, detail: s.why })),
+    assessmentReports: (await sharedReportTexts(db, cipher, c.id)).map((t) => clean(t.slice(0, 3500))),
   }, entities);
   const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "insight", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900, check: (t) => { parse(t); } }, { class: "structured_labels", payload });
   const d = parse(text);
