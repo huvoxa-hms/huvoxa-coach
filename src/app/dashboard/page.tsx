@@ -10,6 +10,7 @@ import { Bars, Ring, Segments } from "@/components/charts";
 import { journeyFor } from "@/lib/plan/service";
 import { coachees, commitments, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
 import { signalsForCoach } from "@/lib/watch/signals";
+import { feedbackForCoach } from "@/lib/feedback/service";
 import { loadExampleAction } from "@/app/actions/coachee";
 
 export const metadata = { title: "Today" };
@@ -27,6 +28,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const upcoming = (await db.select().from(sessions).where(and(eq(sessions.coachId, actor.userId), eq(sessions.status, "planned"), gte(sessions.scheduledAt, new Date()))).orderBy(asc(sessions.scheduledAt)).limit(5));
   const ai = await db.select().from(coachInsights).where(and(eq(coachInsights.coachId, actor.userId), isNull(coachInsights.dismissedAt)));
   const suggested = await db.select({ id: resourceAudience.id }).from(resourceAudience).innerJoin(resources, eq(resources.id, resourceAudience.resourceId)).where(and(eq(resources.coachId, actor.userId), eq(resourceAudience.state, "suggested")));
+  const fb = await feedbackForCoach(db, getCipher(), actor.userId).catch(() => null);
+  const unwritten = fb ? fb.batches.filter((b) => !b.writeup).length : 0;
   const todo = sig.filter((s) => s.tone !== "good");
   const wins = sig.filter((s) => s.tone === "good");
   const first = name?.split(" ")[0] ?? "";
@@ -75,6 +78,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </div>
           <form action={loadExampleAction}><button className="btn ghost">Load a filled-in example to explore</button></form>
         </div>
+      ) : null}
+
+      {unwritten ? (
+        <div className="panel"><h2>Anonymous feedback is ready</h2>
+          <p className="note">Enough coachees have rated their sessions for feedback to be released. Nothing in it can be traced to a person. Ask the AI to write up the comments as development feedback (1 credit).</p>
+          <Link className="btn" href="/feedback">Open Coachee feedback</Link></div>
       ) : null}
 
       {todo.length ? (

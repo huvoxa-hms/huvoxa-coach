@@ -1,6 +1,7 @@
-import { and, desc, eq, gte, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
+import { requestStatus } from "@/lib/phase2/data-request";
 import type { Db } from "@/lib/db";
-import { coachees, coacheeAccess, coacheeActivities, coacheeNotes, commitments, experimentCheckins, goalRatings, goals, questionnaireResponses, sessions } from "@/lib/db/schema";
+import { coachMessages, coacheeReports, coachees, coacheeAccess, coacheeActivities, coacheeNotes, commitments, experimentCheckins, goalRatings, goals, questionnaireResponses, sessions } from "@/lib/db/schema";
 
 /**
  * The watch: plain rules over what the coachee did and did not do. No AI is needed to notice that someone went quiet,
@@ -25,6 +26,10 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
   const live = cs.filter((c) => c.status !== "example");
   if (!live.length) return [];
   const ids = live.map((c) => c.id);
+  const [unread, sharedReports] = await Promise.all([
+    db.select().from(coachMessages).where(and(inArray(coachMessages.coacheeId, ids), eq(coachMessages.sender, "coachee"), isNull(coachMessages.readAt))),
+    db.select().from(coacheeReports).where(and(inArray(coacheeReports.coacheeId, ids), isNotNull(coacheeReports.sharedAt), gte(coacheeReports.sharedAt, new Date(now.getTime() - 14 * DAY)))),
+  ]);
   const [ss, rs, cms, cks, notes, acts, qs, gs, acc] = await Promise.all([
     db.select().from(sessions).where(inArray(sessions.coacheeId, ids)).orderBy(desc(sessions.createdAt)),
     db.select().from(goalRatings).where(inArray(goalRatings.coacheeId, ids)).orderBy(desc(goalRatings.createdAt)),
@@ -48,6 +53,16 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
     const myCms = cms.filter((x) => x.coacheeId === c.id);
     const myNotes = notes.filter((n) => n.coacheeId === c.id);
     const myAcc = acc.filter((a) => a.coacheeId === c.id);
+
+    // What the coachee did in their own app that needs an answer from the coach.
+    const dr = requestStatus(c);
+    if (dr) out.push({ ...base, code: "data-request", tone: "warn", title: dr === "in_progress" ? "Data deletion request (in progress)" : "Asked for their data to be deleted", why: "They used the request button in their app. They can see the status. Approving deletes everything and cannot be undone.", cta: "Review the request", href });
+    const un = unread.filter((m) => m.coacheeId === c.id).length;
+    if (un) out.push({ ...base, code: "unread", tone: "warn", title: `${un} unread message${un > 1 ? "s" : ""}`, why: "They wrote to you in the app. A quick reply keeps trust high between sessions.", cta: "Open the chat", href: `${href}?tab=connect&part=messages#messages` });
+    const rep = sharedReports.filter((r) => r.coacheeId === c.id);
+    if (rep.length) out.push({ ...base, code: "report-released", tone: "info", title: `${rep.length} assessment report${rep.length > 1 ? "s" : ""} released to you`, why: "They released their own report. Read it before the next session. The coaching tools now use it (names removed) when they advise.", cta: "Read the report", href: `${href}?tab=connect&part=start` });
+    const topics = notes.filter((n) => n.coacheeId === c.id && n.kind === "topic" && (!lastDone || n.createdAt > lastDone));
+    if (topics.length) out.push({ ...base, code: "topics", tone: "info", title: `${topics.length} topic${topics.length > 1 ? "s" : ""} for the next session`, why: "They added what they want to cover. Put it at the top of your session plan.", cta: "See the topics", href: `${href}?tab=connect&part=start` });
 
     if (!goal) out.push({ ...base, code: "no-goal", tone: "info", title: "No goal set yet", why: "Everything else in the app (progress, advice, resources) works off a goal.", cta: "Set a goal", href: `${href}?tab=plan` });
     if (!mySessions.length) out.push({ ...base, code: "no-session", tone: "info", title: "No session yet", why: "A first session turns the setup into a coaching relationship.", cta: "Plan the first session", href: `${href}?tab=sessions` });
