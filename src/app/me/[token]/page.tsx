@@ -200,6 +200,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "learn" ? (
         <>
+      <div className="ca-stats" style={{ gridColumn: "1 / -1" }}>
+        <div className="ca-stat"><span>{res.length}</span><small>picked for you</small></div>
+        <div className="ca-stat"><span>{tips.length}</span><small>tips from {h.coachName.split(" ")[0]}</small></div>
+        <div className="ca-stat"><span>{h.feedback.length}</span><small>session recaps</small></div>
+        <div className="ca-stat"><span>{myActivities.filter((a) => a.status !== "done").length}</span><small>activities to do</small></div>
+      </div>
       <div className="panel"><h2>Picked for you</h2>
         <p className="note">Your coach chose these, or approved them, because they connect to your goal. Even ten minutes with one of them, then one thing you try this week, beats a long reading list.</p>
         {res.length === 0 ? <p style={{ margin: 0 }}>Nothing here yet. When your coach shares a talk, article or video, it appears here.</p> : (
@@ -242,6 +248,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "practice" ? (
         <>
+      <div className="ca-stats" style={{ gridColumn: "1 / -1" }}>
+        <div className="ca-stat"><span>{standing?.enabled && standing.consented ? standing.remaining : "–"}</span><small>studio practices left</small></div>
+        <div className="ca-stat"><span>{h.experiments.length}</span><small>experiments</small></div>
+        <div className="ca-stat"><span>{reflections.length}</span><small>reflections</small></div>
+        <div className="ca-stat"><span>{topics.length}</span><small>topics for next session</small></div>
+      </div>
       {standing?.enabled ? (
         <div className="panel"><span className="eyebrow">Practice</span><h2 style={{ margin: "4px 0" }}>Practise a conversation</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>{standing.consented ? `${standing.remaining} of ${standing.weekly} practices left this week.` : "Rehearse hard conversations out loud, any time."}</p>
