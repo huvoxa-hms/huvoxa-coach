@@ -252,6 +252,20 @@ export const goals = pgTable("goals", {
   createdAt: createdAt(),
 });
 
+/** What a coachee commits to after reading a result. The free text may name people, so it is stored encrypted. */
+export const walkthroughPlans = pgTable("walkthrough_plans", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  assessmentId: text("assessment_id").notNull(),
+  scale: text("scale").notNull(),
+  scoreFrom: integer("score_from").notNull(),
+  aim: integer("aim").notNull(),
+  checkIn: text("check_in"),
+  planEnc: text("plan_enc").notNull(),
+  status: text("status").notNull().default("active"),
+  createdAt: createdAt(),
+});
+
 export const assessmentResults = pgTable("assessment_results", {
   id: id(),
   coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),

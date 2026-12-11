@@ -120,15 +120,15 @@ export default function CombinationExplainer({ pool, start }: { pool: PoolItem[]
               <div className="cx-expert" key={c.id}>
                 <h3>{c.title}</h3>
                 <p>{c.tells}</p>
-                <details><summary>How it plays out and how to coach it</summary><p>{c.plays}</p><p><b>Coach:</b> {c.coach}</p></details>
-                <p className="ask">{c.ask}</p>
+                <details className="coach-only"><summary>How it plays out and how to coach it</summary><p>{c.plays}</p><p><b>Coach:</b> {c.coach}</p></details>
+                <p className="ask coach-only">{c.ask}</p>
               </div>
             ))}
-            <div className="cx-coach">
+            <div className="cx-coach coach-only">
               <div><b>Coach it</b><p>{res.coach}</p></div>
               <div><b>Ask</b><p>{res.ask}</p></div>
             </div>
-            <details className="cx-detail"><summary>What each one looks like</summary>
+            <details className="cx-detail coach-only"><summary>What each one looks like</summary>
               <ul>{res.items.map((i) => <li key={i.key}><b>{i.scale}</b> ({i.assessment}): {i.short || "In the middle."}</li>)}</ul>
               {res.links.map((l) => <p key={l.a + l.b} className="rx-note">{byKey.get(l.a)?.scale} + {byKey.get(l.b)?.scale}: {l.why}</p>)}
             </details>

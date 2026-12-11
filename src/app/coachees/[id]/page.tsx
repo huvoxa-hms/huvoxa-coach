@@ -7,6 +7,8 @@ import { ZONES } from "@/lib/schedule/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
 import { removeContactAction, saveContactAction, sendCoachMessageAction } from "@/app/actions/messages";
 import Link from "next/link";
+import ResultsSummary from "@/components/ResultsSummary";
+import { listPlans, loadWalkthrough } from "@/lib/walkthrough/service";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
@@ -62,6 +64,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sponsorRows = await sponsorStatus(db, actor, id);
   const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
+  const wt = await loadWalkthrough(db, actor, id);
+  const plans = await listPlans({ db, cipher: getCipher() }, actor, id);
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
@@ -279,7 +283,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "insights" ? (
         <>
           <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
-      <div className="panel"><h2>Results walkthrough</h2><p className="note">Read all of this coachee&apos;s results together with their job level, goal and questionnaire answers: what stands out, what the combinations say, how to coach it.</p><Link className="btn" href={`/coachees/${id}/walkthrough`}>Open the walkthrough</Link></div>
+      <ResultsSummary coacheeId={id} scores={wt.scores} gaps={wt.gaps} plans={plans} />
       <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
       {results.length ? (
         <div className="panel" id="share-results"><h2>Show results to the coachee</h2>

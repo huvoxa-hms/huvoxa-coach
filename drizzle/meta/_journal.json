@@ -232,6 +232,13 @@
       "when": 1796997784503,
       "tag": "0032_known_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797002889702,
+      "tag": "0033_freezing_greymalkin",
+      "breakpoints": true
     }
   ]
 }

@@ -12,7 +12,7 @@ import { wholePicture, type Gap } from "@/lib/assessments/whole";
 import { JOB_LEVELS, getJobLevel } from "@/lib/model/job-levels";
 import CombinationExplainer, { type PoolItem } from "@/components/CombinationExplainer";
 import { itemFor, keyOf } from "@/lib/assessments/explainer";
-import { explainAction, saveDetailedAction } from "@/app/actions/walkthrough";
+import { explainAction, saveDetailedAction, savePlanAction } from "@/app/actions/walkthrough";
 import type { ExplainedT } from "@/lib/walkthrough/service";
 import { COACHING_MODELS, getModel } from "@/lib/model/coaching-models";
 import { getAssessment } from "@/lib/assessments/registry";
@@ -96,7 +96,7 @@ function sampleScores(a: string): Record<string, number> {
 
 const MOVE_LABEL = { stable: "Will not move", slow: "Moves slowly", trainable: "Can be trained" } as const;
 
-export default function ReportStory({ assessments, coachee }: { assessments: { id: string; name: string }[]; coachee?: CoacheeView }) {
+export default function ReportStory({ assessments, coachee, startPresent = false }: { assessments: { id: string; name: string }[]; coachee?: CoacheeView; startPresent?: boolean }) {
   const router = useRouter();
   const [a, setA] = useState(assessments[0]!.id);
   const [m, setM] = useState("grow");
@@ -104,6 +104,8 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
   const [scores, setScores] = useState<Record<string, number>>(() => initial(assessments[0]!.id));
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [pressure, setPressure] = useState(false);
+  const [present, setPresent] = useState(startPresent);
+  const [planSaved, setPlanSaved] = useState<string | null>(null);
   const [exampleLevel, setExampleLevel] = useState("manager");
   const [ai, setAi] = useState<Record<string, ExplainedT | { error: string } | "loading">>({});
   const [saving, startSave] = useTransition();
@@ -116,6 +118,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
   const [plan, setPlan] = useState({ moment: "", instead: "", will: "", see: "", say: "", who: "", ask: "", hard: "", then: "", check: "" });
   const [copied, setCopied] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!present) return; const k = (e: KeyboardEvent) => { if (e.key === "Escape") setPresent(false); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [present]);
 
   const plugin = getAssessment(a)!;
   const tree = treeFor(a);
@@ -192,6 +195,13 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
     });
   };
 
+  const savePlan = () => {
+    if (!coachee || !story) return;
+    startSave(async () => {
+      const r = await savePlanAction(coachee.id, { assessmentId: a, scale: story.scale, scoreFrom: story.score, aim: story.target, checkIn: plan.check, plan: { moment: plan.moment, instead: plan.instead || first(story.looks), will: plan.will || (story.exercises[Math.min(pick, story.exercises.length - 1)]?.title ?? ""), see: plan.see, say: plan.say, who: plan.who, ask: plan.ask, hard: plan.hard, then: plan.then } });
+      setPlanSaved(r.ok ? "Saved. It now shows on the coachee's page." : r.error ?? "Could not save.");
+    });
+  };
   const moments = level?.moments ?? [];
   const chosen = story ? story.exercises[Math.min(pick, story.exercises.length - 1)]! : null;
   const planText = story ? [
@@ -268,8 +278,9 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
   );
 
   return (
-    <div className="rx" ref={top}>
-      <div className="rx-top panel">
+    <div className={`rx ${present ? "present" : ""}`} ref={top}>
+      {present ? <button type="button" className="rx-exit" onClick={() => setPresent(false)}>Exit presenting</button> : <button type="button" className="rx-presentbtn" onClick={() => setPresent(true)}>Present to coachee</button>}
+      <div className="rx-top panel coach-only">
         <label>Assessment<br /><select value={a} onChange={(e) => switchAssessment(e.target.value)}>{assessments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
         <div>
           <span className="rx-lab">Coaching model</span>
@@ -335,13 +346,13 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
               ))}
               <div className="rx-axis2"><span>Lower</span><span>Middle</span><span>Upper</span></div>
             </div>
-            <div className="rx-actions">
+            <div className="rx-actions coach-only">
               <button type="button" className="rx-link" onClick={() => setEnter((v) => !v)}>{enter ? "Done entering" : "Enter or change results"}</button>
               {enter && coachee ? <button type="button" className="btn" disabled={saving} onClick={saveScores}>{saving ? "Saving…" : "Save these scores"}</button> : null}
               {saved ? <span className="rx-note">{saved}</span> : null}
             </div>
           </div>
-          <aside className="panel rx-side">
+          <aside className="panel rx-side coach-only">
             <h3>Start here</h3>
             <ol className="rx-icons">
               <li><i>1</i>Ask what they notice first.</li>
@@ -386,8 +397,8 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                     <div className="rx-pair2"><span>{c.a[1]} <em>{c.a[2]}</em></span><i>+</i><span>{c.b[1]} <em>{c.b[2]}</em></span></div>
                     <h3>{c.title}</h3>
                     <p>{first(c.tells)}</p>
-                    <details><summary>How it plays out · how to coach it</summary><p>{c.plays}</p><p><b>Coach:</b> {c.coach}</p></details>
-                    <p className="ask">“{c.ask}”</p>
+                    <details className="coach-only"><summary>How it plays out · how to coach it</summary><p>{c.plays}</p><p><b>Coach:</b> {c.coach}</p></details>
+                    <p className="ask coach-only">“{c.ask}”</p>
                   </div>
                 ))}
               </div>
@@ -396,7 +407,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
           ) : <div className="panel"><button type="button" className="btn" onClick={() => go(2)}>Combine any scales →</button></div>}
 
           {coachee ? (
-            <div className="panel">
+            <div className="panel coach-only">
               <h2>All the data, side by side</h2>
               <p className="rx-note">Assessments and the pre-coaching questionnaire, by theme. Where they agree it is a finding. Where they disagree, ask.</p>
               <div className="rx-wholegrid">
@@ -459,7 +470,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                 </details>
               ) : <p className="rx-note">Set the job level to see where this shows up in their week.</p>}
 
-              <div className="rx-ai">
+              <div className="rx-ai coach-only">
                 <h3>Explain this to me</h3>
                 {!coachee ? <p className="rx-note">On a coachee&apos;s walkthrough, AI explains this result using their job level, goal, questionnaire and other assessments. 1 credit.</p>
                   : aiState && aiState !== "loading" && !("error" in aiState) ? (
@@ -507,14 +518,14 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
             <h2>If {story.scale} {story.curve === "preference" ? "is used on purpose" : story.direction === "down" ? "eases back" : story.direction === "up" ? "grows" : "stays as it is"}, work life changes like this</h2>
             {impactStrip}
           </div>
-          <div className="panel">
+          <div className="panel coach-only">
             <h2>How to coach it <Tip text={story.moveNote}><span className={`rx-movechip ${story.move}`}>{MOVE_LABEL[story.move]}</span></Tip></h2>
             <ol className="rx-flow">
               {story.guide.map((g, i) => <li key={g.step}><i>{i + 1}</i><b>{g.step}</b><p>{first(g.text)}</p></li>)}
             </ol>
           </div>
           <div className="rx-grid">
-            <div className="panel rx-main">
+            <div className="panel rx-main coach-only">
               <h2>Running the conversation</h2>
               <p className="rx-sub">About {story.flow.reduce((n, f) => n + f.minutes, 0)} minutes, in {model.name === "Huvoxa four layers" ? "the four layers" : `${model.name} order`}. For each step: ask, listen, leave with.</p>
               <ol className="rx-script">
@@ -581,6 +592,8 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
                 <p className="rx-note">At the check-in: What did you do? What happened? What did others notice? Keep, change or drop?</p>
               </div>
               <button type="button" className="btn ghost" onClick={async () => { try { await navigator.clipboard.writeText(planText); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { /* clipboard blocked */ } }}>{copied ? "Copied" : "Copy the plan"}</button>
+              {coachee ? <button type="button" className="btn" disabled={saving} onClick={savePlan}>{saving ? "Saving…" : "Save this commitment"}</button> : null}
+              {planSaved ? <p className="rx-note">{planSaved}</p> : null}
             </div>
             <aside className="panel rx-side">
               <h3>Remember</h3>

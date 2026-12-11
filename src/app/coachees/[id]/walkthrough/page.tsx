@@ -13,8 +13,9 @@ import { loadWalkthrough } from "@/lib/walkthrough/service";
 export const metadata = { title: "Results walkthrough" };
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ present?: string }> }) {
   const { id } = await params;
+  const { present } = await searchParams;
   const { name, actor } = await requireCoach();
   const db = getDb();
   let w;
@@ -28,6 +29,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       <h1>Results walkthrough</h1>
       <p className="lead">All of this coachee&apos;s results, read together with their job level, goal and pre-coaching answers. {have.length ? "" : "No assessment results yet. Choose an assessment and enter the scores on step 1, or import them on the Insights tab."}</p>
       <ReportStory
+        startPresent={present === "1"}
         assessments={list}
         coachee={{ id, role: w.role, scores: have.length ? w.scores : {}, gaps: w.gaps, goal: w.goal, credits: profile?.mode === "managed" ? profile.credits : null }}
       />

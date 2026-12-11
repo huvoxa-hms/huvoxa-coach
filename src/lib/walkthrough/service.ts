@@ -109,3 +109,33 @@ export async function explainScale(deps: Deps, actor: Actor, coacheeId: string, 
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
   return Explained.parse(JSON.parse(text.slice(a, b + 1)));
 }
+
+// ---- Commitments made in the walkthrough ----
+import { walkthroughPlans } from "@/lib/db/schema";
+
+export type PlanFields = { moment: string; instead: string; will: string; see: string; say: string; who: string; ask: string; hard: string; then: string };
+
+export async function savePlan(deps: { db: Db; cipher: Cipher }, actor: Actor, coacheeId: string, input: { assessmentId: string; scale: string; scoreFrom: number; aim: number; checkIn: string; plan: PlanFields }) {
+  const c = await requireOwnCoachee(deps.db, actor, coacheeId);
+  const [row] = await deps.db.insert(walkthroughPlans).values({
+    coacheeId: c.id, assessmentId: input.assessmentId, scale: input.scale, scoreFrom: Math.round(input.scoreFrom), aim: Math.round(input.aim),
+    checkIn: input.checkIn || null, planEnc: deps.cipher.encrypt(JSON.stringify(input.plan)),
+  }).returning();
+  await audit(deps.db, { actorId: actor.userId, action: "walkthrough.plan_saved", entity: "walkthrough_plan", entityId: row!.id, coacheeId: c.id });
+  return row!;
+}
+
+export async function listPlans(deps: { db: Db; cipher: Cipher }, actor: Actor, coacheeId: string) {
+  const c = await requireOwnCoachee(deps.db, actor, coacheeId);
+  const rows = await deps.db.select().from(walkthroughPlans).where(and(eq(walkthroughPlans.coacheeId, c.id), eq(walkthroughPlans.status, "active"))).orderBy(desc(walkthroughPlans.createdAt));
+  return rows.map((r) => {
+    let plan: PlanFields | null = null;
+    try { plan = JSON.parse(deps.cipher.decrypt(r.planEnc)) as PlanFields; } catch { /* unreadable: show without text */ }
+    return { id: r.id, assessmentId: r.assessmentId, scale: r.scale, scoreFrom: r.scoreFrom, aim: r.aim, checkIn: r.checkIn, createdAt: r.createdAt, plan };
+  });
+}
+
+export async function closePlan(db: Db, actor: Actor, coacheeId: string, planId: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  await db.update(walkthroughPlans).set({ status: "done" }).where(and(eq(walkthroughPlans.id, planId), eq(walkthroughPlans.coacheeId, c.id)));
+}

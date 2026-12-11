@@ -20,3 +20,17 @@ export async function saveDetailedAction(coacheeId: string, assessmentId: string
   revalidatePath(`/coachees/${coacheeId}/walkthrough`);
   return { ok: true };
 }
+
+import { closePlan, savePlan, type PlanFields } from "@/lib/walkthrough/service";
+
+export async function savePlanAction(coacheeId: string, input: { assessmentId: string; scale: string; scoreFrom: number; aim: number; checkIn: string; plan: PlanFields }): Promise<{ ok: boolean; error?: string }> {
+  const { actor } = await requireCoach();
+  try { await savePlan({ db: db(), cipher: getCipher() }, actor, coacheeId, input); } catch (e) { return { ok: false, error: e instanceof Error ? e.message : "Something went wrong" }; }
+  revalidatePath(`/coachees/${coacheeId}`);
+  return { ok: true };
+}
+export async function closePlanAction(coacheeId: string, planId: string) {
+  const { actor } = await requireCoach();
+  await closePlan(db(), actor, coacheeId, planId);
+  revalidatePath(`/coachees/${coacheeId}`);
+}
