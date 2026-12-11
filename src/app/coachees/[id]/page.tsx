@@ -93,10 +93,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     rounds: (await listRounds(db, getCipher(), actor, id)).length,
   };
   const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
-  const PARTS = [["start", "1 · Consent & app", "Start here. The coachee gives consent, then gets their own private page on their phone."], ["practice", "2 · Practice", "Optional. Let the coachee rehearse hard conversations out loud with a made-up AI person."], ["messages", "3 · Messages", "Short messages with the coachee, and reminder emails."], ["sponsor", "4 · Sponsor report", "Optional. A progress report for the person paying for the coaching, approved by the coachee."]] as const;
+  const PARTS = [["start", "1 · Consent & app", "Consent first, then their own page on their phone."], ["practice", "2 · Practice", "Rehearse hard conversations out loud."], ["messages", "3 · Messages", "Short messages and reminder emails."], ["sponsor", "4 · Sponsor report", "A progress report for whoever pays."]] as const;
+  const CN_ICON: Record<string, string> = { start: "✓", practice: "◉", messages: "✉", sponsor: "▤" };
   const part = PARTS.some(([k]) => k === partParam) ? partParam! : rehearsal ? "practice" : sponsor ? "sponsor" : "start";
   const creditBalance = (await db.select({ b: coachProfiles.creditsBalance }).from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1))[0]?.b ?? 0;
   const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["record", "Record"], ["resources", "Resources"], ["connect", "Connect"], ["setup", "Setup"]] as const;
+  const TAB_ICON: Record<string, string> = { overview: "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z", plan: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", sessions: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", insights: "M4 20V10M10 20V4M16 20v-7M22 20H2", progress: "M3 17l6-6 4 4 8-9M15 6h6v6", record: "M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0", resources: "M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20", connect: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1", setup: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" };
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "overview";
   const mySignals = (await signalsForCoach(db, actor.userId)).filter((x) => x.coacheeId === id);
   const insight = await latestInsight(db, id);
@@ -116,8 +118,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const self = `/coachees/${id}`;
   return (
     <Shell name={name}>
-      <div className="pagehead"><span className="eyebrow">Coachee</span>
-            <div className="row" style={{ gap: 14 }}><Avatar photo={photoOf(getCipher(), c)} label={c.label} size={56} /><h1>{c.label}</h1></div></div>
+      <div className="ch-hero">
+        <Link href="/coachees" className="ch-back" aria-label="All coachees">← Coachees</Link>
+        <div className="ch-top">
+          <Avatar photo={photoOf(getCipher(), c)} label={c.label} size={64} />
+          <div style={{ minWidth: 0 }}>
+            <h1>{c.label}</h1>
+            <div className="ch-chips">
+              {c.status === "example" ? <span className="pill">Example</span> : null}
+              {c.jobTitle ? <span className="pill">{c.jobTitle}</span> : null}
+              {c.jobLevel ? <span className="pill">{JOB_LEVELS.find((l) => l.id === c.jobLevel)?.name ?? c.jobLevel}</span> : null}
+              {mySignals.some((x) => x.tone === "warn") ? <span className="pill warn">{mySignals.filter((x) => x.tone === "warn").length} to look at</span> : null}
+            </div>
+          </div>
+        </div>
+        <div className="ch-dots" aria-label="Coaching journey">
+          {journey.map((j, i) => <Link key={j.k} href={`${self}?tab=${j.tab}`} className={`ch-dot ${j.done ? "done" : i === nowIdx ? "now" : ""}`}><i>{j.done ? "✓" : i + 1}</i><span>{j.k}</span></Link>)}
+        </div>
+        {next ? <Link className="ch-next" href={`${self}?tab=${next.tab}`}><span><b>Next: {next.k}</b>{next.hint}</span><i aria-hidden="true">→</i></Link>
+          : <div className="ch-next done"><span><b>Every step is under way</b>Keep the rhythm: sessions, experiments, check-ins.</span><i aria-hidden="true">✓</i></div>}
+      </div>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {requestStatus(c) ? (
         <div className="alert" role="alert" style={{ marginTop: 12 }}>
@@ -130,28 +150,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
       {c.supervisorShareDeclinedAt ? <p className="note">This coachee has said no to supervision sharing.</p> : null}
       <nav className="tabs" aria-label="Coachee sections">
-        {TABS.map(([k, t]) => <Link key={k} href={`${self}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}{k === "overview" && mySignals.some((x) => x.tone === "warn") ? <span className="dot">{mySignals.filter((x) => x.tone === "warn").length}</span> : null}{k === "resources" && resAud.some((a) => a.state === "suggested") ? <span className="dot">{resAud.filter((a) => a.state === "suggested").length}</span> : null}</Link>)}
+        {TABS.map(([k, t]) => <Link key={k} href={`${self}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAB_ICON[k]} /></svg><span>{t}</span>{k === "overview" && mySignals.some((x) => x.tone === "warn") ? <span className="dot">{mySignals.filter((x) => x.tone === "warn").length}</span> : null}{k === "resources" && resAud.some((a) => a.state === "suggested") ? <span className="dot">{resAud.filter((a) => a.state === "suggested").length}</span> : null}</Link>)}
       </nav>
 
       {tab === "overview" ? (
         <>
-          <div className="panel">
-            <h2>Letters to the coachee</h2>
-            <p className="note">A personal welcome when you start, and a closing letter when you finish. The coachee sees them in their app, written out by hand, once you release them.</p>
-            {(["welcome", "closing"] as const).map((k) => (
-              <form key={k} action={saveLetterAction.bind(null, id, k)} style={{ marginBottom: 14 }}>
-                <label className="f">{k === "welcome" ? "Welcome letter" : "Closing letter"} {letters[k].released ? <span className="pill ok">Released</span> : letters[k].text ? <span className="pill">Draft</span> : null}
-                  <textarea name="text" rows={5} defaultValue={letters[k].text} placeholder={k === "welcome" ? "Dear ..., I am looking forward to working with you..." : "Dear ..., as we close, here is what I saw in you..."} /></label>
-                <div className="row" style={{ marginTop: 6 }}><button className="btn ghost" name="do" value="save">Save draft</button><button className="btn" name="do" value="release">{letters[k].released ? "Update letter" : "Release to coachee"}</button></div>
-              </form>
-            ))}
-          </div>
-          <div className="panel">
-            <h2>The coaching journey</h2>
-            <p className="note">Where this engagement is, and the next step that moves it forward.</p>
-            <div className="steps">{journey.map((j, i) => <div key={j.k} className={`step ${j.done ? "done" : i === nowIdx ? "now" : ""}`}><i>{j.done ? "✓" : i + 1}</i>{j.k}</div>)}</div>
-            {next ? <div className="insight" style={{ marginTop: 16 }}><div className="ico">→</div><div style={{ flex: 1 }}><b>Next: {next.k}</b><div className="why">{next.hint}</div></div><Link className="btn" href={`${self}?tab=${next.tab}`}>Go</Link></div>
-              : <div className="insight good" style={{ marginTop: 16 }}><div className="ico">✓</div><div><b>Every step is under way.</b><div className="why">Keep the rhythm: sessions, experiments, check-ins. Watch the insights below.</div></div></div>}
+          <div className="ov-tiles">
+            <div className="ov-t"><b>{sess.filter((x) => x.status !== "planned").length}</b><span>sessions held</span></div>
+            <div className="ov-t"><b>{progress.commitments.kept}<small>/{progress.commitments.kept + progress.commitments.notKept + progress.commitments.open}</small></b><span>experiments kept</span></div>
+            <div className="ov-t"><b>{progress.ratings.length ? progress.ratings[progress.ratings.length - 1]!.rating : "–"}<small>/10</small></b><span>confidence in the goal</span></div>
+            <div className="ov-t"><b>{journey.filter((x) => x.done).length}<small>/{journey.length}</small></b><span>journey steps done</span></div>
           </div>
           <div className="panel">
             <div className="row" style={{ justifyContent: "space-between" }}><h2>What the app noticed</h2>
@@ -162,36 +170,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <ul className="clean" style={{ marginTop: 8 }}>{insight.content.steps.map((x, i) => <li key={i}>{x}</li>)}</ul></div>
                 <form action={dismissInsightAction.bind(null, insight.id)}><input type="hidden" name="back" value={`${self}?tab=overview`} /><button className="btn ghost" aria-label="Dismiss">×</button></form></div>
             ) : null}
-            {mySignals.length === 0 ? <p className="note">Nothing unusual. As {c.label} uses the app, changes in confidence, follow-through and activity show up here.</p> : mySignals.map((x) => (
+            {mySignals.length === 0 ? <p className="note">All quiet. Changes in confidence, follow-through and activity show up here.</p> : mySignals.map((x) => (
               <div key={x.code} className={`insight ${x.tone}`}><div className="ico">{x.tone === "warn" ? "!" : x.tone === "good" ? "✓" : "i"}</div><div style={{ flex: 1 }}><b>{x.title}</b><div className="why">{x.why}</div></div><Link className="btn ghost" href={x.href}>{x.cta}</Link></div>
             ))}
           </div>
           {progress.ratings.length > 1 ? <div className="panel"><h3>Confidence in the goal</h3><Lines labels={progress.ratings.map((r) => r.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }))} series={[{ name: "Confidence", values: progress.ratings.map((r) => r.rating) }]} max={10} /></div> : null}
-          <div className="grid">
-            <div className="panel" style={{ display: "grid", placeItems: "center", margin: 0 }}><Ring value={journey2.steps.filter((x) => x.done).length} total={journey2.steps.length} label="steps of the journey done" /></div>
-            <div className="card stat"><b>{sess.filter((x) => x.status !== "planned").length}</b><span>sessions held</span></div>
-            <div className="card stat"><b>{progress.commitments.kept}/{progress.commitments.kept + progress.commitments.notKept + progress.commitments.open}</b><span>experiments kept</span></div>
-            <div className="card stat"><b>{progress.ratings.length ? progress.ratings[progress.ratings.length - 1]!.rating : "–"}</b><span>latest confidence in the goal</span></div>
-          </div>
+          <details className="panel ch-acc">
+            <summary><b>Letters to the coachee</b><small>Welcome and closing, in their app</small></summary>
+            {(["welcome", "closing"] as const).map((k) => (
+              <form key={k} action={saveLetterAction.bind(null, id, k)} style={{ marginBottom: 14 }}>
+                <label className="f">{k === "welcome" ? "Welcome letter" : "Closing letter"} {letters[k].released ? <span className="pill ok">Released</span> : letters[k].text ? <span className="pill">Draft</span> : null}
+                  <textarea name="text" rows={5} defaultValue={letters[k].text} placeholder={k === "welcome" ? "Dear ..., I am looking forward to working with you..." : "Dear ..., as we close, here is what I saw in you..."} /></label>
+                <div className="row" style={{ marginTop: 6 }}><button className="btn ghost" name="do" value="save">Save draft</button><button className="btn" name="do" value="release">{letters[k].released ? "Update letter" : "Release to coachee"}</button></div>
+              </form>
+            ))}
+          </details>
         </>
       ) : null}
 
       {tab === "plan" ? (
         <>
-          <div className="panel">
-            <span className="eyebrow">Where you are</span>
-            <div className="steps">{journey2.steps.map((st, i) => <Link key={st.k} href={`${self}?tab=${st.tab}`} style={{ textDecoration: "none", color: "inherit", flex: 1 }} className={`step ${st.done ? "done" : i === journey2.steps.findIndex((x) => !x.done) ? "now" : ""}`}><i>{st.done ? "✓" : i + 1}</i>{st.k}</Link>)}</div>
-            <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{journey2.steps.find((x) => !x.done)?.hint ?? "Every step is under way."} This updates by itself.</p>
-          </div>
-
           {c.planDraft && planDraft ? (
             <div className="panel" style={{ borderTop: "3px solid var(--aqua)" }}>
               <span className="eyebrow">Suggested plan · from your coachee&apos;s answers</span>
               <h2>{planDraft.goal}</h2>
-              <div className="grid" style={{ margin: "12px 0" }}>
-                <div className="card"><span className="eyebrow">You would see</span>{planDraft.behaviour || "–"}</div>
-                <div className="card"><span className="eyebrow">Others would say</span>{planDraft.perception || "–"}</div>
-                <div className="card"><span className="eyebrow">Business impact</span>{planDraft.impact || "–"}</div>
+              <div className="pl-grid">
+                <div className="pl-t see"><i>◉</i><span className="eyebrow">You would see</span>{planDraft.behaviour || "–"}</div>
+                <div className="pl-t say"><i>❝</i><span className="eyebrow">Others would say</span>{planDraft.perception || "–"}</div>
+                <div className="pl-t imp"><i>↗</i><span className="eyebrow">Business impact</span>{planDraft.impact || "–"}</div>
               </div>
               <p><span className="pill">{getType(planDraft.type)?.name ?? "Type: keep as is"}</span> <span className="pill">{models.find((m) => m.id === planDraft.model)?.name ?? "Model: keep as is"}</span></p>
               <h3 style={{ marginTop: 14 }}>Why this plan</h3><ul className="clean">{planDraft.why.map((w) => <li key={w}>{w}</li>)}</ul>
@@ -201,16 +207,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <form action={buildPlanAction.bind(null, id)}><button className="btn ghost">Build again</button></form>
                 <form action={discardPlanAction.bind(null, id)}><button className="btn ghost">Discard</button></form>
               </div>
-              <p className="note">Nothing changes until you press Use this plan. You can adjust everything afterwards.</p>
+              <p className="note">Nothing changes until you press Use this plan.</p>
             </div>
           ) : goal ? (
             <div className="panel">
               <span className="eyebrow">Your plan</span>
               <h2>{goal.text}</h2>
-              <div className="grid" style={{ margin: "12px 0" }}>
-                <div className="card"><span className="eyebrow">You would see</span>{goal.evidenceBehaviour || "–"}</div>
-                <div className="card"><span className="eyebrow">Others would say</span>{goal.evidencePerception || "–"}</div>
-                <div className="card"><span className="eyebrow">Business impact</span>{goal.evidenceImpact || "–"}</div>
+              <div className="pl-grid">
+                <div className="pl-t see"><i>◉</i><span className="eyebrow">You would see</span>{goal.evidenceBehaviour || "–"}</div>
+                <div className="pl-t say"><i>❝</i><span className="eyebrow">Others would say</span>{goal.evidencePerception || "–"}</div>
+                <div className="pl-t imp"><i>↗</i><span className="eyebrow">Business impact</span>{goal.evidenceImpact || "–"}</div>
               </div>
               <p><span className="pill">{getType(c.coachingType)?.name ?? "Type not set"}</span> <span className="pill">{(models.find((m) => m.id === c.coachingModel) ?? models[0]!).name}</span></p>
               {getType(c.coachingType) ? <p className="note">{getType(c.coachingType)!.summary} <Link href="/guide">See the guide</Link>.</p> : null}
@@ -220,16 +226,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <div className="panel">
               <span className="eyebrow">Your plan</span>
               <h2>Let the app draft the plan</h2>
-              <p className="lead">It reads your coachee&apos;s needs analysis, any assessments you added and the first session, then proposes the goal, what success looks like, the type of coaching and the model. You accept or adjust it.</p>
+              <p className="lead">It reads the needs analysis, assessments and first session, then proposes the goal, what success looks like and the model. You accept or adjust.</p>
               {!journey2.needs ? (
-                <div className="insight"><div className="ico">→</div><div style={{ flex: 1 }}><b>Start with the needs analysis</b><div className="why">It takes your coachee about 12 minutes and gives the plan something real to work from.</div></div><Link className="btn" href={`${self}?tab=insights`}>Send it</Link></div>
+                <div className="insight"><div className="ico">→</div><div style={{ flex: 1 }}><b>Start with the needs analysis</b><div className="why">About 12 minutes for your coachee. Gives the plan something real to work from.</div></div><Link className="btn" href={`${self}?tab=insights`}>Send it</Link></div>
               ) : null}
               <form action={buildPlanAction.bind(null, id)} style={{ marginTop: 12 }}><button className="btn">{journey2.needs ? "Draft my plan" : "Draft from what I have so far"}</button></form>
             </div>
           )}
 
-          <details className="panel">
-            <summary style={{ cursor: "pointer", fontWeight: 600 }}>Adjust by hand</summary>
+          <details className="panel ch-acc">
+            <summary><b>Adjust by hand</b><small>Goal, type and model</small></summary>
             <form action={saveGoal.bind(null, id)} style={{ marginTop: 12 }}>
               <label className="f" htmlFor="text">Goal</label><textarea id="text" name="text" defaultValue={goal?.text ?? ""} required />
               <label className="f" htmlFor="behaviour">Behaviour: what would be seen</label><input id="behaviour" name="behaviour" type="text" defaultValue={goal?.evidenceBehaviour ?? ""} />
@@ -257,15 +263,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <h2>Sessions</h2>
           <form action={createSessionAction.bind(null, id)}><button className="btn">New session</button></form>
         </div>
-        <table className="t"><thead><tr><th>#</th><th>When</th><th>Status</th><th></th><th>Billable</th></tr></thead><tbody>
-          {sess.length === 0 ? <tr><td colSpan={5}>No sessions yet.</td></tr> : sess.map((s) => (
-            <tr key={s.id}><td>{s.number}</td><td>{s.scheduledAt ? s.scheduledAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.timezone }) : <span className="note">Not booked</span>}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link>{s.scheduledAt ? <> · <a href={`/sessions/${s.id}/ics`}>Calendar file</a></> : null}</td><td>{s.invoiceId ? <span className="pill">Invoiced</span> : <form action={setBillableAction.bind(null, id, s.id)} className="row" style={{ gap: 6 }}><input type="checkbox" name="billable" defaultChecked={s.billable} aria-label="Billable" /><input name="amount" type="number" min="0" step="0.01" placeholder="Price" defaultValue={s.amountCents != null ? s.amountCents / 100 : ""} style={{ width: 90 }} /><button className="btn ghost">Save</button></form>}</td></tr>
-          ))}
-        </tbody></table>
+        {sess.length === 0 ? <div className="empty"><i>◷</i><b>No sessions yet</b><span>Book the first one below, or start a session now.</span></div> : (
+          <div className="sc-list">{sess.map((s) => (
+            <div key={s.id} className={`sc ${s.status}`}>
+              <div className="sc-n">{s.number}</div>
+              <div className="sc-b">
+                <b>{s.scheduledAt ? s.scheduledAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.timezone }) : "Not booked"}</b>
+                <span className="pill">{s.status.replace("_", " ")}</span>
+                {s.invoiceId ? <span className="pill">Invoiced</span> : null}
+              </div>
+              <div className="sc-a"><Link className="btn ghost" href={`/sessions/${s.id}`}>Open</Link>{s.scheduledAt ? <a className="btn ghost" href={`/sessions/${s.id}/ics`}>Calendar</a> : null}</div>
+              {s.invoiceId ? null : <details className="sc-bill"><summary>Billing</summary><form action={setBillableAction.bind(null, id, s.id)} className="row" style={{ gap: 6 }}><label className="row" style={{ gap: 6 }}><input type="checkbox" name="billable" defaultChecked={s.billable} /> Billable</label><input name="amount" type="number" min="0" step="0.01" placeholder="Price" defaultValue={s.amountCents != null ? s.amountCents / 100 : ""} style={{ width: 100 }} /><button className="btn ghost">Save</button></form></details>}
+            </div>))}
+          </div>)}
       </div>
-      <div className="panel">
-        <h2>Book a session</h2>
-        <p className="note">The coachee sees it in their app with an &ldquo;Add to calendar&rdquo; button. You can download a calendar file for yourself from the table above. It works with Google, Outlook and Apple Calendar.</p>
+      <details className="panel ch-acc" open={sess.length === 0}>
+        <summary><b>Book a session</b><small>They see it in their app with Add to calendar</small></summary>
         <form action={bookSessionAction.bind(null, id)}>
           <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
             <label className="f">Date and time<input type="datetime-local" name="when" required /></label>
@@ -276,13 +289,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {sess.some((s) => s.status === "planned" || s.status === "briefed") ? <label className="f">Move an existing session instead<select name="sessionId" defaultValue=""><option value="">No, book a new session</option>{sess.filter((s) => s.status === "planned" || s.status === "briefed").map((s) => <option key={s.id} value={s.id}>Session {s.number}</option>)}</select></label> : null}
           <div className="row"><button className="btn">Book it</button></div>
         </form>
-      </div>
+      </details>
         </>
       ) : null}
 
       {tab === "insights" ? (
         <>
-          <div className="pagehead"><p className="lead" style={{ margin: 0 }}>Questionnaires and assessments tell you where to look. Each one below says what it measures, what the result means and which conversation it opens. <Link href="/assessments">Not sure which to use? Open the assessments guide.</Link></p></div>
+          <p className="note ch-line">Questionnaires and assessments tell you where to look. <Link href="/assessments">Which one to use?</Link></p>
       <ResultsSummary coacheeId={id} scores={wt.scores} gaps={wt.gaps} plans={plans} />
       <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
       {results.length ? (
@@ -309,15 +322,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "record" ? (
         <div className="panel">
           <h2>Everything on record</h2>
-          <p className="lead">Sessions, assessments, questionnaires, 360 rounds, notes shared with you and practice conversations, newest first.</p>
-          {timeline.length ? <ul className="clean">{timeline.map((x, i) => <li key={i}><span className="pill">{x.kind}</span> {x.title}{x.detail ? ` · ${x.detail}` : ""} <span className="note">{x.at.toLocaleDateString("en-GB")}</span></li>)}</ul> : <p className="note">Nothing yet.</p>}
+          <p className="note">Newest first.</p>
+          {timeline.length ? <ol className="tl">{timeline.map((x, i) => <li key={i}><i /><div><span className="pill">{x.kind}</span><b>{x.title}</b>{x.detail ? <small>{x.detail}</small> : null}<em>{x.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</em></div></li>)}</ol> : <div className="empty"><i>◷</i><b>Nothing yet</b><span>Sessions, results and notes appear here as they happen.</span></div>}
         </div>
       ) : null}
       {tab === "resources" ? (
         <>
           <div className="panel">
             <div className="row" style={{ justifyContent: "space-between" }}>
-              <div><h2>Resources for {c.label}</h2><p className="note" style={{ margin: 0 }}>Found by the app from the goal and themes, or added by you. Share the good ones; they appear in the coachee&apos;s own page.</p></div>
+              <div><h2>Resources for {c.label}</h2><p className="note" style={{ margin: 0 }}>Found from the goal and themes. Share the good ones to their page.</p></div>
               <form action={findResourcesAction.bind(null, id)}><input type="hidden" name="back" value={`${self}?tab=resources`} /><button className="btn">Find resources</button></form>
             </div>
             {found !== undefined ? <p className="note">{Number(found) ? `${found} new suggestion${found === "1" ? "" : "s"}.` : "No new suggestions this time."}</p> : null}
@@ -335,25 +348,24 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "connect" ? (
         <>
-      <nav className="tabs" aria-label="Connect steps" style={{ marginTop: 16, marginBottom: 6 }}>
-        {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`tab${part === k ? " on" : ""}`}>{t}</Link>)}
-      </nav>
-      <p className="note" style={{ margin: "6px 0 0" }}>{PARTS.find(([k]) => k === part)![2]}</p>
+      <div className="cn-tiles" role="tablist" aria-label="Connect">
+        {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`cn-t${part === k ? " on" : ""}`}><i>{CN_ICON[k]}</i><b>{t.replace(/^\d · /, "")}</b><span>{hint.split(". ")[0]}.</span></Link>)}
+      </div>
       {part === "start" ? (
         <>
       <div className="panel" style={{ marginTop: 16 }}>
         <h2>Coachee consent link</h2>
-        <p className="lead">Send the coachee a private link so they can give, review or withdraw consent themselves. No account needed.</p>
+        <p className="lead">A private link so they can give or withdraw consent themselves.</p>
         {link ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once, valid 14 days): <code>{`${process.env.APP_URL ?? ""}/consent/${link}`}</code></div> : null}
         <div className="row">
           <form action={startPairingAction.bind(null, id)}><button className="btn">Pair in person (QR)</button></form>
           <form action={createConsentLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a consent link</button></form>
         </div>
-        <p className="note">In person: show the QR, the coachee scans it with their phone camera, reads and agrees, and your screen updates at once.</p>
+        <p className="note">In person: they scan the QR and agree. Your screen updates at once.</p>
       </div>
       <div className="panel">
         <h2>Coachee&apos;s own page</h2>
-        <p className="lead">A private phone page for goals, experiments, notes and your approved feedback. Valid 90 days.</p>
+        <p className="lead">Goals, experiments, notes and your approved feedback on their phone. Valid 90 days.</p>
         {app ? <div className="alert" style={{ marginBottom: 12 }}>{emailed ? "Emailed. " : ""}Link (shown once): <code>{`${process.env.APP_URL ?? ""}/me/${app}`}</code></div> : null}
         <div className="row"><form action={createCoacheeLinkAction.bind(null, id)} className="row"><input name="email" type="email" aria-label="Email the link to (optional, not stored)" placeholder="Email it to (optional)" style={{ width: 220 }} /><button className="btn ghost">Create a link</button></form><form action={revokeCoacheeLinkAction.bind(null, id)}><button className="btn ghost">Switch off existing links</button></form></div>
         {fromCoachee.length ? <><h3>From the coachee</h3><ul className="clean">{fromCoachee.map((n) => <li key={n.id}><span className="pill">{n.kind === "topic" ? "Topic" : n.kind === "reflection" ? "Reflection" : "Note"}</span> {n.text}
@@ -412,7 +424,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <>
       <div className="panel" id="messages">
         <h2>Messages</h2>
-        <p className="lead">Short messages between you and this coachee, in their coaching space. They get a generic notification (push, and email if you add an address below). Not for urgent or crisis matters.</p>
+        <p className="lead">Short messages in their coaching space. Not for urgent or crisis matters.</p>
         <Chat me="coach" themName={c.label} messages={thread.map((m) => ({ id: m.id, from: m.from, text: m.text, at: new Date(m.at).toISOString(), read: m.read }))} action={sendCoachMessageAction.bind(null, id)} />
         <p className="note" style={{ marginTop: 10 }}>Want a notification on this device when a coachee writes to you? Turn it on in <a href="/settings">Settings</a>.</p>
         <h3 style={{ marginTop: 20 }}>Reminder emails</h3>
@@ -433,7 +445,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <>
       <div className="panel">
         <h2>Progress report for a sponsor</h2>
-        <p className="lead">For the person sponsoring the coaching. You choose which parts to ask about. The coachee sees exactly what each part would say, in their own app, and approves each one. The sponsor sees nothing until then. No session content, notes or assessments, ever. Valid 60 days.</p>
+        <p className="lead">You pick the parts. The coachee approves each one first. Valid 60 days.</p>
         {sponsor ? <div className="alert" style={{ marginBottom: 12 }}>Link for the sponsor (shown once, it shows nothing until the coachee approves): <code>{`${process.env.APP_URL ?? ""}/s/${sponsor}`}</code></div> : null}
         {sponsorRows.length ? <div style={{ marginBottom: 12 }}>{sponsorRows.map((r) => <p key={r.id} className="note" style={{ margin: "4px 0" }}>{r.status === "awaiting" ? "Waiting for the coachee to answer." : r.status === "active" ? `Approved by the coachee: ${r.approved.join(", ")}.` : r.status === "declined" ? "The coachee declined." : "Withdrawn."} Asked {fmtDate(r.createdAt)}.</p>)}</div> : null}
         <form action={createSponsorLinkAction.bind(null, id)}>
@@ -450,18 +462,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "setup" ? (
         <>
-      <div className="panel">
-        <h2>Role</h2>
-        <p className="note">Used to make examples, questions and commitments specific to their job. Only the level goes to the AI, and the title only if it passes the privacy check.</p>
+      <details className="panel ch-acc" open>
+        <summary><b>Role</b><small>Makes examples specific to their job</small></summary>
         <form action={setJobAction.bind(null, id)} className="row">
           <input name="title" type="text" aria-label="Job title" placeholder="Job title" defaultValue={c.jobTitle ?? ""} style={{ width: 240 }} />
           <select name="level" aria-label="Job level" defaultValue={c.jobLevel ?? ""} style={{ width: 240 }}><option value="">Level not set</option>{JOB_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
           <button className="btn ghost">Save role</button>
         </form>
-      </div>
-      <div className="panel">
-        <h2>Invoice details (optional)</h2>
-        <p className="note">Skip this if you bill in your own system. These feed your invoices: who they are addressed to, which can be the coachee or their company.</p>
+      </details>
+      <details className="panel ch-acc">
+        <summary><b>Invoice details</b><small>Optional</small></summary>
         <form action={saveInvoiceToAction.bind(null, id)}>
           <label className="f">Invoice to (person or company name)<input name="name" defaultValue={invoiceTo.name} style={{ width: "100%" }} /></label>
           <label className="f">Company details and address<textarea name="details" rows={3} defaultValue={invoiceTo.details} /></label>
@@ -469,10 +479,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="f">VAT or tax number<input name="tax" defaultValue={invoiceTo.tax} /></label>
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save invoice details</button></div>
         </form>
-      </div>
-      <div className="panel">
-        <h2>Names the app will replace</h2>
-        <p className="note">Held encrypted. Only you can see them. Add anyone the coachee mentions so they are replaced automatically.</p>
+      </details>
+      <details className="panel ch-acc">
+        <summary><b>Names the app will replace</b><small>Held encrypted, only you see them</small></summary>
         <table className="t"><thead><tr><th>Real name</th><th>Replaced with</th></tr></thead><tbody>
           {vault.map((v) => <tr key={v.label}><td>{v.value}</td><td>{v.label}</td></tr>)}
         </tbody></table>
@@ -481,15 +490,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <input name="value" type="text" aria-label="Name" placeholder="Name to replace" style={{ width: 240 }} />
           <button className="btn ghost">Add</button>
         </form>
-      </div>
-      <div className="panel">
-        <h2>Delete this coachee</h2>
-        <p className="note">Removes everything held about them: transcripts, debriefs, commitments, assessments, shares and the vault. This cannot be undone.</p>
+      </details>
+      <details className="panel ch-acc danger">
+        <summary><b>Delete this coachee</b><small>Removes everything. Cannot be undone</small></summary>
         <form action={deleteCoacheeAction.bind(null, id)} className="row">
           <input name="confirm" type="text" aria-label="Type DELETE" placeholder="Type DELETE" style={{ width: 180 }} />
           <button className="btn danger">Delete everything</button>
         </form>
-      </div>
+      </details>
         </>
       ) : null}
     </Shell>
