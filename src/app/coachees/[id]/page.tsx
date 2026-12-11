@@ -31,6 +31,8 @@ import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
 import { setBillableAction, saveInvoiceToAction } from "@/app/actions/billings";
 import { getInvoiceTo } from "@/lib/billings/service";
+import { lettersForCoach } from "@/lib/phase2/letters";
+import { saveLetterAction } from "@/app/actions/phase2";
 import { sharedReports } from "@/lib/phase2/reports";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
@@ -59,6 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, id)).orderBy(desc(assessmentResults.importedAt));
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, id)).orderBy(desc(sessions.number));
   const fromCoachee = await sharedFromCoachee(db, getCipher(), actor, id);
+  const letters = await lettersForCoach(db, getCipher(), actor, id);
   const reportsIn = await sharedReports(db, getCipher(), actor, id);
   const rehearsalList = await rehearsalsForCoach(db, getCipher(), actor, id);
   const advice = await listAdvice(db, getCipher(), actor, id);
@@ -116,6 +119,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "overview" ? (
         <>
+          <div className="panel">
+            <h2>Letters to the coachee</h2>
+            <p className="note">A personal welcome when you start, and a closing letter when you finish. The coachee sees them in their app, written out by hand, once you release them.</p>
+            {(["welcome", "closing"] as const).map((k) => (
+              <form key={k} action={saveLetterAction.bind(null, id, k)} style={{ marginBottom: 14 }}>
+                <label className="f">{k === "welcome" ? "Welcome letter" : "Closing letter"} {letters[k].released ? <span className="pill ok">Released</span> : letters[k].text ? <span className="pill">Draft</span> : null}
+                  <textarea name="text" rows={5} defaultValue={letters[k].text} placeholder={k === "welcome" ? "Dear ..., I am looking forward to working with you..." : "Dear ..., as we close, here is what I saw in you..."} /></label>
+                <div className="row" style={{ marginTop: 6 }}><button className="btn ghost" name="do" value="save">Save draft</button><button className="btn" name="do" value="release">{letters[k].released ? "Update letter" : "Release to coachee"}</button></div>
+              </form>
+            ))}
+          </div>
           <div className="panel">
             <h2>The coaching journey</h2>
             <p className="note">Where this engagement is, and the next step that moves it forward.</p>

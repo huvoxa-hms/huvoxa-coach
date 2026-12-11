@@ -1088,3 +1088,28 @@ export const coacheeReports = pgTable(
   },
   (t) => [index("coachee_reports_coachee_idx").on(t.coacheeId)],
 );
+
+/** A letter from the coach to the coachee (welcome or closing). Hidden until the coach releases it. */
+export const coacheeLetters = pgTable(
+  "coachee_letters",
+  {
+    id: id(),
+    coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(), // welcome | closing
+    textEnc: text("text_enc").notNull(),
+    releasedAt: timestamp("released_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("coachee_letters_uq").on(t.coacheeId, t.kind)],
+);
+
+/** The coach's recommended book, shown to all their coachees in the Library. The newest row is the current one. */
+export const coachBooks = pgTable("coach_books", {
+  id: id(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  author: text("author").notNull(),
+  isbn: text("isbn"),
+  why: text("why"),
+  createdAt: createdAt(),
+});

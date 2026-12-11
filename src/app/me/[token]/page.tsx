@@ -13,6 +13,9 @@ import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from 
 import PushToggle from "@/components/PushToggle";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import Link from "next/link";
+import BookCover from "@/components/BookCover";
+import { lettersForCoachee, bookForCoachee } from "@/lib/phase2/letters";
+import { milestonesFor } from "@/lib/phase2/milestones";
 import ReportUpload from "@/components/ReportUpload";
 import { myReports } from "@/lib/phase2/reports";
 import { myInvoiceTo } from "@/lib/billings/service";
@@ -80,6 +83,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   const myName = o2?.coachee.preferredName || greetingName(o2?.coachee.label) || "there";
   const greeting = () => { const hr = (new Date().getUTCHours() + 4) % 24; return hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening"; };
+  const letters = await lettersForCoachee(getDb(), getCipher(), token).catch(() => ({ welcome: null, closing: null }));
+  const book = await bookForCoachee(getDb(), token).catch(() => null);
+  const miles = o2 ? await milestonesFor(getDb(), o2.coachee.id).catch(() => []) : [];
+  const fresh = miles.filter((m) => m.at && Date.now() - m.at.getTime() < 14 * 86_400_000).sort((a, b) => b.at!.getTime() - a.at!.getTime())[0];
+  const Letter = ({ text, kind }: { text: string; kind: string }) => <div className="panel ca-letter" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">{kind === "welcome" ? "A welcome from your coach" : "A closing letter from your coach"}</span><p className="ca-hand">{text}</p><p className="ca-sign">{h.coachName}</p></div>;
   const myReportsList = await myReports(getDb(), token).catch(() => []);
   const myInv = await myInvoiceTo(getDb(), getCipher(), token).catch(() => ({ name: "", details: "", email: "", tax: "" }));
   return (
@@ -129,6 +137,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "home" ? (
         <>
+      {fresh ? <div className="panel ca-celebrate" style={{ gridColumn: "1 / -1" }}><span className="ca-spark" aria-hidden="true">✦</span><div><span className="eyebrow">A moment to celebrate</span><h2 style={{ margin: "2px 0" }}>{fresh.title}</h2><p className="note" style={{ margin: 0 }}>{fresh.detail}</p></div></div> : null}
+      {letters.welcome ? <Letter text={letters.welcome} kind="welcome" /> : null}
       {nextSession ? (
         <div className="panel"><span className="eyebrow">Next session</span><h2 style={{ margin: "4px 0" }}>{nextSession.startsAt.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: nextSession.timezone })}</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>{nextSession.minutes} minutes{nextSession.place ? ` · ${nextSession.place}` : ""} · times shown in {nextSession.timezone.replace("_", " ")}</p>
@@ -141,9 +151,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Link className="btn" href={`${base}?tab=rate`}>Rate session {lastSession.number}</Link></div>
       ) : null}
       {standing?.enabled ? (
-        <div className="panel"><span className="eyebrow">Practice studio</span><h2 style={{ margin: "4px 0" }}>Think it out loud with Sam</h2>
-          <p className="note" style={{ margin: "0 0 8px" }}>Bring an idea, a presentation or a hard conversation. Get feedback, advice or a mirror.</p>
-          <Link className="btn" href={`/me/${token}/practice`}>Open the studio</Link></div>
+        <div className="panel ca-live"><span className="ca-pulse" aria-hidden="true" /><span className="eyebrow">Practice studio · Open now</span><h2 style={{ margin: "4px 0" }}>Sam is ready when you are</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>Bring an idea, a presentation or a hard conversation and think it out loud. {standing.consented ? `${standing.remaining} practice${standing.remaining === 1 ? "" : "s"} left this week.` : "Takes a minute to set up the first time."}</p>
+          <Link className="btn" href={`/me/${token}/practice`}>Enter the studio</Link></div>
       ) : null}
       {sponsorAsk?.request ? (
         <div className="panel" id="sharing"><span className="eyebrow">Your choice</span><h2>Your coach asks to share a progress report</h2>
@@ -208,6 +218,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ca-stat"><span>{h.feedback.length}</span><small>session recaps</small></div>
         <div className="ca-stat"><span>{myActivities.filter((a) => a.status !== "done").length}</span><small>activities to do</small></div>
       </div>
+      {book ? <div className="panel ca-book" style={{ gridColumn: "1 / -1" }}>
+        <BookCover title={book.title} author={book.author} isbn={book.isbn} />
+        <div><span className="eyebrow">Book of the month, chosen by {h.coachName}</span><h2 style={{ margin: "4px 0" }}>{book.title}</h2><p className="note" style={{ margin: "0 0 8px" }}>by {book.author}</p>{book.why ? <p style={{ margin: 0 }}>{book.why}</p> : null}</div>
+      </div> : null}
       <div className="panel"><h2>Your shelf, from {h.coachName}</h2>
         <p className="note">Your coach chose these, or approved them, because they connect to your goal. Even ten minutes with one of them, then one thing you try this week, beats a long reading list.</p>
         {res.length === 0 ? <p style={{ margin: 0 }}>Nothing here yet. When your coach shares a talk, article or video, it appears here.</p> : (
@@ -271,6 +285,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel"><h2>My experiments</h2>
         {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}
       </div>
+      <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Milestones</h2><p className="note">Moments from your journey. Each one lights up when you reach it.</p>
+        <div className="ca-miles">{miles.map((m) => <div key={m.key} className={`ca-mile${m.at ? " on" : ""}`}><span className="ca-mile-i" aria-hidden="true">{m.at ? "✦" : "○"}</span><b>{m.title}</b><small>{m.at ? m.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : m.detail}</small></div>)}</div></div>
+      {letters.closing ? <Letter text={letters.closing} kind="closing" /> : null}
+      <div className="panel"><h2>My progress report</h2><p className="note">A beautiful summary of your journey so far: your goal, confidence, experiments and milestones. Open it and choose Save as PDF.</p><a className="btn" href={`${base}/report`} target="_blank" rel="noopener">Open my report</a></div>
       {lastSession ? <div className="panel ca-cta"><span className="eyebrow">Your voice</span><h2 style={{ margin: "4px 0" }}>Rate session {lastSession.number}</h2><p className="note" style={{ margin: "0 0 8px" }}>{lastSession.rated ? "Thank you, you have rated this session." : "Not linked to you. Rewritten as developmental feedback and shared with your coach only when three or more people have given feedback."}</p>{lastSession.rated ? null : <Link className="btn" href={`${base}?tab=rate`}>Rate it</Link>}</div> : null}
         </>
       ) : null}

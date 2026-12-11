@@ -5,6 +5,8 @@ import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { coachees } from "@/lib/db/schema";
 import { KINDS, listForCoach } from "@/lib/resources/service";
+import { currentBook } from "@/lib/phase2/letters";
+import { setBookAction } from "@/app/actions/phase2";
 import { addResourceAction, archiveResourceAction, decideSuggestionAction, findResourcesAction, shareResourceAction } from "@/app/actions/watch";
 
 export const metadata = { title: "Resources" };
@@ -18,6 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const db = getDb();
   const cs = (await db.select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt)))).filter((c) => c.status !== "example");
   const label = new Map(cs.map((c) => [c.id, c.label]));
+  const book = await currentBook(db, actor.userId);
   const all = await listForCoach(db, actor.userId);
   const suggested = all.flatMap((r) => r.audienceRows.filter((a) => a.state === "suggested").map((a) => ({ r, a })));
   const library = all.filter((r) => r.audience !== "suggested" || r.audienceRows.some((a) => a.state === "shared"));
@@ -28,6 +31,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       <div className="pagehead"><span className="eyebrow">Resource center</span><h1>Resources for your coachees</h1>
         <p className="lead">Save links you trust and share them with everyone or with chosen coachees. The app also searches for TED and TEDx talks, articles and videos that match each coachee's growth areas, and shows you who each one was found for. Nothing reaches a coachee until you approve it.</p></div>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
+      <div className="panel"><h2>Book of the month</h2>
+        <p className="note">Your coachees see this book, with its cover, at the top of their Library.{book ? <> Now showing: <b>{book.title}</b> by {book.author}.</> : null}</p>
+        <form action={setBookAction}>
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <label className="f">Title<input name="title" required defaultValue={book?.title} /></label>
+            <label className="f">Author<input name="author" required defaultValue={book?.author} /></label>
+            <label className="f">ISBN (for the cover)<input name="isbn" defaultValue={book?.isbn ?? ""} placeholder="9781234567890" /></label>
+          </div>
+          <label className="f">Why you recommend it<textarea name="why" rows={2} defaultValue={book?.why ?? ""} /></label>
+          <div className="row" style={{ marginTop: 6 }}><button className="btn">Set as book of the month</button></div>
+        </form>
+      </div>
       {found !== undefined ? <div className="alert" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{Number(found) ? `${found} new suggestion${found === "1" ? "" : "s"} found.` : "No new suggestions this time."}</div> : null}
       {done ? <div className="alert" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Done.</div> : null}
       <div className="tabs" role="tablist">{T("library", "Your library")}{T("suggested", "Found for your coachees", suggested.length)}{T("add", "Add a resource")}</div>

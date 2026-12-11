@@ -391,3 +391,15 @@ export async function saveMyInvoiceToAction(token: string, f: FormData) {
   try { await saveInvoiceToByToken(db(), getCipher(), token, { name: str(f, "name"), details: str(f, "details"), email: str(f, "email"), tax: str(f, "tax") }); } catch (e) { return fail(`/me/${token}?tab=settings`, e); }
   redirect(`/me/${token}?tab=settings&done=saved`);
 }
+
+import { saveLetter, setBook } from "@/lib/phase2/letters";
+export async function saveLetterAction(coacheeId: string, kind: "welcome" | "closing", f: FormData) {
+  const { actor } = await requireCoach();
+  try { await saveLetter(db(), getCipher(), actor, coacheeId, kind, String(f.get("text") ?? ""), f.get("do") === "release"); } catch (e) { return fail(`/coachees/${coacheeId}?tab=overview`, e); }
+  redirect(`/coachees/${coacheeId}?tab=overview`);
+}
+export async function setBookAction(f: FormData) {
+  const { actor } = await requireCoach();
+  try { await setBook(db(), actor, { title: str(f, "title"), author: str(f, "author"), isbn: str(f, "isbn"), why: str(f, "why") }); } catch (e) { return fail("/resources", e); }
+  redirect("/resources?done=book");
+}
