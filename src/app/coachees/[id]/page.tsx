@@ -29,6 +29,8 @@ import { photoOf } from "@/lib/photo/service";
 import InsightsHub from "@/components/InsightsHub";
 import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
+import { setBillableAction, saveInvoiceToAction } from "@/app/actions/billings";
+import { getInvoiceTo } from "@/lib/billings/service";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import { recordTimeline } from "@/lib/record/timeline";
@@ -48,6 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
+  const invoiceTo = await getInvoiceTo(db, getCipher(), actor, id);
   const vault = await loadVault(db, getCipher(), id);
   const sponsorRows = await sponsorStatus(db, actor, id);
   const fmtDate = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -222,9 +225,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <h2>Sessions</h2>
           <form action={createSessionAction.bind(null, id)}><button className="btn">New session</button></form>
         </div>
-        <table className="t"><thead><tr><th>#</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>
-          {sess.length === 0 ? <tr><td colSpan={4}>No sessions yet.</td></tr> : sess.map((s) => (
-            <tr key={s.id}><td>{s.number}</td><td>{s.scheduledAt ? s.scheduledAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.timezone }) : <span className="note">Not booked</span>}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link>{s.scheduledAt ? <> · <a href={`/sessions/${s.id}/ics`}>Calendar file</a></> : null}</td></tr>
+        <table className="t"><thead><tr><th>#</th><th>When</th><th>Status</th><th></th><th>Billable</th></tr></thead><tbody>
+          {sess.length === 0 ? <tr><td colSpan={5}>No sessions yet.</td></tr> : sess.map((s) => (
+            <tr key={s.id}><td>{s.number}</td><td>{s.scheduledAt ? s.scheduledAt.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: s.timezone }) : <span className="note">Not booked</span>}</td><td><span className="pill">{s.status.replace("_", " ")}</span></td><td><Link href={`/sessions/${s.id}`}>Open</Link>{s.scheduledAt ? <> · <a href={`/sessions/${s.id}/ics`}>Calendar file</a></> : null}</td><td>{s.invoiceId ? <span className="pill">Invoiced</span> : <form action={setBillableAction.bind(null, id, s.id)} className="row" style={{ gap: 6 }}><input type="checkbox" name="billable" defaultChecked={s.billable} aria-label="Billable" /><input name="amount" type="number" min="0" step="0.01" placeholder="Price" defaultValue={s.amountCents != null ? s.amountCents / 100 : ""} style={{ width: 90 }} /><button className="btn ghost">Save</button></form>}</td></tr>
           ))}
         </tbody></table>
       </div>
@@ -405,6 +408,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "setup" ? (
         <>
+      <div className="panel">
+        <h2>Invoice details (optional)</h2>
+        <p className="note">Skip this if you bill in your own system. These feed your invoices: who they are addressed to, which can be the coachee or their company.</p>
+        <form action={saveInvoiceToAction.bind(null, id)}>
+          <label className="f">Invoice to (person or company name)<input name="name" defaultValue={invoiceTo.name} style={{ width: "100%" }} /></label>
+          <label className="f">Company details and address<textarea name="details" rows={3} defaultValue={invoiceTo.details} /></label>
+          <label className="f">Invoice email<input name="email" type="email" defaultValue={invoiceTo.email} style={{ width: "100%" }} /></label>
+          <label className="f">VAT or tax number<input name="tax" defaultValue={invoiceTo.tax} /></label>
+          <div className="row" style={{ marginTop: 8 }}><button className="btn">Save invoice details</button></div>
+        </form>
+      </div>
       <div className="panel">
         <h2>Names the app will replace</h2>
         <p className="note">Held encrypted. Only you can see them. Add anyone the coachee mentions so they are replaced automatically.</p>

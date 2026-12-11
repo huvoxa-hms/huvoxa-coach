@@ -190,6 +190,13 @@
       "when": 1796970488540,
       "tag": "0026_true_loa",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796972722670,
+      "tag": "0027_steep_vanisher",
+      "breakpoints": true
     }
   ]
 }

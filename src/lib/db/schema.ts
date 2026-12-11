@@ -184,6 +184,8 @@ export const coachees = pgTable(
     id: id(),
     coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
+    /** Who an invoice is addressed to (name, details, email, tax number). Optional. Encrypted JSON. */
+    invoiceToEnc: text("invoice_to_enc"),
     status: text("status").notNull().default("active"),
     /** Set by the coach. They drive the proposed "current layer" (spec s25). */
     contractAgreedAt: timestamp("contract_agreed_at", { withTimezone: true }),
@@ -297,6 +299,11 @@ export const sessions = pgTable(
     coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
     coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
     number: integer("number").notNull(),
+    /** Billing (coach's own business). The price is set by the coach per session. */
+    billable: boolean("billable").notNull().default(false),
+    amountCents: integer("amount_cents"),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    invoiceId: text("invoice_id"),
     status: sessionStatusEnum("status").notNull().default("planned"),
     currentLayer: layerEnum("current_layer"),
     layerOverridden: boolean("layer_overridden").notNull().default(false),
@@ -1039,3 +1046,29 @@ export const sessionFeedbackWriteups = pgTable("session_feedback_writeups", {
   textEnc: text("text_enc").notNull(),
   createdAt: createdAt(),
 });
+
+/** The coach's own invoicing set-up: currency, who the invoice is from, bank details, fixed and ask-each-time fields. Encrypted. */
+export const billingProfiles = pgTable("billing_profiles", {
+  coachId: text("coach_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  currency: text("currency").notNull().default("AED"),
+  prefix: text("prefix").notNull().default("INV"),
+  nextNumber: integer("next_number").notNull().default(1),
+  dataEnc: text("data_enc").notNull(),
+});
+
+/** An issued invoice: an immutable encrypted snapshot of what was sent. */
+export const invoices = pgTable(
+  "invoices",
+  {
+    id: id(),
+    coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    coacheeId: text("coachee_id").references(() => coachees.id, { onDelete: "set null" }),
+    number: text("number").notNull(),
+    currency: text("currency").notNull(),
+    totalCents: integer("total_cents").notNull(),
+    snapshotEnc: text("snapshot_enc").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("invoices_coach_idx").on(t.coachId)],
+);
