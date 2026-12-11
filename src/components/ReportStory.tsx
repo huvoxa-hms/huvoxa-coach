@@ -222,7 +222,7 @@ export default function ReportStory({ assessments, coachee }: { assessments: { i
         <div className="rx-grid">
           <div className="panel rx-main">
             <h2>Here is your picture</h2>
-            <p className="rx-sub">{plugin.name}: {scored.filter((r) => r.zone === "high").length} in the upper range, {scored.filter((r) => r.zone === "low").length} in the lower range. Hover a name to see what it looks at. Use the arrow to open what sits underneath. Click a bar to explore it.</p>
+            <p className="rx-sub">{plugin.name}: {scored.filter((r) => r.depth === 1 && r.zone === "high").length} of the main scales in the upper range, {scored.filter((r) => r.depth === 1 && r.zone === "low").length} in the lower range. Hover a name to see what it looks at. Use the arrow to open what sits underneath. Click a bar to explore it.</p>
             <div className="rx-chart">
               <div className="rx-axis"><span>Lower</span><span>Middle</span><span>Upper</span></div>
               {visible.map((r) => (

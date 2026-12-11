@@ -159,7 +159,11 @@ export function buildStory(input: { assessmentId: string; scale: string; score: 
   // Where it shows up, in this coachee's own week.
   const level = getJobLevel(input.role?.level);
   const moments = level?.moments ?? [];
-  const inRole = moments.slice(0, 3).map((m) => `In ${m}: ${lc(zone === "low" ? node?.low ?? text.gap : node?.high ?? text.gift)}`);
+  const first = (t: string) => t.split(/(?<=\.)\s/)[0]!;
+  const cues = zone === "low"
+    ? ["Notice where you hold back, and what you say instead.", "Notice what you put off starting here.", "Notice who you could ask for help."]
+    : ["Notice who speaks and who goes quiet.", "Notice your first reaction when someone disagrees.", "Notice what you do when the plan changes at short notice."];
+  const inRole = moments.slice(0, 3).map((m, i) => `In ${m}, this can look like this: ${lc(first(zone === "low" ? node?.low ?? text.gap : node?.high ?? text.gift))} ${cues[i % cues.length]}`);
 
   // Exercises: bespoke first when one exists, then the theme's, in the direction the coachee is moving.
   const kind: "grow" | "temper" = direction === "down" || (direction === "hold" && curve !== "more") ? "temper" : "grow";
