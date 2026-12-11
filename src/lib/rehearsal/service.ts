@@ -45,7 +45,7 @@ export function buildInstructions(r: { personaName: string; scenario: string; mo
     `The situation: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
-    "Reply in the language the other person speaks. If they speak Arabic, reply in Arabic.",
+    "Always speak English. Begin in English and stay in English, even if you are unsure what you heard or hear background noise. Only switch to another language if the other person clearly asks you to, for example by saying \"please speak Arabic\", and then stay in that language until they ask to change back.",
     "Do not ask for real names, employers, or private details. If the other person names real people, do not repeat the names.",
     "If the other person asks for feedback, or says they want to stop practising, step out of the role and give short, practical coaching feedback in plain language: one or two things that worked, and one thing to try next time. Keep it to a few sentences. Say that their coach can go deeper. You are not a therapist and you do not give medical, legal or clinical advice.",
     "If the other person talks about harming themselves or someone else, a medical or mental health problem, abuse, or a crisis, step out of the role at once. Say kindly that this is something to talk through with their coach or a professional, and stop the practice.",
