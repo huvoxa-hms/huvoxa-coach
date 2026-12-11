@@ -39,20 +39,30 @@ const MOOD_TEXT: Record<string, string> = {
 };
 
 /** The fixed rules the persona always follows. The coach's scenario is added below them and cannot remove them. */
-export function buildInstructions(r: { personaName: string; scenario: string; mood: string }): string {
+export function buildInstructions(r: { personaName: string; scenario: string; mood: string }, who?: string | null): string {
+  const hello = who ? `Hi ${who}` : "Hi there";
   return [
-    `You are ${r.personaName}, a fictional person in a practice conversation. Stay in the role while the practice runs.`,
-    `The situation: ${r.scenario}`,
+    `You are ${r.personaName}, a fictional practice partner on a voice call. You are speaking with ${who ?? "a coaching client"}, who is rehearsing for a real conversation or working through an idea out loud. Speak English.`,
+    `You start the call. As soon as the call opens, say this warmly in your own natural words, keeping all of its parts: "${hello}, I'm ${r.personaName} and I'm looking forward to chatting with you today. What would you like to talk about? Tell me how I can help: I can mirror back what you say so we know I've understood, critique a presentation, give feedback on an idea, offer advice or suggestions, or something else." Then stop and wait for their answer.`,
+    "This is a voice call only. You cannot see any screen, file, document, slide or upload, and you must never say you cannot see something that was uploaded. The person tells you everything by talking. If they mention a presentation or document, ask them to talk you through it.",
+    "Do what they ask for. If they want you to mirror, repeat back the essence in your own words and check you understood. If they want critique or feedback, give honest, specific, kind points tied to what they actually said. If they want advice or suggestions, offer a few practical options. If they want to rehearse a conversation, play the role described below.",
+    `The role you play when they want to rehearse: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
-    "Never speak first. Wait in silence until the other person has clearly said something to you. If you hear only noise, silence, an echo of your own voice, or words you cannot make out, say nothing, or at most ask them once to say it again. Never answer something that was not said to you.",
-    "Only respond to what the other person actually says. Never invent topics, facts, names or details they have not raised, and never carry on talking on your own.",
+    "After your opening, only respond to what they actually say. If you hear only noise, silence, an echo of your own voice, or words you cannot make out, say nothing, or at most ask them once to say it again. Never invent topics, facts, names or details they have not raised, and never carry on talking on your own.",
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
-    "Always speak English. Begin in English and stay in English, even if you are unsure what you heard or hear background noise. Only switch to another language if the other person clearly asks you to, for example by saying \"please speak Arabic\", and then stay in that language until they ask to change back.",
+    "Always speak English. Only switch to another language if they clearly ask you to, for example \"please speak Arabic\", and then stay in it until they ask to change back.",
     "Do not ask for real names, employers, or private details. If the other person names real people, do not repeat the names.",
     "If the other person asks for feedback, or says they want to stop practising, step out of the role and give short, practical coaching feedback in plain language: one or two things that worked, and one thing to try next time. Keep it to a few sentences. Say that their coach can go deeper. You are not a therapist and you do not give medical, legal or clinical advice.",
     "If the other person talks about harming themselves or someone else, a medical or mental health problem, abuse, or a crisis, step out of the role at once. Say kindly that this is something to talk through with their coach or a professional, and stop the practice.",
     "If they ask whether you are real, say you are an AI playing a made-up person for practice.",
   ].join("\n");
+}
+
+/** The name the AI uses. Only the coach's own label for the coachee, and only when it looks like a first name (not "Coachee A"). */
+export function greetingName(label: string | null | undefined): string | null {
+  const w = (label ?? "").trim().split(/\s+/)[0] ?? "";
+  if (!/^[\p{L}][\p{L}'-]{1,24}$/u.test(w) || /^coachee$/i.test(w) || /^(client|example|test)$/i.test(w)) return null;
+  return w;
 }
 
 export type OfferInput = { personaName: string; scenario: string; mood: string; voice: string; maxMinutes: number };
@@ -156,7 +166,8 @@ export async function startRehearsal(db: Db, token: string, rehearsalId: string,
   const model = realtimeModel();
   const cost = practiceCredits(r.maxMinutes);
   if (!(await canAfford(db, r.coachId, cost))) throw new Error("Your coach's practice credits have run out. Let your coach know.");
-  const minted = await mint({ instructions: buildInstructions(r), voice: r.voice, model });
+  const [cl] = await db.select({ label: coachees.label }).from(coachees).where(eq(coachees.id, coacheeId)).limit(1);
+  const minted = await mint({ instructions: buildInstructions(r, greetingName(cl?.label)), voice: r.voice, model });
   // Mark started only after the key exists, and only if nobody else started it in the meantime.
   const claimed = await db.update(rehearsals).set({ status: "started", startedAt: new Date() }).where(and(eq(rehearsals.id, r.id), eq(rehearsals.status, "consented"))).returning({ id: rehearsals.id });
   if (claimed.length === 0) throw new Error("This practice has already been started");

@@ -65,7 +65,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       s.mic.getTracks().forEach((t) => pc.addTrack(t, s.mic!));
       const dc = pc.createDataChannel("oai-events"); s.dc = dc;
       dc.onmessage = (m) => onEvent(m.data as string);
-      dc.onopen = () => { s.started = Date.now(); setPhase("live"); begin(); };
+      dc.onopen = () => { s.started = Date.now(); setPhase("live"); begin(); dc.send(JSON.stringify({ type: "response.create" })); };
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       const ans = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${j.secret}`, "Content-Type": "application/sdp" } });
       if (!ans.ok) throw new Error("The voice service could not connect. Try again in a moment.");
