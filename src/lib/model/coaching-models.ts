@@ -64,6 +64,17 @@ export const COACHING_MODELS: CoachingModel[] = [
       { id: "lay-out", label: "Lay out", layer: "transfer", purpose: "Lay out the plan and how you will keep it going.", prompts: ["What is the plan, step by step?", "How will you hold yourself to it?"] },
     ],
   },
+  {
+    id: "star",
+    name: "STAR",
+    summary: "Situation, Task, Action, Result. Works well for reviewing a real event or preparing evidence.",
+    stages: [
+      { id: "situation", label: "Situation", layer: "insight", purpose: "Describe what actually happened, with enough detail to see your own pattern in it.", prompts: ["Walk me through the moment. What was going on?", "Who was involved, and what was at stake?"] },
+      { id: "task", label: "Task", layer: "relationship", purpose: "Be clear what was being asked of you and what you wanted from it.", prompts: ["What was your part, and what did you want to achieve?", "What did others expect of you here?"] },
+      { id: "action", label: "Action", layer: "change", purpose: "Look at what you did, and what you would do differently.", prompts: ["What did you do, step by step?", "What would you change if it came up again?"] },
+      { id: "result", label: "Result", layer: "transfer", purpose: "Name the outcome and carry the learning into daily work.", prompts: ["What happened as a result?", "What will you take from this into the next one?"] },
+    ],
+  },
 ];
 
 export const getModel = (id: string | null | undefined): CoachingModel => COACHING_MODELS.find((m) => m.id === id) ?? COACHING_MODELS[0]!;
