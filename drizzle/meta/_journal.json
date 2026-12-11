@@ -183,6 +183,13 @@
       "when": 1796969648709,
       "tag": "0025_medical_bloodaxe",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796970488540,
+      "tag": "0026_true_loa",
+      "breakpoints": true
     }
   ]
 }

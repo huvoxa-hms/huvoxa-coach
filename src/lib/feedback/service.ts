@@ -1,6 +1,13 @@
 import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { sessions, sessionFeedback, sessionFeedbackReceipts } from "@/lib/db/schema";
+import { coachees, sessions, sessionFeedback, sessionFeedbackReceipts, sessionFeedbackWriteups } from "@/lib/db/schema";
+import { z } from "zod";
+import { deidentify, finalise } from "@/lib/privacy/deidentify";
+import { loadVault } from "@/lib/privacy/vault";
+import { makeStructured, runAi } from "@/lib/ai/gateway";
+import type { AiProvider } from "@/lib/ai/provider";
+import type { Cipher } from "@/lib/security/crypto";
+import type { Actor } from "@/lib/security/access";
 import { openAccess } from "@/lib/phase2/coachee-app";
 import { audit } from "@/lib/security/audit";
 
@@ -28,9 +35,9 @@ export async function lastSessionFor(db: Db, token: string) {
   return { id: s.id, number: s.number, rated: !!r };
 }
 
-export type FeedbackInput = { ratings: Record<string, number>; helped: string[]; tryMore: string[] };
+export type FeedbackInput = { ratings: Record<string, number>; helped: string[]; tryMore: string[]; comment?: string };
 
-export async function submitFeedback(db: Db, token: string, input: FeedbackInput) {
+export async function submitFeedback(db: Db, cipher: Cipher, token: string, input: FeedbackInput) {
   const o = await openAccess(db, token);
   if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
   const last = await lastSessionFor(db, token);
@@ -44,12 +51,14 @@ export async function submitFeedback(db: Db, token: string, input: FeedbackInput
   }
   const helped = input.helped.filter((x) => (HELPED as readonly string[]).includes(x));
   const tryMore = input.tryMore.filter((x) => (TRY_MORE as readonly string[]).includes(x));
+  const comment = (input.comment ?? "").trim();
+  if (comment.length > 1500) throw new Error("Keep your comment under 1500 characters");
   const month = new Date().toISOString().slice(0, 7);
   const coachId = o.coachee.coachId;
   await db.transaction(async (tx) => {
     // The receipt and the feedback share no key. Nothing joins them.
     await tx.insert(sessionFeedbackReceipts).values({ coacheeId: o.coachee.id, sessionId: last.id });
-    await tx.insert(sessionFeedback).values({ coachId, month, ratings, helped, tryMore });
+    await tx.insert(sessionFeedback).values({ coachId, month, ratings, helped, tryMore, commentEnc: comment ? cipher.encrypt(comment) : null });
     const waiting = await tx.select({ id: sessionFeedback.id }).from(sessionFeedback).where(and(eq(sessionFeedback.coachId, coachId), isNull(sessionFeedback.releasedAt)));
     if (waiting.length >= MIN_RESPONSES) {
       const batch = crypto.randomUUID();
@@ -80,14 +89,45 @@ export function developmentalText(rows: { ratings: Record<string, number>; helpe
 }
 
 /** Coach side: released batches, and how many are still waiting. Never returns an unreleased row. */
-export async function feedbackForCoach(db: Db, coachId: string) {
+export async function feedbackForCoach(db: Db, cipher: Cipher, coachId: string) {
   const [w] = await db.select({ c: sql<number>`count(*)::int` }).from(sessionFeedback).where(and(eq(sessionFeedback.coachId, coachId), isNull(sessionFeedback.releasedAt)));
   const released = await db.select().from(sessionFeedback).where(and(eq(sessionFeedback.coachId, coachId), sql`${sessionFeedback.releasedAt} is not null`)).orderBy(desc(sessionFeedback.releasedAt));
   const byBatch = new Map<string, typeof released>();
   for (const r of released) byBatch.set(r.batchId!, [...(byBatch.get(r.batchId!) ?? []), r]);
-  const batches = [...byBatch.values()].map((rows) => ({
+  const writeups = await db.select().from(sessionFeedbackWriteups).where(eq(sessionFeedbackWriteups.coachId, coachId));
+  const batches = [...byBatch.entries()].map(([batchId, rows]) => ({
     month: rows[0]!.month,
+    comments: rows.filter((r) => r.commentEnc).length,
+    writeup: (() => { const w = writeups.find((x) => x.batchId === batchId); return w ? cipher.decrypt(w.textEnc) : null; })(),
     ...developmentalText(rows.map((r) => ({ ratings: r.ratings as Record<string, number>, helped: r.helped as string[], tryMore: r.tryMore as string[] }))),
   }));
   return { waiting: w?.c ?? 0, batches };
+}
+
+const WRITEUP_INSTRUCTION = `You help a coach receive honest feedback from several of their coachees (see <data>.comments). Rewrite ALL the comments together as one piece of developmental feedback addressed to the coach as "you", in plain, kind, direct business language, at most 220 words.
+Cover: what coachees value and should be kept, and two or three specific things to develop, each with one practical suggestion. Merge similar points. Never quote a comment, never say how many people said something, never guess who wrote anything, and drop any detail that could identify a person or a situation. Do not diagnose or invent anything not in the comments.
+Return JSON only: {"text":"..."}`;
+
+/** Rewrites the free-text comments of every released batch that has none written up yet. The raw comments are then erased. */
+export async function writeUpComments(deps: { db: Db; cipher: Cipher; providerOverride?: AiProvider }, actor: Actor) {
+  const { db, cipher } = deps;
+  const rows = await db.select().from(sessionFeedback).where(and(eq(sessionFeedback.coachId, actor.userId), sql`${sessionFeedback.releasedAt} is not null`, sql`${sessionFeedback.commentEnc} is not null`));
+  const byBatch = new Map<string, typeof rows>();
+  for (const r of rows) byBatch.set(r.batchId!, [...(byBatch.get(r.batchId!) ?? []), r]);
+  // Names of all this coach's coachees and their people are stripped from every comment before the AI sees it.
+  const all = await db.select({ id: coachees.id }).from(coachees).where(eq(coachees.coachId, actor.userId));
+  const entities = (await Promise.all(all.map((c) => loadVault(db, cipher, c.id)))).flat();
+  const clean = (v: string) => { const d = deidentify(v, entities); return finalise(d, entities, d.flags.map((_, i) => ({ flagIndex: i, action: "redact" as const }))) as string; };
+  let done = 0;
+  for (const [batchId, list] of byBatch) {
+    const comments = list.map((r) => clean(cipher.decrypt(r.commentEnc!))).sort();
+    const payload = makeStructured({ comments }, entities);
+    const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: WRITEUP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900 }, { class: "structured_labels", payload });
+    const out = z.object({ text: z.string().min(40).max(2500) }).safeParse((() => { const a = text.indexOf("{"), b = text.lastIndexOf("}"); try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; } })());
+    if (!out.success) throw new Error("The AI returned nothing usable. Try again.");
+    await db.insert(sessionFeedbackWriteups).values({ batchId, coachId: actor.userId, textEnc: cipher.encrypt(out.data.text) });
+    await db.update(sessionFeedback).set({ commentEnc: null }).where(inArray(sessionFeedback.id, list.map((r) => r.id)));
+    done++;
+  }
+  return done;
 }

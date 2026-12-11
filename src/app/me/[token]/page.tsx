@@ -335,6 +335,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div className="row">{HELPED.map((x) => <label key={x} className="pill" style={{ cursor: "pointer" }}><input type="checkbox" name="helped" value={x} /> {x}</label>)}</div>
               <div className="f" style={{ marginTop: 14 }}>What would you like more of?</div>
               <div className="row">{TRY_MORE.map((x) => <label key={x} className="pill" style={{ cursor: "pointer" }}><input type="checkbox" name="tryMore" value={x} /> {x}</label>)}</div>
+              <label className="f" htmlFor="comment" style={{ marginTop: 14 }}>Anything else you would like {h.coachName} to hear? (optional)</label>
+              <textarea id="comment" name="comment" rows={4} maxLength={1500} />
+              <p className="note">Please do not use names. Your words are never shown as you wrote them. An AI rewrites all comments together as developmental feedback.</p>
               <div className="row" style={{ marginTop: 14 }}><button className="btn">Send anonymously</button></div>
             </form>
           )}

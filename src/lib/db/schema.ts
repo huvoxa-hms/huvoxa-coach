@@ -1014,6 +1014,7 @@ export const sessionFeedback = pgTable(
     ratings: jsonb("ratings").notNull(),
     helped: jsonb("helped").notNull(),
     tryMore: jsonb("try_more").notNull(),
+    commentEnc: text("comment_enc"),
     batchId: text("batch_id"),
     releasedAt: timestamp("released_at", { withTimezone: true }),
   },
@@ -1030,3 +1031,11 @@ export const sessionFeedbackReceipts = pgTable(
   },
   (t) => [uniqueIndex("session_feedback_receipt_uq").on(t.coacheeId, t.sessionId)],
 );
+
+/** The AI-written developmental summary of the free-text comments in one released batch. */
+export const sessionFeedbackWriteups = pgTable("session_feedback_writeups", {
+  batchId: text("batch_id").primaryKey(),
+  coachId: text("coach_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  textEnc: text("text_enc").notNull(),
+  createdAt: createdAt(),
+});
