@@ -88,16 +88,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "home" ? (
         <>
-      {standing?.enabled ? (
-        <div className="panel"><span className="eyebrow">Practice</span><h2 style={{ margin: "4px 0" }}>Practise a conversation</h2>
-          <p className="note" style={{ margin: "0 0 8px" }}>{standing.consented ? `${standing.remaining} of ${standing.weekly} practices left this week.` : "Rehearse hard conversations out loud, any time."}</p>
-          <Link className="btn" href={`/me/${token}/practice`}>Open</Link></div>
-      ) : null}
-      {rehearsalOffer ? (
-        <div className="panel"><span className="eyebrow">Practice conversation</span><h2 style={{ margin: "4px 0" }}>Rehearse with {rehearsalOffer.personaName}</h2>
-          <p className="note" style={{ margin: "0 0 8px" }}>Your coach set up a safe space to practise a hard conversation out loud. About {rehearsalOffer.maxMinutes} minutes.</p>
-          <Link className="btn" href={`/me/${token}/rehearse/${rehearsalOffer.id}`}>Open</Link></div>
-      ) : null}
       {nextSession ? (
         <div className="panel"><span className="eyebrow">Next session</span><h2 style={{ margin: "4px 0" }}>{nextSession.startsAt.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: nextSession.timezone })}</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>{nextSession.minutes} minutes{nextSession.place ? ` · ${nextSession.place}` : ""} · times shown in {nextSession.timezone.replace("_", " ")}</p>
@@ -214,6 +204,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "practice" ? (
         <>
+      {standing?.enabled ? (
+        <div className="panel"><span className="eyebrow">Practice</span><h2 style={{ margin: "4px 0" }}>Practise a conversation</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>{standing.consented ? `${standing.remaining} of ${standing.weekly} practices left this week.` : "Rehearse hard conversations out loud, any time."}</p>
+          <Link className="btn" href={`/me/${token}/practice`}>Open</Link></div>
+      ) : null}
+      {rehearsalOffer ? (
+        <div className="panel"><span className="eyebrow">Practice conversation</span><h2 style={{ margin: "4px 0" }}>Rehearse with {rehearsalOffer.personaName}</h2>
+          <p className="note" style={{ margin: "0 0 8px" }}>Your coach set up a safe space to practise a hard conversation out loud. About {rehearsalOffer.maxMinutes} minutes.</p>
+          <Link className="btn" href={`/me/${token}/rehearse/${rehearsalOffer.id}`}>Open</Link></div>
+      ) : null}
           <div className="panel"><span className="eyebrow">Why this matters</span><p style={{ margin: 0 }}>Change happens between sessions, in small tries. Run an experiment, then reflect on what happened. Reflection is what turns an experience into learning.</p></div>
       <div className="panel"><h2>My experiments</h2>
         {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}

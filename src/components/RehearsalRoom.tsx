@@ -34,6 +34,9 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [summary, setSummary] = useState("");
   const [share, setShare] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [rev, setRev] = useState(0);
+  const [points, setPoints] = useState<{ kind: string; text: string }[]>([]);
+  const bump = () => setRev((n) => n + 1);
   const r = useRef<{ usage: Usage; pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean; turns: { key: string; who: "me" | "partner"; text: string }[] }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false, turns: [], usage: {} });
 
   function cleanup() {
@@ -92,16 +95,34 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
 
   function onEvent(raw: string) {
     const s = r.current;
-    let e: { type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[]; usage?: RtUsage } };
+    let e: { item?: { type?: string; name?: string; call_id?: string; arguments?: string }; type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[]; usage?: RtUsage } };
     try { e = JSON.parse(raw); } catch { return; }
     switch (e.type) {
       // Transcript: placeholders keep the order; the text arrives later and fills them in.
       case "input_audio_buffer.committed": if (e.item_id) s.turns.push({ key: "i:" + e.item_id, who: "me", text: "" }); break;
-      case "conversation.item.input_audio_transcription.completed": { const t = s.turns.find((x) => x.key === "i:" + e.item_id); if (t && e.transcript) t.text = e.transcript; break; }
-      case "response.output_audio_transcript.done": case "response.audio_transcript.done": { const t = s.turns.find((x) => x.key === "r:" + e.response_id); if (t && e.transcript) t.text = e.transcript; break; }
+      case "conversation.item.input_audio_transcription.completed": {
+        const t = s.turns.find((x) => x.key === "i:" + e.item_id); if (t && e.transcript) t.text = e.transcript; bump();
+        // We decide when she answers: only when real words were heard. Noise and stray sounds get no reply.
+        const words = (e.transcript ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
+        if (words.length >= 2 && !s.ended && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "response.create" }));
+        break;
+      }
+      case "response.output_item.done": {
+        const it = e.item;
+        if (it?.type === "function_call" && it.name === "add_key_point") {
+          try {
+            const a = JSON.parse(it.arguments ?? "{}") as { kind?: string; text?: string };
+            const text = (a.text ?? "").trim().slice(0, 200);
+            if (text) setPoints((p) => [...p, { kind: a.kind === "action" ? "action" : "learning", text }]);
+          } catch { /* ignore a malformed point */ }
+          if (it.call_id && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: it.call_id, output: "{\"ok\":true}" } }));
+        }
+        break;
+      }
+      case "response.output_audio_transcript.done": case "response.audio_transcript.done": { const t = s.turns.find((x) => x.key === "r:" + e.response_id); if (t && e.transcript) t.text = e.transcript; bump(); break; }
       case "input_audio_buffer.speech_started": s.userTalking = true; s.waiting = false; break;
       case "input_audio_buffer.speech_stopped": s.userTalking = false; s.waiting = !s.ended; break;
-      case "response.created": { s.waiting = !s.ended; const rid = (e as { response?: { id?: string } }).response?.id; if (rid && !s.ended) s.turns.push({ key: "r:" + rid, who: "partner", text: "" }); break; }
+      case "response.created": { s.waiting = !s.ended; const rid = (e as { response?: { id?: string } }).response?.id; if (rid && !s.ended) s.turns.push({ key: "r:" + rid, who: "partner", text: "" }); bump(); break; }
       case "output_audio_buffer.started": s.waiting = false; break;
       case "response.output_text.done": case "response.text.done": if (s.summaryResolve && e.text) { s.summaryResolve(e.text); s.summaryResolve = undefined; } break;
       case "response.done": {
@@ -146,21 +167,46 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   }
 
   const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  void rev;
+  const lines = r.current.turns.filter((x) => x.text.trim());
+  const MOOD: Record<string, string> = { supportive: "Supportive", neutral: "Neutral", sceptical: "Sceptical", resistant: "Resistant", anxious: "Anxious" };
+  const showRoom = phase === "ready" || phase === "connecting" || phase === "live" || phase === "wrapping";
   return (
-    <div>
-      <div style={{ background: "#060913", borderRadius: 20, border: "1px solid var(--line)", aspectRatio: "4 / 5", maxHeight: "58vh", margin: "0 auto", overflow: "hidden", position: "relative" }}>
-        <DotFace live={live} mood={mood} label={`${persona}, a practice partner`} />
-        {phase === "live" ? <div style={{ position: "absolute", top: 10, insetInlineEnd: 12, fontFamily: "var(--f-mono)", fontSize: 13, color: left <= 60 ? "var(--warn)" : "#9fb0c0" }} aria-live="off">{mm}</div> : null}
+    <div className="rm">
+      <div className="rm-bar">
+        <div><span className="rm-eyebrow">Practice partner · AI</span><b>{persona}</b></div>
+        <div className="rm-bar-r"><span className="rm-chip">{MOOD[mood] ?? mood}</span>{phase === "live" ? <span className={`rm-time${left <= 60 ? " warn" : ""}`} aria-live="off">{mm}</span> : null}</div>
       </div>
-      <p className="note" style={{ textAlign: "center", margin: "10px 0 0" }}>{persona} · practice partner (AI)</p>
-      {phase === "ready" ? <div style={{ textAlign: "center", marginTop: 12 }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Allow the microphone when asked. Say hello when you are ready.</p></div> : null}
-      {phase === "connecting" ? <p className="note" style={{ textAlign: "center" }}>Connecting…</p> : null}
+      {showRoom ? (
+      <div className="rm-grid">
+        <aside className="rm-side rm-left" aria-label="Conversation">
+          <h3>Conversation</h3>
+          <div className="rm-scroll" ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>
+            {lines.length ? lines.map((l, k) => <p key={k} className={l.who === "me" ? "me" : "her"}><span>{l.who === "me" ? "You" : persona}</span>{l.text}</p>) : <p className="rm-empty">What you and {persona} say appears here.</p>}
+          </div>
+        </aside>
+        <div className="rm-stage">
+          <div className="rm-face">
+            <DotFace live={live} mood={mood} label={`${persona}, a practice partner`} />
+          </div>
+          <p className="rm-cap">{phase === "live" ? "Live" : phase === "connecting" ? "Connecting…" : phase === "wrapping" ? "Finishing up…" : "Ready when you are"}</p>
+        </div>
+        <aside className="rm-side rm-right" aria-label="Key points">
+          <h3>Key points</h3>
+          <div className="rm-scroll">
+            {points.length ? points.map((p, k) => <div key={k} className={`rm-point ${p.kind}`}><span>{p.kind === "action" ? "Do next" : "Learning"}</span>{p.text}</div>) : <p className="rm-empty">Key learnings and actions from {persona}&apos;s advice appear here as you talk.</p>}
+          </div>
+        </aside>
+      </div>
+      ) : null}
+      {phase === "ready" ? <div style={{ textAlign: "center", marginTop: 12 }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Use headphones if you can. Allow the microphone when asked. {persona} greets you first.</p></div> : null}
       {phase === "live" ? <div style={{ textAlign: "center", marginTop: 12 }}><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
-      {phase === "wrapping" ? <p className="note" style={{ textAlign: "center" }}>Finishing up…</p> : null}
+      
       {phase === "review" ? (
         <div className="panel" style={{ marginTop: 14 }}>
           <h2>How did it go?</h2>
           <p className="note">The conversation was saved as text (no audio) for you and your coach. Below is a short summary the practice partner wrote about you, with no names. Edit it or clear it. Your coach sees it only if you tick the box.</p>
+          {points.length ? <div style={{ margin: "0 0 12px" }}><b>Key points from this practice</b><ul className="clean">{points.map((p, k) => <li key={k}>{p.kind === "action" ? "Do next: " : ""}{p.text}</li>)}</ul></div> : null}
           <textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={6} maxLength={1200} placeholder="A few lines about what you practised (optional)" style={{ width: "100%" }} />
           <label className="row" style={{ gap: 8, margin: "10px 0" }}><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Also share this summary with my coach</label>
           {err ? <p role="alert" style={{ color: "var(--bad)" }}>{err}</p> : null}

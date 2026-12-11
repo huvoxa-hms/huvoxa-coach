@@ -49,6 +49,7 @@ export function buildInstructions(r: { personaName: string; scenario: string; mo
     `The role you play when they want to rehearse: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
     "After your opening, only respond to what they actually say. If you hear only noise, silence, an echo of your own voice, or words you cannot make out, say nothing, or at most ask them once to say it again. Never invent topics, facts, names or details they have not raised, and never carry on talking on your own.",
+    "Whenever you give advice, feedback or a useful insight, also call the add_key_point tool with one short key learning or one concrete action for them to take. Do not read it out and do not repeat your spoken words in it. Use it at most once or twice per answer, and never during the opening.",
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
     "Always speak English. Only switch to another language if they clearly ask you to, for example \"please speak Arabic\", and then stay in it until they ask to change back.",
     "Do not ask for real names, employers, or private details. If the other person names real people, do not repeat the names.",
@@ -127,6 +128,13 @@ export async function declineRehearsal(db: Db, token: string, rehearsalId: strin
   await audit(db, { actorId: `coachee:${coacheeId}`, action: "rehearsal.declined", entity: "rehearsal", entityId: r.id, coacheeId });
 }
 
+/** The AI calls this while it talks to put a short key learning or action point on the coachee's screen. It is not a repeat of the speech. */
+export const KEY_POINT_TOOL = {
+  type: "function", name: "add_key_point",
+  description: "Put one short key point on the person's screen. Use it for a real learning or a concrete next action from your advice or feedback, not to repeat what you said. Maximum 18 words.",
+  parameters: { type: "object", properties: { kind: { type: "string", enum: ["learning", "action"] }, text: { type: "string", description: "The point, in plain words, 18 words or fewer" } }, required: ["kind", "text"] },
+} as const;
+
 export type Minted = { value: string; expiresAt: number };
 export type Mint = (cfg: { instructions: string; voice: string; model: string }) => Promise<Minted>;
 
@@ -139,7 +147,7 @@ export const mintOpenAiKey: Mint = async ({ instructions, voice, model }) => {
   const res = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" }, noise_reduction: { type: "far_field" }, turn_detection: { type: "server_vad", threshold: 0.75, prefix_padding_ms: 300, silence_duration_ms: 800, create_response: true, interrupt_response: true } }, output: { voice } } } }),
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" }, noise_reduction: { type: "far_field" }, turn_detection: { type: "server_vad", threshold: 0.75, prefix_padding_ms: 300, silence_duration_ms: 800, create_response: false, interrupt_response: true } }, output: { voice } }, tools: [KEY_POINT_TOOL], tool_choice: "auto" } }),
   });
   if (!res.ok) throw new Error(`The voice service refused the request (${res.status})`);
   const j = (await res.json()) as { value?: string; expires_at?: number };
