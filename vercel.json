@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/watch",
       "schedule": "0 4 * * 1"
+    },
+    {
+      "path": "/api/cron/demo",
+      "schedule": "0 23 * * *"
     }
   ]
 }

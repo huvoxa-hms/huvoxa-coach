@@ -1,5 +1,6 @@
 "use server";
 import { eq } from "drizzle-orm";
+import { blockDemo } from "@/lib/demo/guard";
 import { redirect } from "next/navigation";
 import { coachProfiles } from "@/lib/db/schema";
 import { requireCoach } from "@/lib/auth/session";
@@ -11,6 +12,7 @@ import { audit } from "@/lib/security/audit";
 import { db, fail, str } from "./common";
 
 export async function saveAiSettings(f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try {
     const mode = str(f, "mode") === "byok" ? "byok" : "managed";

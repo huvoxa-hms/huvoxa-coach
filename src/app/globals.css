@@ -856,3 +856,6 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 .side-home{margin:0 0 10px;justify-content:center}
 @media(max-width:860px){.side-home{display:none}.mtop .home-btn{margin-inline-start:auto;margin-inline-end:8px;padding:6px 10px}.mtop .credit-pill{margin-inline-start:0}}
 @media(min-width:861px){.mtop .home-btn{display:none}}
+.dm-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;max-width:880px;margin:0 auto}@media(max-width:700px){.dm-grid{grid-template-columns:1fr}}
+.dm-card{border-radius:24px;padding:26px;background:linear-gradient(135deg,#0b1d3a,#0c2c3f 60%,#0a4b52);color:#eefaf8;display:flex;flex-direction:column;gap:10px;align-items:flex-start}.dm-card h2{color:#fff;margin:0}.dm-card p{color:#cfe0ec;margin:0 0 6px}.dm-card .mk-btn.p{background:#4ad2e4;color:#04202a;border:0;margin-top:auto}
+.demo-bar{background:#fff0d8;color:#7a4a00;font-size:13px;text-align:center;padding:7px 12px;border-bottom:1px solid #f2d9a8}.demo-bar a{color:#7a4a00;font-weight:700}

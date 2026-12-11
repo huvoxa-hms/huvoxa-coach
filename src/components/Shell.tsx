@@ -8,6 +8,7 @@ import { getAuth } from "@/lib/auth";
 import { isAdminEmail } from "@/lib/admin/admin";
 import { getDb } from "@/lib/db";
 import { orgsForEmail } from "@/lib/team/service";
+import { isDemoEmail } from "@/lib/demo/access";
 import { coachees, coachMessages, coachProfiles } from "@/lib/db/schema";
 
 /**
@@ -87,7 +88,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
         {admin ? link("/admin", "Admin", I.admin, "admin", 0, "more") : null}
         <div className="who"><ThemeToggle />{name ? <div style={{ fontWeight: 600 }}>{name}</div> : null}<SignOut /></div>
       </aside>
-      <main className="main">{creditPill ? <div className="credit-bar">{creditPill}</div> : null}<div className="wrap">{children}</div></main>
+      <main className="main">{session && isDemoEmail(session.user.email) ? <div className="demo-bar">Demo with invented data. Sending, payments and settings are switched off. It resets every night. <Link href="/contact?kind=coach_access">Get your own</Link></div> : null}{creditPill ? <div className="credit-bar">{creditPill}</div> : null}<div className="wrap">{children}</div></main>
     </div>
   );
 }

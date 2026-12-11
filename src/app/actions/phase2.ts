@@ -1,5 +1,6 @@
 "use server";
 import { headers } from "next/headers";
+import { blockDemo } from "@/lib/demo/guard";
 import { redirect } from "next/navigation";
 import { requireCoach, requireSupervisor, requireUser } from "@/lib/auth/session";
 import { createConsentInvite, submitPortalConsent, usePortalConsent, withdrawPortalConsent } from "@/lib/phase2/consent-portal";
@@ -20,6 +21,7 @@ async function trySend(m: { to: string; subject: string; text: string }) {
 const baseUrl = () => process.env.APP_URL ?? "http://localhost:3000";
 
 export async function createConsentLinkAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createConsentInvite(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
@@ -48,6 +50,7 @@ export async function withdrawConsentPortalAction(token: string, f: FormData) {
 }
 
 export async function inviteSupervisorAction(f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   let link: string;
   try { link = (await inviteSupervisor(db(), actor, str(f, "email"), baseUrl())).link; } catch (e) { return fail("/supervision", e); }
@@ -95,6 +98,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { grantCredits, inviteCoach, revokeCoachInvite, setFrameworkRequestStatus, setSuspended } from "@/lib/admin/admin";
 
 export async function inviteCoachAction(f: FormData) {
+  await blockDemo();
   const a = await requireAdmin();
   const to = str(f, "email");
   try { await inviteCoach(db(), a, to, Number(str(f, "credits") || 0)); } catch (e) { return fail("/admin", e); }
@@ -107,11 +111,13 @@ export async function revokeCoachInviteAction(email: string) {
   redirect("/admin");
 }
 export async function grantCreditsAction(coachId: string, f: FormData) {
+  await blockDemo();
   const a = await requireAdmin();
   try { await grantCredits(db(), a, coachId, Number(str(f, "amount")), str(f, "reason")); } catch (e) { return fail("/admin", e); }
   redirect("/admin?saved=1");
 }
 export async function suspendAction(coachId: string, suspend: boolean) {
+  await blockDemo();
   const a = await requireAdmin();
   try { await setSuspended(db(), a, coachId, suspend); } catch (e) { return fail("/admin", e); }
   redirect("/admin");
@@ -122,6 +128,7 @@ import { addNote, createCoacheeAccess, deleteNote, revokeCoacheeAccess, saveCoac
 import { getCipher } from "@/lib/security/crypto";
 
 export async function createCoacheeLinkAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createCoacheeAccess(db(), actor, coacheeId)).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
@@ -156,8 +163,8 @@ export async function saveFeedbackAction(sessionId: string, f: FormData) {
 import { startCheckout } from "@/lib/billing/billing";
 import { HttpPayPal } from "@/lib/billing/paypal";
 
-export async function buyCreditsAction(packId: string) { return buyFor(packId, null); }
-export async function buyTeamCreditsAction(orgId: string, packId: string) { return buyFor(packId, orgId); }
+export async function buyCreditsAction(packId: string) { await blockDemo(); return buyFor(packId, null); }
+export async function buyTeamCreditsAction(orgId: string, packId: string) { await blockDemo(); return buyFor(packId, orgId); }
 
 async function buyFor(packId: string, orgId: string | null) {
   const { actor } = await requireCoach();
@@ -326,6 +333,7 @@ export async function completeActivityAction(token: string, id: string, f: FormD
 }
 
 export async function createSponsorLinkAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   let token: string;
   try { token = (await createSponsorLink(db(), getCipher(), actor, coacheeId, { sections: f.getAll("section").map(String), themes: str(f, "themes") })).token; } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
@@ -430,6 +438,7 @@ export async function markDataRequestAction(coacheeId: string) {
   redirect(`/coachees/${coacheeId}`);
 }
 export async function approveDataRequestAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try {
     if (str(f, "confirm") !== "DELETE") throw new Error("Type DELETE to confirm");

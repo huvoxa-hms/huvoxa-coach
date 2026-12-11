@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { blockDemo } from "@/lib/demo/guard";
 import { requireCoach } from "@/lib/auth/session";
 import { getCipher } from "@/lib/security/crypto";
 import { requireOwnCoachee } from "@/lib/security/access";
@@ -14,6 +15,7 @@ const base = () => (process.env.APP_URL ?? "").replace(/\/$/, "");
 
 /** Stores the coachee's email in the separate contacts database. The coach confirms the coachee agreed. */
 export async function saveContactAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try {
     await requireOwnCoachee(db(), actor, coacheeId);

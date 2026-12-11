@@ -23,6 +23,8 @@ export const EXAMPLE_STATUS = "example";
 
 const HDS = { Excitable: 34, Skeptical: 61, Cautious: 79, Reserved: 45, Leisurely: 52, Bold: 31, Mischievous: 38, Colorful: 27, Imaginative: 40, Diligent: 88, Dutiful: 57 };
 const MVPI = { Aesthetic: 22, Affiliation: 48, Altruistic: 64, Commercial: 71, Hedonistic: 18, Power: 58, Recognition: 35, Science: 66, Security: 84, Tradition: 77 };
+const MBTI = { Extraversion: 32, Sensing: 74, Thinking: 81, Judging: 78 };
+const HPI = { Adjustment: 38, Ambition: 78, Sociability: 41, "Interpersonal Sensitivity": 46, Prudence: 90, Inquisitive: 52, "Learning Approach": 64 };
 const csv = (o: Record<string, number>) => "scale,score\n" + Object.entries(o).map(([k, v]) => `${k},${v}`).join("\n");
 
 type Line = [speaker: "coach" | "coachee", sec: number, text: string];
@@ -150,7 +152,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
   });
 
   // Assessments: sample scores only, entered through the same licence-confirmed import as real ones.
-  for (const [aid, data] of [["hogan-hds", HDS], ["hogan-mvpi", MVPI]] as const) {
+  for (const [aid, data] of [["hogan-hds", HDS], ["hogan-hpi", HPI], ["mbti", MBTI], ["hogan-mvpi", MVPI]] as const) {
     await confirmLicence(db, actor.userId, aid);
     await importAssessment(db, actor.userId, id, aid, csv(data));
   }
@@ -212,7 +214,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
 
 
   // Questionnaires: a needs analysis before coaching began and again at session 3, plus the three short starters.
-  const { NEEDS_ANALYSIS, WORKING_STYLE, CHANGE_READINESS, ENERGY_CHECK } = await import("@/lib/questionnaires/defs");
+  const { NEEDS_ANALYSIS, WORKING_STYLE, CHANGE_READINESS, ENERGY_CHECK, WHEEL_OF_LIFE } = await import("@/lib/questionnaires/defs");
   const { scoreQuestionnaire } = await import("@/lib/questionnaires/score");
   type Ans = import("@/lib/questionnaires/score").Answers;
   const likertAll = (ids: { id: string }[], v: number[]) => Object.fromEntries(ids.map((it, i) => [it.id, v[i % v.length]!]));
@@ -221,7 +223,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
     wheel: Object.fromEntries(Object.entries(w).map(([k, [imp, sat]]) => [k, { importance: imp, satisfaction: sat }])),
     text,
   });
-  const fill = async (def: typeof NEEDS_ANALYSIS | typeof WORKING_STYLE, a: Ans, at: Date) => {
+  const fill = async (def: typeof NEEDS_ANALYSIS | typeof WORKING_STYLE | typeof WHEEL_OF_LIFE, a: Ans, at: Date) => {
     const scores = scoreQuestionnaire(def, a);
     await db.insert(questionnaireResponses).values({ coacheeId: id, coachId: actor.userId, questionnaireId: def.id, status: "completed", answersEnc: cipher.encrypt(JSON.stringify(a)), scores, assignedAt: new Date(at.getTime() - 86_400_000), completedAt: at });
   };
@@ -235,6 +237,10 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
     [5, 4, 4, 4, 1],
     { why: "Progress is real. I want to keep it when the quarter close gets busy.", other: "I want to talk about the energy side next." },
   ), days(2));
+  await fill(WHEEL_OF_LIFE, {
+    likert: {}, wheel: Object.fromEntries(Object.entries({ career: [9, 6], money: [6, 7], health: [8, 4], relationships: [8, 6], family: [7, 5], growth: [8, 7], fun: [7, 3], purpose: [8, 6] } as Record<string, [number, number]>).map(([k, [imp, sat]]) => [k, { importance: imp, satisfaction: sat }])),
+    text: { first: "Fun and rest. I cannot remember my last full weekend off." },
+  }, days(19));
   await fill(WORKING_STYLE, {
     likert: Object.fromEntries(WORKING_STYLE.items.map((it) => [it.id, ({ s: 5, p: 4, o: 3, c: 3, m: 2 } as Record<string, number>)[it.id[0]!] ?? 3])), wheel: {}, text: {},
   }, days(20));

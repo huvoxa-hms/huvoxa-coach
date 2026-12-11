@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { blockDemo } from "@/lib/demo/guard";
 import { requireCoach } from "@/lib/auth/session";
 import { getCipher } from "@/lib/security/crypto";
 import { db, fail, str } from "./common";
@@ -37,6 +38,7 @@ export async function saveInvoiceToAction(coacheeId: string, f: FormData) {
 
 /** One form, several buttons: mark paid, mark unpaid, create invoice, email statement. */
 export async function billingsAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   const back = `/billings?coachee=${coacheeId}${str(f, "from") ? `&from=${str(f, "from")}` : ""}${str(f, "to") ? `&to=${str(f, "to")}` : ""}`;
   const ids = f.getAll("s").map(String);
@@ -64,6 +66,7 @@ export async function billingsAction(coacheeId: string, f: FormData) {
 }
 
 export async function sendInvoiceAction(invoiceId: string) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try { await sendInvoice(db(), getCipher(), actor, invoiceId); } catch (e) { return fail(`/billings/invoice/${invoiceId}`, e); }
   redirect(`/billings/invoice/${invoiceId}?sent=1`);

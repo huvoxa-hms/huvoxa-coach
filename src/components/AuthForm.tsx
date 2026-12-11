@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { authClient } from "@/lib/auth/client";
+import { isDemoEmail } from "@/lib/demo/access";
+import { demoEnter } from "@/app/actions/demo";
 
 /** Sign in without a password: a one-time link by email, or Face ID / fingerprint once it has been added. */
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -13,6 +15,12 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setBusy(true);
     setError(null);
     const email = String(new FormData(e.currentTarget).get("email")).trim();
+    if (isDemoEmail(email)) {
+      const d = await demoEnter(email);
+      if (d.to) { window.location.href = d.to; return; }
+      setBusy(false);
+      return setError(d.error ?? "The demo is not available right now.");
+    }
     const res = await authClient.signIn.magicLink({ email, callbackURL: "/dashboard", newUserCallbackURL: "/dashboard" });
     setBusy(false);
     if (res.error) return setError(res.error.message ?? "We could not send the link. Try again in a moment.");

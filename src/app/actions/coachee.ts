@@ -1,5 +1,6 @@
 "use server";
 import { getType } from "@/lib/model/coaching-types";
+import { blockDemo } from "@/lib/demo/guard";
 import { getJobLevel } from "@/lib/model/job-levels";
 import { and, eq } from "drizzle-orm";
 import { listModels } from "@/lib/model/custom-models";
@@ -149,6 +150,7 @@ export async function createSessionAction(coacheeId: string) {
 }
 
 export async function deleteCoacheeAction(coacheeId: string, f: FormData) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try {
     if (str(f, "confirm") !== "DELETE") throw new Error('Type DELETE to confirm');
@@ -213,6 +215,7 @@ export async function loadExampleAction() {
 }
 
 export async function removeExampleAction(coacheeId: string) {
+  await blockDemo();
   const { actor } = await requireCoach();
   try {
     const c = await requireOwnCoachee(db(), actor, coacheeId);
