@@ -279,10 +279,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           return <div key={k} className={`ca-step ${state}`}><span className="ca-dot">{state === "done" ? "✓" : i + 1}</span><b>{t}</b><small>{d}</small></div>;
         })}</div>
       </div>
-      <div className="panel"><h2>My goal</h2>
+      <div className="panel half"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it.</p>}
       </div>
-      <div className="panel" id="goal"><h2>How confident am I?</h2>
+      <div className="panel half" id="goal"><h2>How confident am I?</h2>
         <p className="note">How confident are you that you will reach your goal? 0 is not at all, 10 is certain. Rate it now and again every week or two.</p>
         {myRatings.length > 1 ? <Lines labels={myRatings.map((r) => r.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" }))} series={[{ name: "Confidence", values: myRatings.map((r) => r.rating) }]} max={10} /> : null}
         <form action={rateGoalAction.bind(null, token)} className="row">
@@ -320,7 +320,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <p className="note" style={{ margin: "0 0 8px" }}>Your coach set up a safe space to practise a hard conversation out loud. About {rehearsalOffer.maxMinutes} minutes.</p>
           <Link className="btn" href={`/me/${token}/rehearse/${rehearsalOffer.id}`}>Open</Link></div>
       ) : null}
-      <div className="panel" id="reflect"><h2>Reflect on a meeting</h2>
+      <div className="panel half" id="reflect"><h2>Reflect on a meeting</h2>
         <p className="note">Right after a meeting, say or write how it went and what you did. Your coach sees this and can reply. Describe your own approach. Please do not record the meeting or other people.</p>
         <form action={addNoteAction.bind(null, token)}>
           <input type="hidden" name="kind" value="reflection" />
@@ -339,7 +339,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           );
         })}
       </div>
-      <div className="panel" id="next"><h2>For my next session</h2>
+      <div className="panel half" id="next"><h2>For my next session</h2>
         <p className="note">Topics and questions you want to cover. Your coach sees these.</p>
         <form action={addNoteAction.bind(null, token)}>
           <input type="hidden" name="kind" value="topic" />
@@ -401,8 +401,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "reports" ? (
         <>
       <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Keep your assessment reports here, such as personality, 360 or leadership reports from earlier work. They stay private until you release one to {h.coachName}. Once released, they help your coach, and the coaching tools (with names removed), give advice that fits you.</p>
-      <div className="panel"><h2>Add a report</h2><p className="note">PDF only. The text is read on your device. The file itself is not uploaded.</p><ReportUpload action={addReportAction.bind(null, token)} /></div>
-      <div className="panel"><h2>My reports</h2>
+      <div className="panel half"><h2>Add a report</h2><p className="note">PDF only. The text is read on your device. The file itself is not uploaded.</p><ReportUpload action={addReportAction.bind(null, token)} /></div>
+      <div className="panel half"><h2>My reports</h2>
         {myReportsList.length === 0 ? <p className="note" style={{ margin: 0 }}>Nothing yet.</p> : myReportsList.map((r) => (
           <div key={r.id} className="card" style={{ marginBottom: 8 }}>
             <b>{r.title}</b> <span className="note">{r.at.toLocaleDateString("en-GB")}</span>
@@ -420,14 +420,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "settings" ? (
         <>
       <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Your details, how you want to be reminded, and how to keep the app on your phone. Change anything here at any time.</p>
-      <div className="panel"><h2>About you</h2>
+      <div className="panel half"><h2>About you</h2>
         <div className="row" style={{ gap: 14, marginBottom: 10 }}><Avatar photo={myPhoto} label="Me" size={64} /><PhotoPicker save={savePhotoAction.bind(null, token)} remove={removePhotoAction.bind(null, token)} hasPhoto={!!myPhoto} /></div>
         <form action={saveMyProfileAction.bind(null, token)}>
           <label className="f">What should we call you?<input name="preferredName" defaultValue={o2?.coachee.preferredName ?? ""} maxLength={40} placeholder={myName} /></label>
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save</button></div>
         </form>
       </div>
-      <div className="panel"><h2>Invoice details</h2>
+      <div className="panel half"><h2>Invoice details</h2>
         <p className="note">Only if someone is paying for your coaching and needs an invoice. Your coach uses these on invoices to you or your company. Leave empty if you do not need invoices.</p>
         <form action={saveMyInvoiceToAction.bind(null, token)}>
           <label className="f">Invoice to (your name or company)<input name="name" defaultValue={myInv.name} style={{ width: "100%" }} /></label>
@@ -437,20 +437,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save invoice details</button></div>
         </form>
       </div>
-      <div className="panel"><h2>Reminders</h2>
+      <div className="panel half"><h2>Reminders</h2>
         <p className="note">Notifications on your phone, like a chat app: a gentle nudge for your experiments and sessions, and a notice when your coach writes to you. Nothing private ever shows on your lock screen. Turn it on or off here at any time.</p>
         <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} bare />
       </div>
-      <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Download as an app on your phone</h2>
-        <p className="note">Put this page on your home screen so it opens like an app, with its own icon. It also lets notifications reach you.</p>
-        <div className="ca-install">
-          <div><span className="eyebrow">iPhone (Safari)</span>
-            <ol><li>Open your link in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open it from your home screen, then turn on reminders above.</li></ol></div>
-          <div><span className="eyebrow">Samsung and other Android</span>
-            <ol><li>Open your link in <b>Samsung Internet</b> or <b>Chrome</b>.</li><li>Tap the menu: <b>&#8801;</b> in Samsung Internet, <b>&#8942;</b> in Chrome.</li><li>Tap <b>Add page to</b> and choose <b>Home screen</b> (Samsung Internet), or <b>Install app</b> (Chrome).</li><li>Tap <b>Install</b> or <b>Add</b>, then open it from your home screen.</li></ol></div>
-        </div>
-        <p className="note">Your coach can send you a new link at any time if you change phone.</p></div>
-      <div className="panel" id="data"><h2>Your data</h2>
+      <div className="panel half" id="data"><h2>Your data</h2>
         <p className="note">You can ask {h.coachName} to delete everything held about you. Your private notes and private reports are never visible to your coach.</p>
         {reqStatus ? (
           <>
@@ -466,6 +457,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={requestDataDeletionAction.bind(null, token)}><button className="btn ghost">Request deletion of my data</button><p className="note" style={{ marginTop: 8 }}>This sends a request to {h.coachName}. Nothing is deleted until they approve it, and you can cancel before then.</p></form>
         )}
       </div>
+      <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Download as an app on your phone</h2>
+        <p className="note">Put this page on your home screen so it opens like an app, with its own icon. It also lets notifications reach you.</p>
+        <div className="ca-install">
+          <div><span className="eyebrow">iPhone (Safari)</span>
+            <ol><li>Open your link in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open it from your home screen, then turn on reminders above.</li></ol></div>
+          <div><span className="eyebrow">Samsung and other Android</span>
+            <ol><li>Open your link in <b>Samsung Internet</b> or <b>Chrome</b>.</li><li>Tap the menu: <b>&#8801;</b> in Samsung Internet, <b>&#8942;</b> in Chrome.</li><li>Tap <b>Add page to</b> and choose <b>Home screen</b> (Samsung Internet), or <b>Install app</b> (Chrome).</li><li>Tap <b>Install</b> or <b>Add</b>, then open it from your home screen.</li></ol></div>
+        </div>
+        <p className="note">Your coach can send you a new link at any time if you change phone.</p></div>
         </>
       ) : null}
 
