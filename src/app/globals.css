@@ -614,9 +614,8 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 
 /* ===== Coachee app: backdrop, chat, upload, request tracker ===== */
 /* The login picture, softened, sits behind the whole app. */
-.ca::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,.18)), url(/brand/login-bg.webp) right bottom / cover no-repeat; }
-@media (max-width: 760px) { .ca::before { background-image: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.2)), url(/brand/login-bg-m.webp); background-position: center bottom; } }
+body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,.18)), url(/brand/login-bg.webp) right bottom / cover no-repeat fixed; }
+@media (max-width: 760px) { body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.2)), url(/brand/login-bg-m.webp) center bottom / cover no-repeat fixed; } }
 .ca-side { backdrop-filter: blur(6px); background: rgba(251,248,241,.9); }
 .ca .ca-stat { background: rgba(251,248,241,.92); }
 .ca .card { background: rgba(255,255,255,.7); }
