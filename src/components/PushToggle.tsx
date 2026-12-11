@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 const b64 = (s: string) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
 
 /** Turns reminders on or off. The notification itself is a generic line, so nothing private shows on a lock screen. */
-export default function PushToggle({ token, publicKey }: { token: string; publicKey: string }) {
+export default function PushToggle({ token, publicKey, bare = false }: { token: string; publicKey: string; bare?: boolean }) {
   const [supported, setSupported] = useState(false);
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,8 +35,8 @@ export default function PushToggle({ token, publicKey }: { token: string; public
     } catch { setMsg("Could not turn reminders off."); }
   }
   return (
-    <div className="panel"><h2>Reminders</h2>
-      <p className="note">A short nudge when something is waiting for you. It never shows what your coaching is about.</p>
+    <div className={bare ? undefined : "panel"}>{bare ? null : <h2>Reminders</h2>}
+      <p className="note">A short nudge when something is waiting for you, and when your coach writes to you. It never shows what your coaching is about.</p>
       {on ? <button className="btn ghost" type="button" onClick={disable}>Turn reminders off</button> : <button className="btn" type="button" onClick={enable}>Turn reminders on</button>}
       {msg ? <p className="note" role="status">{msg}</p> : null}
     </div>

@@ -1,4 +1,5 @@
 import PasskeyPanel from "@/components/PasskeyPanel";
+import CoachPushToggle from "@/components/CoachPushToggle";
 import { getCipher } from "@/lib/security/crypto";
 import { BRAND_COLOURS, brandOf } from "@/lib/brand/service";
 import { saveBrandAction, saveLogoAction, removeLogoAction } from "@/app/actions/settings";
@@ -36,6 +37,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
 
+      <div className="panel" style={{ marginTop: 16 }}>
+        <h2>Message notifications</h2>
+        <p className="lead">Get a short notice on this device when a coachee writes to you or sends a request, like a chat app. It never says who or what. Turn it on once on each device you use.</p>
+        <CoachPushToggle publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+      </div>
       <div className="panel" style={{ marginTop: 16 }}>
         <h2>AI engine</h2>
         <p className="lead">Every request goes through the app&apos;s own protection and instructions, whichever option you choose.</p>

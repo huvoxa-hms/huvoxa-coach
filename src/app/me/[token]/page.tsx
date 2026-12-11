@@ -11,6 +11,8 @@ import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome } from "@/lib/phase2/coachee-app";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
 import PushToggle from "@/components/PushToggle";
+import Chat from "@/components/Chat";
+import { receiptFor, requestStatus } from "@/lib/phase2/data-request";
 import VoiceRecorder from "@/components/VoiceRecorder";
 import Link from "next/link";
 import BookCover from "@/components/BookCover";
@@ -20,7 +22,7 @@ import ReportUpload from "@/components/ReportUpload";
 import { myReports } from "@/lib/phase2/reports";
 import { myInvoiceTo } from "@/lib/billings/service";
 import { greetingName } from "@/lib/rehearsal/service";
-import { addReportAction, reportSharedAction, deleteReportAction, saveMyProfileAction, saveMyInvoiceToAction } from "@/app/actions/phase2";
+import { addReportAction, reportSharedAction, deleteReportAction, saveMyProfileAction, saveMyInvoiceToAction, requestDataDeletionAction, cancelDataRequestAction } from "@/app/actions/phase2";
 import { activitiesForCoachee, ratingsForCoachee } from "@/lib/progress/service";
 import { Lines } from "@/components/charts";
 import { completeActivityAction, rateGoalAction } from "@/app/actions/phase2";
@@ -54,6 +56,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { token } = await params;
   const { error, welcome, done, tab: tabParam } = await searchParams;
   const h = await coacheeHome(getDb(), getCipher(), token);
+  if (!h) {
+    const gone = await receiptFor(getDb(), token).catch(() => null);
+    if (gone) return <main className="wrap ca" style={{ maxWidth: 640 }}><div className="panel"><span className="eyebrow">Your data</span><h1>Your data has been deleted</h1><p className="lead">Your request was approved on {gone.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}. Everything held about you in this coaching space has been deleted. Nothing is left to open here.</p></div></main>;
+  }
   if (!h) return <main className="wrap"><h1>This link is not valid any more</h1><p className="lead">Ask your coach for a new one.</p></main>;
   const myPhoto = (await openAccess(getDb(), token).then((o) => (o ? photoOf(getCipher(), o.coachee) : null)).catch(() => null));
   const thread = await threadForCoachee(getDb(), getCipher(), token);
@@ -76,9 +82,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     : res.length ? { t: `${res.length} resource${res.length > 1 ? "s" : ""} picked for you`, d: "Talks and reads chosen to help with your goal.", href: `${base}?tab=library`, b: "Explore" }
     : { t: "Rate your confidence", d: "A quick rating now makes your progress visible later.", href: `${base}?tab=journey#goal`, b: "Rate" };
   const o2 = await openAccess(getDb(), token);
+  const reqStatus = o2 ? requestStatus(o2.coachee) : null;
   const topics = h.notes.filter((n) => n.kind === "topic");
   const notes = h.notes.filter((n) => n.kind === "note");
   const reflections = h.notes.filter((n) => n.kind === "reflection");
+  const history = h.notes.filter((n) => n.kind === "note" || n.kind === "reflection").sort((x, y) => y.at.getTime() - x.at.getTime());
   const tips = h.advice.filter((a) => a.kind === "tip");
   const replyFor = (id: string) => h.advice.find((a) => a.sourceNoteId === id);
   const myName = o2?.coachee.preferredName || greetingName(o2?.coachee.label) || "there";
@@ -94,7 +102,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <main className="wrap ca" style={{ maxWidth: 1180, ...(h.brand.colour ? ({ "--accent": h.brand.colour, "--accent-ink": "#ffffff" } as React.CSSProperties) : {}) }}>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {welcome ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>You are set up. Your consent is saved, and this is your coaching space.</div> : null}
-      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "report" ? "Saved. Your report is private until you release it." : done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : done === "rated" ? "Thank you. Your feedback was sent without your name." : "Thank you. Your answers are with your coach."}</div> : null}
+      {done ? <div className="alert" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>{done === "report" ? "Saved. Your report is private until you release it." : done === "sponsor" ? "Saved. Your choice about sharing is in effect now." : done === "rated" ? "Thank you. Your feedback was sent without your name." : done === "data" ? "Your request was sent to your coach." : "Thank you. Your answers are with your coach."}</div> : null}
       <div className="ca-shell">
       <aside className="ca-side" aria-label="Sections">
         <div className="ca-brand">
@@ -346,15 +354,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "messages" ? (
         <>
-      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>A direct line to your coach between sessions.</p>
-      <div className="panel" id="messages">
-        <h2>Messages with {h.coachName}</h2>
-        {thread.length ? <div className="chat" aria-label="Conversation">{thread.map((m) => <div key={m.id} className={`bubble ${m.from === "coach" ? "them" : "me"}`}>{m.text}<small>{m.from === "coach" ? h.coachName : "You"}</small></div>)}</div> : <p className="note">No messages yet. Say hello, or ask something small.</p>}
-        <form action={sendCoacheeMessageAction.bind(null, token)}>
-          <label className="f" htmlFor="msg">Write a message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
-          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
-        </form>
-        <p className="note">Not for emergencies. If you are in crisis, contact local emergency services.</p>
+      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>A direct line to your coach between sessions. You get a notification on your phone when {h.coachName} writes back, once you have turned reminders on in Settings.</p>
+      <div id="messages" style={{ gridColumn: "1 / -1" }}>
+        <Chat me="coachee" themName={h.coachName} messages={thread.map((m) => ({ id: m.id, from: m.from, text: m.text, at: m.at.toISOString(), read: m.read }))} action={sendCoacheeMessageAction.bind(null, token)} />
+        <p className="note" style={{ marginTop: 10 }}>Not for emergencies. If you are in crisis, contact local emergency services. Turn on reminders in Settings to get a notification when {h.coachName} writes back.</p>
       </div>
         </>
       ) : null}
@@ -372,16 +375,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save</button></div>
         </form>
         <VoiceRecorder token={token} kind="note" label="Record a voice note" />
-        {notes.map((n) => (
-          <div key={n.id} className="card" style={{ marginTop: 8 }}>
-            <p style={{ margin: 0, whiteSpace: "pre-line" }}>{n.text}</p>
-            <div className="row" style={{ marginTop: 6 }}>
-              <span className="pill">{n.shared ? "Sent to coach" : "Private"}</span>
-              {n.shared ? null : <form action={shareNoteAction.bind(null, token, n.id)}><button className="btn ghost">Send to coach</button></form>}
-              <form action={deleteNoteAction.bind(null, token, n.id)}><button className="btn ghost">Delete</button></form>
+      </div>
+      <div className="panel" id="history"><h2>My notebook history</h2>
+        <p className="note">Everything you have written, newest first, so you can look back and see how your thinking has moved. Reflections stay here too, with any reply from {h.coachName}.</p>
+        {history.length === 0 ? <p className="note" style={{ margin: 0 }}>Nothing yet. Your notes and reflections will collect here.</p> : history.map((n, i) => {
+          const month = n.at.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Asia/Dubai" });
+          const newMonth = i === 0 || month !== history[i - 1]!.at.toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "Asia/Dubai" });
+          const r = n.kind === "reflection" ? replyFor(n.id) : undefined;
+          return (
+            <div key={n.id}>
+              {newMonth ? <h3 className="ca-month">{month}</h3> : null}
+              <div className="card" style={{ marginBottom: 8 }}>
+                <div className="row" style={{ marginBottom: 6 }}><span className="pill">{n.kind === "reflection" ? "Reflection" : "Note"}</span><span className="note">{n.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" })}</span><span className="pill">{n.shared ? "Sent to coach" : "Private"}</span></div>
+                <p style={{ margin: 0, whiteSpace: "pre-line" }}>{n.text}</p>
+                {r ? <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--line)" }}><p className="note" style={{ margin: 0 }}>Reply from {h.coachName}</p><p style={{ margin: 0, whiteSpace: "pre-line" }}>{r.text}</p></div> : null}
+                {n.kind === "note" ? <div className="row" style={{ marginTop: 8 }}>{n.shared ? null : <form action={shareNoteAction.bind(null, token, n.id)}><button className="btn ghost">Send to coach</button></form>}<form action={deleteNoteAction.bind(null, token, n.id)}><button className="btn ghost">Delete</button></form></div> : null}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
       <p className="note">Your coach cannot see private notes. You can ask your coach to delete everything about you at any time.</p>
         </>
@@ -426,11 +438,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </form>
       </div>
       <div className="panel"><h2>Reminders</h2>
-        <p className="note">Gentle nudges for your experiments and sessions. The message never shows anything private on your lock screen. Turn it on or off here at any time.</p>
-        <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+        <p className="note">Notifications on your phone, like a chat app: a gentle nudge for your experiments and sessions, and a notice when your coach writes to you. Nothing private ever shows on your lock screen. Turn it on or off here at any time.</p>
+        <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} bare />
       </div>
-      <div className="panel"><h2>Keep this on your phone</h2><p className="note">Open this page on your phone and use &ldquo;Add to Home Screen&rdquo; so it opens like an app. Your coach can also send you a new link at any time.</p></div>
-      <div className="panel"><h2>Your data</h2><p className="note">You can ask {h.coachName} to delete everything about you at any time. Private notes and private reports are never visible to your coach.</p></div>
+      <div className="panel"><h2>Download as an app on your phone</h2>
+        <p className="note">Put this page on your home screen so it opens like an app, with its own icon. It also lets notifications reach you.</p>
+        <div className="ca-install">
+          <div><span className="eyebrow">iPhone (Safari)</span>
+            <ol><li>Open your link in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (the square with an arrow).</li><li>Scroll and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open it from your home screen, then turn on reminders above.</li></ol></div>
+          <div><span className="eyebrow">Samsung and other Android</span>
+            <ol><li>Open your link in <b>Samsung Internet</b> or <b>Chrome</b>.</li><li>Tap the menu: <b>&#8801;</b> in Samsung Internet, <b>&#8942;</b> in Chrome.</li><li>Tap <b>Add page to</b> and choose <b>Home screen</b> (Samsung Internet), or <b>Install app</b> (Chrome).</li><li>Tap <b>Install</b> or <b>Add</b>, then open it from your home screen.</li></ol></div>
+        </div>
+        <p className="note">Your coach can send you a new link at any time if you change phone.</p></div>
+      <div className="panel" id="data"><h2>Your data</h2>
+        <p className="note">You can ask {h.coachName} to delete everything held about you. Your private notes and private reports are never visible to your coach.</p>
+        {reqStatus ? (
+          <>
+            <ol className="ca-track" aria-label="Request status">
+              <li className="done"><b>Requested</b><small>{o2?.coachee.deletionRequestedAt ? o2.coachee.deletionRequestedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" }) : ""}</small></li>
+              <li className={reqStatus === "in_progress" ? "done" : ""}><b>In progress</b><small>{h.coachName} is on it</small></li>
+              <li><b>Approved</b><small>Everything deleted</small></li>
+            </ol>
+            <p className="note">{reqStatus === "in_progress" ? `${h.coachName} has seen your request and is working on it.` : `Your request has been sent to ${h.coachName}.`} You will see Approved here once it is done.</p>
+            <form action={cancelDataRequestAction.bind(null, token)}><button className="btn ghost">Cancel my request</button></form>
+          </>
+        ) : (
+          <form action={requestDataDeletionAction.bind(null, token)}><button className="btn ghost">Request deletion of my data</button><p className="note" style={{ marginTop: 8 }}>This sends a request to {h.coachName}. Nothing is deleted until they approve it, and you can cancel before then.</p></form>
+        )}
+      </div>
         </>
       ) : null}
 

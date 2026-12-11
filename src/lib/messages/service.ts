@@ -30,7 +30,7 @@ export async function sendFromCoachee(db: Db, cipher: Cipher, token: string, tex
   const [prior] = await db.select({ id: coachMessages.id }).from(coachMessages).where(and(eq(coachMessages.coacheeId, o.coachee.id), eq(coachMessages.sender, "coachee"), isNull(coachMessages.readAt))).limit(1);
   const [m] = await db.insert(coachMessages).values({ coacheeId: o.coachee.id, coachId: o.access.coachId, sender: "coachee", bodyEnc: cipher.encrypt(body) }).returning();
   await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "message.sent", entity: "coach_message", entityId: m!.id, coacheeId: o.coachee.id });
-  return { firstUnread: !prior, coachId: o.access.coachId };
+  return { firstUnread: !prior, coachId: o.access.coachId, coacheeId: o.coachee.id };
 }
 
 const toMessage = (cipher: Cipher, r: typeof coachMessages.$inferSelect): Message => ({ id: r.id, from: r.sender as "coach" | "coachee", text: cipher.decrypt(r.bodyEnc), at: r.createdAt, read: !!r.readAt });

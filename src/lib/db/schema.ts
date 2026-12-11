@@ -211,6 +211,8 @@ export const coachees = pgTable(
     practiceConsentVersion: integer("practice_consent_version").notNull().default(0),
     createdAt: createdAt(),
     deletionRequestedAt: timestamp("deletion_requested_at", { withTimezone: true }),
+    /** requested | in_progress. Approval deletes everything and leaves only a receipt (deletion_receipts). */
+    dataRequestStatus: text("data_request_status"),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
   (t) => [index("coachees_coach_idx").on(t.coachId), uniqueIndex("coachees_label_per_coach").on(t.coachId, t.label)],
@@ -1112,4 +1114,21 @@ export const coachBooks = pgTable("coach_books", {
   isbn: text("isbn"),
   why: text("why"),
   createdAt: createdAt(),
+});
+
+/** Browser push for the coach (a coachee wrote to them). Generic notice only. */
+export const coachPushSubscriptions = pgTable("coach_push_subscriptions", {
+  id: id(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  createdAt: createdAt(),
+});
+
+/** Kept after a coachee's data is deleted so their old link can say so. Holds a link hash and a date, nothing personal. */
+export const deletionReceipts = pgTable("deletion_receipts", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  approvedAt: timestamp("approved_at", { withTimezone: true }).notNull().defaultNow(),
 });

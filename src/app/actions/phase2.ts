@@ -403,3 +403,37 @@ export async function setBookAction(f: FormData) {
   try { await setBook(db(), actor, { title: str(f, "title"), author: str(f, "author"), isbn: str(f, "isbn"), why: str(f, "why") }); } catch (e) { return fail("/resources", e); }
   redirect("/resources?done=book");
 }
+
+/* ---------- Data request (coachee asks for everything to be deleted) ---------- */
+import { approveAndDelete, cancelRequest, markInProgress, requestDeletion } from "@/lib/phase2/data-request";
+import { getStorage } from "@/lib/pipeline/byo-storage";
+import { pushToCoach, WebPushSender } from "@/lib/phase2/push";
+import { coachEmail } from "@/lib/messages/service";
+
+export async function requestDataDeletionAction(token: string) {
+  let r: { coachId: string; coacheeId: string; already: boolean };
+  try { r = await requestDeletion(db(), token); } catch (e) { return fail(`/me/${token}`, e); }
+  if (!r.already) {
+    const url = `/coachees/${r.coacheeId}`;
+    try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoach(db(), new WebPushSender(), r.coachId, { title: "Huvoxa Coach", body: "A coachee sent you a request.", url, tag: "request" }); } catch { /* best effort */ }
+    try { const to = await coachEmail(db(), r.coachId); if (to && process.env.RESEND_API_KEY) await trySend({ to, subject: "A coachee sent you a request", text: `One of your coachees asked for their data to be deleted. Sign in to review it:\n${baseUrl()}${url}` }); } catch { /* best effort */ }
+  }
+  redirect(`/me/${token}?tab=settings&done=data#data`);
+}
+export async function cancelDataRequestAction(token: string) {
+  try { await cancelRequest(db(), token); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}?tab=settings#data`);
+}
+export async function markDataRequestAction(coacheeId: string) {
+  const { actor } = await requireCoach();
+  try { await markInProgress(db(), actor, coacheeId); } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect(`/coachees/${coacheeId}`);
+}
+export async function approveDataRequestAction(coacheeId: string, f: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    if (str(f, "confirm") !== "DELETE") throw new Error("Type DELETE to confirm");
+    await approveAndDelete(db(), getStorage(db(), getCipher()), actor, coacheeId);
+  } catch (e) { return fail(`/coachees/${coacheeId}`, e); }
+  redirect("/dashboard");
+}

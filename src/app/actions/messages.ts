@@ -6,7 +6,7 @@ import { requireOwnCoachee } from "@/lib/security/access";
 import { audit } from "@/lib/security/audit";
 import { contactsConfigured, getContacts, looksLikeEmail, unsubscribeToken } from "@/lib/contacts/store";
 import { coachEmail, sendFromCoach, sendFromCoachee } from "@/lib/messages/service";
-import { pushToCoachee, WebPushSender } from "@/lib/phase2/push";
+import { pushToCoach, pushToCoachee, WebPushSender } from "@/lib/phase2/push";
 import { sendEmail } from "@/lib/email";
 import { db, fail, str } from "./common";
 
@@ -39,7 +39,7 @@ export async function removeContactAction(coacheeId: string) {
 
 /** A new message reaches the coachee by push and, if they have given an address, by a generic email (at most one an hour). */
 export async function notifyCoacheeOfMessage(coacheeId: string) {
-  try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoachee(db(), new WebPushSender(), coacheeId, { title: "Your coaching", body: "You have a new message." }); } catch { /* push is best effort */ }
+  try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoachee(db(), new WebPushSender(), coacheeId, { title: "Your coaching", body: "You have a new message.", url: "?tab=messages", tag: "msg" }); } catch { /* push is best effort */ }
   try {
     const [c] = await getContacts().get("coachee", [coacheeId]);
     if (c && !c.unsubscribed && (!c.lastSentAt || Date.now() - c.lastSentAt.getTime() > 3_600_000)) {
@@ -57,8 +57,10 @@ export async function sendCoachMessageAction(coacheeId: string, f: FormData) {
 }
 
 export async function sendCoacheeMessageAction(token: string, f: FormData) {
-  let r: { firstUnread: boolean; coachId: string };
+  let r: { firstUnread: boolean; coachId: string; coacheeId: string };
   try { r = await sendFromCoachee(db(), getCipher(), token, str(f, "text")); } catch (e) { return fail(`/me/${token}`, e); }
+  // Like a chat app: every message reaches the coach's phone at once. Email stays a once-per-unread-run backup.
+  try { if (process.env.VAPID_PRIVATE_KEY) await pushToCoach(db(), new WebPushSender(), r.coachId, { title: "Huvoxa Coach", body: "A coachee sent you a message.", url: `/coachees/${r.coacheeId}?tab=connect&part=messages#messages`, tag: "msg" }); } catch { /* push is best effort */ }
   if (r.firstUnread) {
     try {
       const to = await coachEmail(db(), r.coachId);

@@ -1,4 +1,7 @@
 import { threadForCoach } from "@/lib/messages/service";
+import Chat from "@/components/Chat";
+import { requestStatus } from "@/lib/phase2/data-request";
+import { approveDataRequestAction, markDataRequestAction } from "@/app/actions/phase2";
 import { sponsorStatus, SECTIONS } from "@/lib/sponsor/service";
 import { ZONES } from "@/lib/schedule/service";
 import { contactsConfigured, getContacts } from "@/lib/contacts/store";
@@ -111,7 +114,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="pagehead"><span className="eyebrow">Coachee</span>
             <div className="row" style={{ gap: 14 }}><Avatar photo={photoOf(getCipher(), c)} label={c.label} size={56} /><h1>{c.label}</h1></div></div>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
-      {c.deletionRequestedAt ? <div className="alert" role="alert" style={{ marginTop: 12 }}>This coachee has asked for everything held about them to be deleted. Use "Delete everything" at the bottom of this page.</div> : null}
+      {requestStatus(c) ? (
+        <div className="alert" role="alert" style={{ marginTop: 12 }}>
+          <b>{c.label} asked for everything held about them to be deleted.</b> Status: {requestStatus(c) === "in_progress" ? "In progress" : "Requested"}. Approving deletes everything at once and cannot be undone; the coachee then sees that it was approved.
+          <div className="row" style={{ marginTop: 8 }}>
+            {requestStatus(c) === "requested" ? <form action={markDataRequestAction.bind(null, id)}><button className="btn ghost">Mark as in progress</button></form> : null}
+            <form action={approveDataRequestAction.bind(null, id)} className="row"><input name="confirm" type="text" aria-label="Type DELETE" placeholder="Type DELETE" style={{ width: 150 }} /><button className="btn danger">Approve and delete everything</button></form>
+          </div>
+        </div>
+      ) : null}
       {c.supervisorShareDeclinedAt ? <p className="note">This coachee has said no to supervision sharing.</p> : null}
       <nav className="tabs" aria-label="Coachee sections">
         {TABS.map(([k, t]) => <Link key={k} href={`${self}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}>{t}{k === "overview" && mySignals.some((x) => x.tone === "warn") ? <span className="dot">{mySignals.filter((x) => x.tone === "warn").length}</span> : null}{k === "resources" && resAud.some((a) => a.state === "suggested") ? <span className="dot">{resAud.filter((a) => a.state === "suggested").length}</span> : null}</Link>)}
@@ -385,11 +396,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="panel" id="messages">
         <h2>Messages</h2>
         <p className="lead">Short messages between you and this coachee, in their coaching space. They get a generic notification (push, and email if you add an address below). Not for urgent or crisis matters.</p>
-        {thread.length ? <div className="chat" aria-label="Conversation">{thread.map((m) => <div key={m.id} className={`bubble ${m.from === "coach" ? "me" : "them"}`}>{m.text}<small>{m.from === "coach" ? "You" : "Coachee"} · {new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></div>)}</div> : <p className="note">No messages yet.</p>}
-        <form action={sendCoachMessageAction.bind(null, id)}>
-          <label className="f" htmlFor="msg">Message</label><textarea id="msg" name="text" rows={3} maxLength={2000} required />
-          <div className="row" style={{ marginTop: 8 }}><button className="btn">Send</button></div>
-        </form>
+        <Chat me="coach" themName={c.label} messages={thread.map((m) => ({ id: m.id, from: m.from, text: m.text, at: new Date(m.at).toISOString(), read: m.read }))} action={sendCoachMessageAction.bind(null, id)} />
+        <p className="note" style={{ marginTop: 10 }}>Want a notification on this device when a coachee writes to you? Turn it on in <a href="/settings">Settings</a>.</p>
         <h3 style={{ marginTop: 20 }}>Reminder emails</h3>
         {hasEmail ? (
           <div className="row"><span className="pill">Address saved</span><form action={removeContactAction.bind(null, id)}><button className="btn ghost">Remove the address</button></form></div>

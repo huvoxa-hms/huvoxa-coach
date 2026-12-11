@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import * as webpush from "web-push";
 import type { Db } from "@/lib/db";
-import { pushSubscriptions } from "@/lib/db/schema";
+import { coachPushSubscriptions, pushSubscriptions } from "@/lib/db/schema";
 import { computeNudges, openAccess } from "./coachee-app";
 
 /**
@@ -56,10 +56,30 @@ export async function sendDueReminders(db: Db, sender: PushSender, now = new Dat
 }
 
 /** Immediate generic push to one coachee's devices, for a new message. */
-export async function pushToCoachee(db: Db, sender: PushSender, coacheeId: string, payload: { title: string; body: string }) {
+export async function pushToCoachee(db: Db, sender: PushSender, coacheeId: string, payload: { title: string; body: string; url?: string; tag?: string }) {
   const subs = await db.select().from(pushSubscriptions).where(eq(pushSubscriptions.coacheeId, coacheeId));
   for (const s of subs) {
     try { await sender.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload)); }
     catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id)); }
+  }
+}
+
+/* ---------- Coach devices ---------- */
+
+export async function saveCoachPush(db: Db, userId: string, sub: PushSub) {
+  if (!sub?.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys?.auth) throw new Error("Invalid subscription");
+  await db.insert(coachPushSubscriptions).values({ userId, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth })
+    .onConflictDoUpdate({ target: coachPushSubscriptions.endpoint, set: { userId, p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+}
+export async function removeCoachPush(db: Db, userId: string, endpoint: string) {
+  await db.delete(coachPushSubscriptions).where(and(eq(coachPushSubscriptions.endpoint, endpoint), eq(coachPushSubscriptions.userId, userId)));
+}
+
+/** Immediate generic push to the coach's devices, for a new message or a request from a coachee. Never says who or what. */
+export async function pushToCoach(db: Db, sender: PushSender, userId: string, payload: { title: string; body: string; url?: string; tag?: string }) {
+  const subs = await db.select().from(coachPushSubscriptions).where(eq(coachPushSubscriptions.userId, userId));
+  for (const s of subs) {
+    try { await sender.send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload)); }
+    catch (e) { const code = (e as { statusCode?: number }).statusCode; if (code === 404 || code === 410) await db.delete(coachPushSubscriptions).where(eq(coachPushSubscriptions.id, s.id)); }
   }
 }
