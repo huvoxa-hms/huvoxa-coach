@@ -44,6 +44,8 @@ export function buildInstructions(r: { personaName: string; scenario: string; mo
     `You are ${r.personaName}, a fictional person in a practice conversation. Stay in the role while the practice runs.`,
     `The situation: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
+    "Never speak first. Wait in silence until the other person has clearly said something to you. If you hear only noise, silence, an echo of your own voice, or words you cannot make out, say nothing, or at most ask them once to say it again. Never answer something that was not said to you.",
+    "Only respond to what the other person actually says. Never invent topics, facts, names or details they have not raised, and never carry on talking on your own.",
     "Speak like a real colleague: one to three short sentences at a time, then stop and let the other person answer. Never give long speeches and never lecture.",
     "Always speak English. Begin in English and stay in English, even if you are unsure what you heard or hear background noise. Only switch to another language if the other person clearly asks you to, for example by saying \"please speak Arabic\", and then stay in that language until they ask to change back.",
     "Do not ask for real names, employers, or private details. If the other person names real people, do not repeat the names.",
@@ -127,7 +129,7 @@ export const mintOpenAiKey: Mint = async ({ instructions, voice, model }) => {
   const res = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" } }, output: { voice } } } }),
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" }, noise_reduction: { type: "far_field" }, turn_detection: { type: "server_vad", threshold: 0.75, prefix_padding_ms: 300, silence_duration_ms: 800, create_response: true, interrupt_response: true } }, output: { voice } } } }),
   });
   if (!res.ok) throw new Error(`The voice service refused the request (${res.status})`);
   const j = (await res.json()) as { value?: string; expires_at?: number };

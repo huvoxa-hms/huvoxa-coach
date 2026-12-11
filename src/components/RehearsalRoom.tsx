@@ -21,7 +21,7 @@ function addUsage(into: Usage, u?: RtUsage) {
 type Phase = "ready" | "connecting" | "live" | "wrapping" | "review" | "done" | "error";
 
 const SUMMARY_ASK =
-  "Step out of the role now. In four short lines, written about 'the practitioner' (never use any names), say what they did well, what looked hard, and one thing to try next time. Plain text only.";
+  "Step out of the role now. Base this ONLY on what the practitioner actually said in this conversation. Do not invent anything. In four short lines, written about 'the practitioner' (never use any names), say what they did well, what looked hard, and one thing to try next time, each tied to something they really said. If they said little or nothing, write only: 'There was not enough said in this practice to give feedback.' Plain text only.";
 
 export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   token: string; id: string; persona: string; mood: string;
@@ -124,7 +124,8 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
     const seconds = Math.round((Date.now() - s.started) / 1000);
     s.mic?.getTracks().forEach((t) => (t.enabled = false));
     let text = "";
-    if (seconds >= 30 && s.dc?.readyState === "open") {
+    const spoke = s.turns.filter((x) => x.who === "me" && x.text.trim()).length;
+    if (seconds >= 30 && spoke >= 2 && s.dc?.readyState === "open") {
       text = await new Promise<string>((resolve) => {
         s.summaryResolve = resolve;
         window.setTimeout(() => resolve(""), 12000);
