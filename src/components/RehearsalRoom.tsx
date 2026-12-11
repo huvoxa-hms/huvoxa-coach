@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { type FaceLive } from "./MatrixFace";
 import DotFace from "./DotFace";
 import { bandsOf, levelOf } from "./face-audio";
+import { renderPdf, type PdfPage } from "@/lib/pdf/pages";
 
 /**
  * The live practice screen. The phone talks straight to OpenAI over WebRTC using a short-lived key from our server.
@@ -37,6 +38,42 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [rev, setRev] = useState(0);
   const [points, setPoints] = useState<{ kind: string; text: string }[]>([]);
   const bump = () => setRev((n) => n + 1);
+  const [doc, setDoc] = useState<{ pages: PdfPage[]; total: number; name: string } | null>(null);
+  const [focus, setFocus] = useState<{ page: number; pos: number; k: number } | null>(null);
+  const [docBusy, setDocBusy] = useState("");
+  const pageEls = useRef<Record<number, HTMLDivElement | null>>({});
+  const docBox = useRef<HTMLDivElement | null>(null);
+  const docRef = useRef<{ pages: PdfPage[]; total: number; name: string } | null>(null);
+
+  /** Gives the AI the pages as images. Done once the call is open. */
+  function sendDoc(d: { pages: PdfPage[]; total: number; name: string }, ask: boolean) {
+    const dc = r.current.dc; if (!dc || dc.readyState !== "open") return;
+    for (const p of d.pages) dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [
+      { type: "input_text", text: `The person shared a PDF. This is page ${p.n} of ${d.total}${d.total > d.pages.length ? ` (only the first ${d.pages.length} pages were shared)` : ""}.` },
+      { type: "input_image", image_url: p.ai },
+    ] } }));
+    if (ask) dc.send(JSON.stringify({ type: "response.create", response: { instructions: "The person has just shared a PDF and you can see its pages. Briefly say you can see it, mention what it seems to be about in one sentence, and ask what they would like you to focus on. Keep it short." } }));
+  }
+
+  async function pickPdf(e: React.ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]; e.target.value = "";
+    if (!f) return;
+    setErr(""); setDocBusy("Reading your PDF…");
+    try {
+      const out = await renderPdf(f);
+      const d = { ...out, name: f.name };
+      docRef.current = d; setDoc(d); setFocus(null);
+      if (r.current.dc?.readyState === "open") sendDoc(d, true);
+    } catch (x) { setErr(x instanceof Error ? x.message : "Could not read that PDF"); }
+    setDocBusy("");
+  }
+
+  useEffect(() => {
+    if (!focus) return;
+    const el = pageEls.current[focus.page], box = docBox.current;
+    if (!el || !box) return;
+    box.scrollTo({ top: Math.max(0, el.offsetTop + el.clientHeight * (focus.pos / 100) - box.clientHeight * 0.35), behavior: "smooth" });
+  }, [focus]);
   const r = useRef<{ usage: Usage; pc?: RTCPeerConnection; dc?: RTCDataChannel; mic?: MediaStream; ctx?: AudioContext; started: number; max: number; waiting: boolean; userTalking: boolean; micAn?: AnalyserNode; outAn?: AnalyserNode; tick?: number; summaryResolve?: (t: string) => void; ended: boolean; turns: { key: string; who: "me" | "partner"; text: string }[] }>({ started: 0, max: 0, waiting: false, userTalking: false, ended: false, turns: [], usage: {} });
 
   function cleanup() {
@@ -68,7 +105,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       s.mic.getTracks().forEach((t) => pc.addTrack(t, s.mic!));
       const dc = pc.createDataChannel("oai-events"); s.dc = dc;
       dc.onmessage = (m) => onEvent(m.data as string);
-      dc.onopen = () => { s.started = Date.now(); setPhase("live"); begin(); dc.send(JSON.stringify({ type: "response.create" })); };
+      dc.onopen = () => { s.started = Date.now(); setPhase("live"); begin(); if (docRef.current) sendDoc(docRef.current, false); dc.send(JSON.stringify({ type: "response.create" })); };
       const offer = await pc.createOffer(); await pc.setLocalDescription(offer);
       const ans = await fetch("https://api.openai.com/v1/realtime/calls", { method: "POST", body: offer.sdp, headers: { Authorization: `Bearer ${j.secret}`, "Content-Type": "application/sdp" } });
       if (!ans.ok) throw new Error("The voice service could not connect. Try again in a moment.");
@@ -109,6 +146,14 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       }
       case "response.output_item.done": {
         const it = e.item;
+        if (it?.type === "function_call" && it.name === "show_part") {
+          try {
+            const a = JSON.parse(it.arguments ?? "{}") as { page?: number; position?: number };
+            const page = Math.round(a.page ?? 1), pos = Math.min(100, Math.max(0, Math.round(a.position ?? 0)));
+            if (page >= 1) setFocus((f) => ({ page, pos, k: (f?.k ?? 0) + 1 }));
+          } catch { /* ignore */ }
+          if (it.call_id && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: it.call_id, output: "{\"ok\":true}" } }));
+        }
         if (it?.type === "function_call" && it.name === "add_key_point") {
           try {
             const a = JSON.parse(it.arguments ?? "{}") as { kind?: string; text?: string };
@@ -179,16 +224,34 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       </div>
       {showRoom ? (
       <div className="rm-grid">
+        {doc ? (
+        <aside className="rm-side rm-left rm-doc" aria-label="Shared PDF">
+          <h3>{doc.name}</h3>
+          <div className="rm-docbox" ref={docBox}>
+            {doc.pages.map((p) => (
+              <div key={p.n} className="rm-page" ref={(el) => { pageEls.current[p.n] = el; }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.url} alt={`Page ${p.n}`} width={p.w} height={p.h} />
+                {focus?.page === p.n ? <i key={focus.k} className="rm-spot" style={{ top: `${focus.pos}%` }} /> : null}
+              </div>
+            ))}
+          </div>
+        </aside>
+        ) : (
         <aside className="rm-side rm-left" aria-label="Conversation">
           <h3>Conversation</h3>
           <div className="rm-scroll" ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }}>
             {lines.length ? lines.map((l, k) => <p key={k} className={l.who === "me" ? "me" : "her"}><span>{l.who === "me" ? "You" : persona}</span>{l.text}</p>) : <p className="rm-empty">What you and {persona} say appears here.</p>}
           </div>
         </aside>
+        )}
         <div className="rm-stage">
           <div className="rm-face">
             <DotFace live={live} mood={mood} label={`${persona}, a practice partner`} />
           </div>
+          {phase === "ready" || phase === "live" ? (
+            <label className="btn ghost rm-add">{docBusy || (doc ? "Replace PDF" : "Add a PDF to talk through")}<input type="file" accept="application/pdf,.pdf" onChange={pickPdf} hidden /></label>
+          ) : null}
           <p className="rm-cap">{phase === "live" ? "Live" : phase === "connecting" ? "Connecting…" : phase === "wrapping" ? "Finishing up…" : "Ready when you are"}</p>
         </div>
         <aside className="rm-side rm-right" aria-label="Key points">

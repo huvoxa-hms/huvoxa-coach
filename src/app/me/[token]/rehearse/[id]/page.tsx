@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <ul>
             <li>You talk out loud and the AI answers out loud. About {r.maxMinutes} minutes at most.</li>
             <li>No audio is kept. The conversation is saved as text, encrypted, in your practice history. You and your coach can read it. It is deleted after 12 months, or sooner if you delete it.</li>
-            <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies. OpenAI&apos;s own terms apply to what it handles.</li>
+            <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies. If you add a PDF to talk through, its pages go to OpenAI too, and we do not keep it. OpenAI&apos;s own terms apply to what it handles.</li>
             <li>Use made-up names. Do not share anything confidential about real people.</li>
             <li>The partner can give short practical feedback, but it is an AI, not a coach. Your coach can go deeper.</li>
             <li>If something serious comes up, stop and talk to your coach.</li>

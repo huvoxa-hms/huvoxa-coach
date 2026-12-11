@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <li>No audio is kept. The conversation is saved as text, encrypted. You and your coach can read it.</li>
             <li>It is deleted after 12 months, or sooner if you delete it here. Your coach can also delete it.</li>
             <li>The text may be used, with names removed automatically, to help your coach support your development.</li>
-            <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies.</li>
+            <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies. If you add a PDF to talk through, its pages go to OpenAI too. We do not keep the PDF.</li>
             <li>Use made-up names. Do not share confidential details about real people.</li>
             <li>The partner can give short practical feedback. It is an AI, not a coach or a therapist. If something serious comes up, talk to your coach.</li>
           </ul>

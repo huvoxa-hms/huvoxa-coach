@@ -457,3 +457,13 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 .rm-point span{display:block;font:600 .66rem var(--f-mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px;color:#0d8a84}
 .rm-point.action{background:#fff6e8;border-color:#f3dcb4}.rm-point.action span{color:#b26a00}
 @media(min-width:900px){.rm-grid{grid-template-columns:1fr minmax(340px,1.1fr) 1fr;align-items:stretch}.rm-left{display:block}}
+
+.rm-add{margin-top:12px;font-size:.85rem;cursor:pointer;background:rgba(255,255,255,.06);color:#cfe0ec;border-color:rgba(255,255,255,.22)}
+.rm-doc{display:block}
+.rm-docbox{max-height:70vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;background:#e9eef3;border-radius:12px;padding:10px;scroll-behavior:smooth}
+.rm-page{position:relative;border-radius:6px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.rm-page img{display:block;width:100%;height:auto}
+.rm-spot{position:absolute;inset-inline:0;height:14%;transform:translateY(-50%);background:rgba(255,196,0,.28);border-block:2px solid rgba(255,170,0,.85);pointer-events:none;animation:rmspot .5s ease-out}
+@keyframes rmspot{from{opacity:0}to{opacity:1}}
+@media(min-width:900px){.rm-docbox{max-height:72vh}}
+@media(max-width:899px){.rm-stage{order:1}.rm-doc{order:2}.rm-right{order:3}}

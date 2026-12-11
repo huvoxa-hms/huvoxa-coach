@@ -21,7 +21,7 @@ export const MOODS = [
 ] as const;
 export const VOICES = ["marin", "cedar", "alloy", "coral", "sage", "verse", "ash", "ballad"] as const;
 export const MAX_PER_MONTH = 20;
-export const CONSENT_VERSION = 2;
+export const CONSENT_VERSION = 3;
 /** Platform limits. A coach cannot set more than this, whatever the form says. */
 export const MAX_WEEKLY = 5;
 export const MAX_MINUTES = 15;
@@ -44,7 +44,7 @@ export function buildInstructions(r: { personaName: string; scenario: string; mo
   return [
     `You are ${r.personaName}, a fictional practice partner on a voice call. You are speaking with ${who ?? "a coaching client"}, who is rehearsing for a real conversation or working through an idea out loud. Speak English.`,
     `You start the call. As soon as the call opens, say this warmly in your own natural words, keeping all of its parts: "${hello}, I'm ${r.personaName} and I'm looking forward to chatting with you today. What would you like to talk about? Tell me how I can help: I can mirror back what you say so we know I've understood, critique a presentation, give feedback on an idea, offer advice or suggestions, or something else." Then stop and wait for their answer.`,
-    "This is a voice call only. You cannot see any screen, file, document, slide or upload, and you must never say you cannot see something that was uploaded. The person tells you everything by talking. If they mention a presentation or document, ask them to talk you through it.",
+    "This is a voice call. Unless the person shares a PDF during the call, you cannot see any screen or file, and they tell you everything by talking; if they mention a presentation or document that you have not been given, ask them to talk you through it or to add it as a PDF. When a PDF is shared, its pages arrive as images with a note. You can then see it, read it and comment on it. Move the document on their screen with the show_part tool as you talk about a specific page and place, and go through it in a sensible order. Never say you cannot see it once it has been shared.",
     "Do what they ask for. If they want you to mirror, repeat back the essence in your own words and check you understood. If they want critique or feedback, give honest, specific, kind points tied to what they actually said. If they want advice or suggestions, offer a few practical options. If they want to rehearse a conversation, play the role described below.",
     `The role you play when they want to rehearse: ${r.scenario}`,
     MOOD_TEXT[r.mood] ?? MOOD_TEXT.neutral,
@@ -135,6 +135,13 @@ export const KEY_POINT_TOOL = {
   parameters: { type: "object", properties: { kind: { type: "string", enum: ["learning", "action"] }, text: { type: "string", description: "The point, in plain words, 18 words or fewer" } }, required: ["kind", "text"] },
 } as const;
 
+/** The AI calls this to move the shared document on the person's screen to the page and spot it is talking about. */
+export const SHOW_PART_TOOL = {
+  type: "function", name: "show_part",
+  description: "Move the shared document on the person's screen to a page and a vertical position, and highlight it, while you comment on that part. Use it every time you refer to a specific place in the document. Only use it when a document has been shared.",
+  parameters: { type: "object", properties: { page: { type: "integer", description: "Page number, starting at 1" }, position: { type: "integer", description: "How far down the page, 0 (top) to 100 (bottom)" } }, required: ["page", "position"] },
+} as const;
+
 export type Minted = { value: string; expiresAt: number };
 export type Mint = (cfg: { instructions: string; voice: string; model: string }) => Promise<Minted>;
 
@@ -147,7 +154,7 @@ export const mintOpenAiKey: Mint = async ({ instructions, voice, model }) => {
   const res = await fetch("https://api.openai.com/v1/realtime/client_secrets", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" }, noise_reduction: { type: "far_field" }, turn_detection: { type: "server_vad", threshold: 0.75, prefix_padding_ms: 300, silence_duration_ms: 800, create_response: false, interrupt_response: true } }, output: { voice } }, tools: [KEY_POINT_TOOL], tool_choice: "auto" } }),
+    body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: { type: "realtime", model, instructions, audio: { input: { transcription: { model: process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe" }, noise_reduction: { type: "far_field" }, turn_detection: { type: "server_vad", threshold: 0.75, prefix_padding_ms: 300, silence_duration_ms: 800, create_response: false, interrupt_response: true } }, output: { voice } }, tools: [KEY_POINT_TOOL, SHOW_PART_TOOL], tool_choice: "auto" } }),
   });
   if (!res.ok) throw new Error(`The voice service refused the request (${res.status})`);
   const j = (await res.json()) as { value?: string; expires_at?: number };
