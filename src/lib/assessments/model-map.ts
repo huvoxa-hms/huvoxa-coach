@@ -119,9 +119,9 @@ export const SCALE_MAP: Record<string, Record<string, Link[]>> = {
     "Judging": ["planning-execution~", "adaptability-learning~"],
   },
   "disc": {
-    "Dominance": ["drive-achievement+", "influence-presence+", "conflict-handling~"],
-    "Influence": ["influence-presence+", "relationship-warmth+"],
-    "Steadiness": ["collaboration-teamwork+", "adaptability-learning~"],
+    "Dominance": ["drive-achievement+", "influence-presence+", "conflict-handling~", "coaching-fit~"],
+    "Influence": ["influence-presence+", "relationship-warmth+", "coaching-fit~"],
+    "Steadiness": ["collaboration-teamwork+", "relationship-warmth+", "coaching-fit~"],
     "Conscientiousness": ["planning-execution+", "decision-making~"],
   },
   "cliftonstrengths": {

@@ -49,6 +49,15 @@ describe("coaching report template", () => {
     expect(bold.polarity).toBe("!");
     expect(bold.question).toMatch(/pressure/);
   });
+  it("DISC: high Dominance with low Influence is raised under Relationship; high Influence with low Steadiness too", () => {
+    const a = buildCoachingReport({ assessmentId: "disc", modelId: "grow", scores: { Dominance: 85, Influence: 15, Steadiness: 50, Conscientiousness: 50 } });
+    expect(a.patterns.map((p) => p.id)).toEqual(["d-high-i-low"]);
+    expect(a.foundation[0]!.scales.length).toBeGreaterThan(0);
+    expect(a.focus[0]!.title).toMatch(/Direct/);
+    const b = buildCoachingReport({ assessmentId: "disc", modelId: "huvoxa", scores: { Dominance: 40, Influence: 85, Steadiness: 10, Conscientiousness: 50 } });
+    expect(b.patterns.map((p) => p.id)).toEqual(["i-high-s-low"]);
+    expect(buildCoachingReport({ assessmentId: "disc", scores: { Dominance: 85, Influence: 85, Steadiness: 50 } }).patterns).toEqual([]);
+  });
   it("rejects an assessment with no template", () => {
     expect(() => buildCoachingReport({ assessmentId: "nope" })).toThrow();
   });

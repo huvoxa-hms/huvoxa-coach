@@ -49,6 +49,7 @@ export default function CoachingReportView({ report: r }: { report: CoachingRepo
             <h3>{f.label}</h3>
             <p>{f.purpose} {f.useOfThisTool}</p>
             {f.emptyNote ? <p className="note">{f.emptyNote}</p> : <ul style={{ listStyle: "none", padding: 0 }}>{f.scales.map((s) => <Row key={s.scale + s.theme} r={s} />)}</ul>}
+            {r.patterns.filter((p) => p.layer === f.layer).map((p) => <p key={p.id}><b>{p.title}.</b> {p.why} <i>{p.question}</i></p>)}
             <p className="note">Checkpoints: {f.checkpoints.join(", ")}</p>
           </section>
         ))}

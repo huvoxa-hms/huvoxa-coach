@@ -83,9 +83,9 @@ Every assessment scale feeds one to three common themes. Every theme sits in one
 
 | Scale | Themes (high score means) |
 |---|---|
-| Dominance | Drive and achievement (strength); Influence and presence (strength); Handling disagreement (preference) |
-| Influence | Influence and presence (strength); Warmth and connection (strength) |
-| Steadiness | Collaboration and teamwork (strength); Adaptability and learning (preference) |
+| Dominance | Drive and achievement (strength); Influence and presence (strength); Handling disagreement (preference); How to work with them (preference) |
+| Influence | Influence and presence (strength); Warmth and connection (strength); How to work with them (preference) |
+| Steadiness | Collaboration and teamwork (strength); Warmth and connection (strength); How to work with them (preference) |
 | Conscientiousness | Planning and follow-through (strength); Decision-making (preference) |
 
 ### CliftonStrengths
@@ -217,12 +217,13 @@ Every assessment scale feeds one to three common themes. Every theme sits in one
 | Type 7 Enthusiast | Ideas and innovation (preference); Adaptability and learning (preference) |
 | Type 8 Challenger | Leading and empowering others (preference); Handling disagreement (preference) |
 | Type 9 Peacemaker | Collaboration and teamwork (preference); Handling disagreement (preference) |
-## Decisions and assumptions (taken while Debri was away)
 
-* **STAR was not in the system.** It was added as a built-in model (Situation, Task, Action, Result) with original prompts. Layers: Situation = Insight, Task = Relationship, Action = Change, Result = Transfer. Change if you meant something else by STAR.
+## Decisions and assumptions
+
+* **STAR was not in the system.** It was added as a built-in model (Situation, Task, Action, Result) with original prompts. Layers: Situation = Insight, Task = Relationship, Action = Change, Result = Transfer.
 * Hub-and-spoke: scales map to 16 themes, themes map to models. A new test or model needs one table, not a grid.
 * Custom models have no explicit table; their stages are matched to themes by layer.
-* Only scales already stored in the catalogue are mapped. Subscales (HDS, MVPI, NEO facets, EQ-i subscales, LCP and Korn Ferry competencies, CliftonStrengths 34) come with the importer work.
-* Mapping places scales in the conversation; it does not interpret scores. Interpretation still follows the evidence rules.
-* Theme links are my judgement from the sample report structures, not publisher-endorsed. Review the table before it drives client reports.
-* Next: report template per model (stage headings, score bars, prompts, coach-only notes), then subscale import.
+* Only scales already stored in the catalogue are mapped. Subscales come with the importer work.
+* Mapping places scales in the conversation; it does not interpret scores. Interpretation follows the evidence rules.
+* Theme links are judgement from the sample report structures. Coach review is expected; DISC relationship links were added from coach input.
+* Score combinations (for example DISC high Dominance with low Influence) are in report-template.ts as patterns.

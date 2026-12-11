@@ -43,7 +43,10 @@ export type StageSection = { stageId: string; label: string; layer: Layer; purpo
 export type Focus = { title: string; why: string; question: string; scale: string };
 export type Gap = { a: string; b: string; difference: number; note: string };
 
+export type Pattern = { id: string; layer: Layer; title: string; why: string; question: string };
+
 export type CoachingReport = {
+  patterns: Pattern[];
   assessment: { id: string; name: string; by: string; category: string; measures: string; use: string };
   model: { id: string; name: string; summary: string };
   coachee: string;
@@ -77,6 +80,28 @@ const PAIRS: Record<string, [string, string, string][]> = {
   ],
   lcp: [["Creative Competencies", "Reactive Tendencies", "What they do at their best against what they do when protecting themselves."]],
   eqi: [["Interpersonal", "Stress Management", "How well they connect against how well they hold steady under load."]],
+};
+
+/**
+ * Combinations of scores that say more than either alone. Each fires only when every condition holds, and is worded as
+ * a question to explore, not a finding. Added from coach input; extend per assessment as the coaches review them.
+ */
+type Cond = [scale: string, band: "high" | "low" | "notHigh" | "notLow"];
+const PATTERNS: Record<string, { id: string; when: Cond[]; layer: Layer; title: string; why: string; question: string }[]> = {
+  disc: [
+    { id: "d-high-i-low", when: [["Dominance", "high"], ["Influence", "low"]], layer: "relationship", title: "Direct and task-first",
+      why: "High Dominance with low Influence can leave people feeling pushed or unheard, because the push is not softened by warmth or visible interest in them.",
+      question: "How do people close to you experience your directness? What would they say they get from you besides results?" },
+    { id: "i-high-s-low", when: [["Influence", "high"], ["Steadiness", "low"]], layer: "relationship", title: "Many connections, quick to move on",
+      why: "High Influence with low Steadiness is energising to meet, but relationships can feel thin or inconsistent if follow-up and patience slip.",
+      question: "Which relationships need more of your steady attention than they currently get?" },
+    { id: "d-high-s-low", when: [["Dominance", "high"], ["Steadiness", "low"]], layer: "relationship", title: "Fast and forceful",
+      why: "High Dominance with low Steadiness favours pace and change, and can leave quieter colleagues without time to take part.",
+      question: "Who on your team needs more time than you give them, and what happens when they do not get it?" },
+    { id: "s-high-d-low", when: [["Steadiness", "high"], ["Dominance", "low"]], layer: "relationship", title: "Supportive but slow to speak up",
+      why: "High Steadiness with low Dominance builds trust, and can hold back disagreement that the relationship needs.",
+      question: "What have you not said recently that would help the relationship if you did?" },
+  ],
 };
 
 const REPEAT = "Repeat the assessment, or re-check the same scales, after the coaching engagement to show what moved.";
@@ -202,6 +227,12 @@ export function buildCoachingReport(input: {
     return [{ a, b, difference: Math.round(((x - y) / span) * 100), note }];
   });
 
+  const ok = (c: Cond) => {
+    const b = readings.get(c[0])?.[0]?.band ?? "none";
+    return c[1] === "notHigh" ? b !== "high" && b !== "none" : c[1] === "notLow" ? b !== "low" && b !== "none" : b === c[1];
+  };
+  const patterns: Pattern[] = (PATTERNS[input.assessmentId] ?? []).filter((p) => p.when.every(ok)).map(({ id, layer, title, why, question }) => ({ id, layer, title, why, question }));
+
   // Where to start: the biggest pair gap, then watch-outs in the upper range, then strengths, up to three, one per theme.
   const focus: Focus[] = [];
   const themesUsed = new Set<ThemeId>();
@@ -209,6 +240,7 @@ export function buildCoachingReport(input: {
   for (const g of gapFocus.slice(0, 1)) {
     focus.push({ title: `${g.a} and ${g.b}`, why: `The two sit ${Math.abs(g.difference)} points apart on the scale. ${g.note}`, question: `What do you notice about the distance between ${g.a} and ${g.b}?`, scale: g.a });
   }
+  for (const p of patterns) if (focus.length < 3) focus.push({ title: p.title, why: p.why, question: p.question, scale: p.id });
   for (const r of sorted(dedupe(all.filter((x) => x.band !== "none" && x.band !== "mid")))) {
     if (focus.length >= 3) break;
     if (themesUsed.has(r.theme)) continue;
@@ -249,6 +281,7 @@ export function buildCoachingReport(input: {
     foundation,
     lens,
     gaps,
+    patterns,
     focus,
     plan,
     coachNotes,
