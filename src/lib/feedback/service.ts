@@ -104,6 +104,8 @@ export async function feedbackForCoach(db: Db, cipher: Cipher, coachId: string) 
   return { waiting: w?.c ?? 0, batches };
 }
 
+function parseJson(text: string): unknown { const a = text.indexOf("{"), b = text.lastIndexOf("}"); try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; } }
+
 const WRITEUP_INSTRUCTION = `You help a coach receive honest feedback from several of their coachees (see <data>.comments). Rewrite ALL the comments together as one piece of developmental feedback addressed to the coach as "you", in plain, kind, direct business language, at most 220 words.
 Cover: what coachees value and should be kept, and two or three specific things to develop, each with one practical suggestion. Merge similar points. Never quote a comment, never say how many people said something, never guess who wrote anything, and drop any detail that could identify a person or a situation. Do not diagnose or invent anything not in the comments.
 Return JSON only: {"text":"..."}`;
@@ -122,8 +124,8 @@ export async function writeUpComments(deps: { db: Db; cipher: Cipher; providerOv
   for (const [batchId, list] of byBatch) {
     const comments = list.map((r) => clean(cipher.decrypt(r.commentEnc!))).sort();
     const payload = makeStructured({ comments }, entities);
-    const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: WRITEUP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900 }, { class: "structured_labels", payload });
-    const out = z.object({ text: z.string().min(40).max(2500) }).safeParse((() => { const a = text.indexOf("{"), b = text.lastIndexOf("}"); try { return JSON.parse(text.slice(a, b + 1)); } catch { return null; } })());
+    const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: WRITEUP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900, check: (t) => { if (!z.object({ text: z.string().min(40).max(2500) }).safeParse(parseJson(t)).success) throw new Error("The AI returned nothing usable. Try again."); } }, { class: "structured_labels", payload });
+    const out = z.object({ text: z.string().min(40).max(2500) }).safeParse(parseJson(text));
     if (!out.success) throw new Error("The AI returned nothing usable. Try again.");
     await db.insert(sessionFeedbackWriteups).values({ batchId, coachId: actor.userId, textEnc: cipher.encrypt(out.data.text) });
     await db.update(sessionFeedback).set({ commentEnc: null }).where(inArray(sessionFeedback.id, list.map((r) => r.id)));

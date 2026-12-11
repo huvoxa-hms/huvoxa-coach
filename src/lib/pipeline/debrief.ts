@@ -122,7 +122,7 @@ export async function runDebrief(
   );
 
   const { text: raw } = await runAi(
-    { db, cipher, coachId: actor.userId, sessionId, purpose: "debrief", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 6000 },
+    { db, cipher, coachId: actor.userId, sessionId, purpose: "debrief", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 6000, check: (t) => { parseDebrief(t); } },
     { class: "deidentified_text", text, deidRunId: run.id, extra },
   );
   const out = parseDebrief(raw);

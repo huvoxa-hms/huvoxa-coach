@@ -125,13 +125,13 @@ describe("limits and credits", () => {
   it("charges credits when a practice starts, not before, and refuses when there are none", async () => {
     const { db, coach, coacheeId, token } = await setup();
     const bal = async () => (await db.select().from(coachProfiles).where(eq(coachProfiles.userId, coach.id)))[0]!.creditsBalance;
-    expect(practiceCredits(10)).toBe(5);
+    expect(practiceCredits(10)).toBe(13);
     await consentStanding(db, token);
     const sid = (await standingStatus(db, token))!.scenarios[0]!.id;
     const a = await createStandingPractice(db, token, sid);
     expect(await bal()).toBe(100);
     await startRehearsal(db, token, a.id, mint);
-    expect(await bal()).toBe(95);
+    expect(await bal()).toBe(87);
     await db.update(coachProfiles).set({ creditsBalance: 2 }).where(eq(coachProfiles.userId, coach.id));
     const b = await createStandingPractice(db, token, sid);
     await expect(startRehearsal(db, token, b.id, mint)).rejects.toThrow(/credits/);

@@ -27,7 +27,8 @@ export const MAX_WEEKLY = 5;
 export const MAX_MINUTES = 15;
 export const MINUTE_CHOICES = [5, 10, 15] as const;
 /** Credits one practice uses: 1 credit per 2 minutes of allowed length, at least 2. Charged when the call starts. */
-export const practiceCredits = (minutes: number) => Math.max(2, Math.ceil(minutes / 2));
+/** About 1.33 credits a minute: 7 for 5 min, 13 for 10, 20 for 15. */
+export const practiceCredits = (minutes: number) => Math.max(2, Math.round(minutes * 1.33));
 const OFFER_DAYS = 14;
 /** A practice with no coach-written scenario: the coachee decides what to work on. */
 export const OPEN_SCENARIO_ID = "open";

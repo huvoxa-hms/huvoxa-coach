@@ -123,7 +123,7 @@ export async function findForCoachee(deps: Deps, actor: Actor, coacheeId: string
   const goalText = goal ? clean(goal.text) : null;
   if (!goalText && !themes.length) throw new Error("Set a goal first, so the search has something to look for");
   const payload = makeStructured({ goal: goalText, themes, coachingType: c.coachingType ?? null }, entities);
-  const { text, sources } = await runAi({ db, cipher, coachId: actor.userId, purpose: "resource_search", instruction: FIND, providerOverride: deps.providerOverride, maxTokens: 2500, search: true }, { class: "structured_labels", payload });
+  const { text, sources } = await runAi({ db, cipher, coachId: actor.userId, purpose: "resource_search", instruction: FIND, providerOverride: deps.providerOverride, maxTokens: 2500, search: true, check: (t) => { const a = t.indexOf("{"), b = t.lastIndexOf("}"); if (a < 0 || b < a) throw new Error("The search returned nothing usable. Try again."); } }, { class: "structured_labels", payload });
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
   if (a < 0 || b < a) throw new Error("The search returned nothing usable. Try again.");
   const parsed = z.object({ items: z.array(z.object({ title: z.string().min(2).max(200), url: z.string(), kind: z.string().default("article"), source: z.string().max(80).optional(), why: z.string().max(300).optional(), theme: z.string().max(80).optional() })).max(6) }).safeParse(JSON.parse(text.slice(a, b + 1)));

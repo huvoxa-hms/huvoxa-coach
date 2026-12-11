@@ -32,6 +32,19 @@ const RECAP_INSTRUCTION = `You help a coach write a short recap of a coaching se
 Cover: what you worked on, one thing that stood out, and what you agreed to try before the next session. Do not use labels such as "Coachee A". Do not diagnose, give therapy or medical advice, quote the conversation, or invent facts that are not in <data>.
 Return JSON only: {"text":"..."}`;
 
+const TipsShape = z.object({ tips: z.array(z.object({ day: z.number().int().min(1).max(6), text: z.string().min(10).max(300) })).max(4) });
+function tipsOf(text: string) {
+  const out = TipsShape.safeParse(json(text));
+  if (!out.success) throw new Error("The AI returned tips in the wrong shape. Try again.");
+  const tips = out.data.tips.filter((t) => !LABEL.test(t.text));
+  if (tips.length === 0) throw new Error("The AI returned nothing usable. Try again.");
+  return tips;
+}
+function textOf(text: string, min: number, max: number) {
+  const out = z.object({ text: z.string().min(min).max(max) }).safeParse(json(text));
+  if (!out.success || LABEL.test(out.data.text)) throw new Error("The AI returned nothing usable. Try again.");
+  return out.data.text;
+}
 function json(raw: string): unknown {
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
   if (a < 0 || b < a) throw new Error("The AI did not return usable text. Try again.");
@@ -62,11 +75,8 @@ export async function draftTips(deps: Deps, actor: Actor, sessionId: string) {
     goal: goal ? clean(goal.text) : null,
     experiments: cms.map((c) => ({ when: clean(c.trigger), do: clean(c.action) })),
   }, entities);
-  const { text } = await runAi({ db, cipher, coachId: actor.userId, sessionId, purpose: "coachee_feedback", instruction: TIPS_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 1200 }, { class: "structured_labels", payload });
-  const out = z.object({ tips: z.array(z.object({ day: z.number().int().min(1).max(6), text: z.string().min(10).max(300) })).max(4) }).safeParse(json(text));
-  if (!out.success) throw new Error("The AI returned tips in the wrong shape. Try again.");
-  const tips = out.data.tips.filter((t) => !LABEL.test(t.text));
-  if (tips.length === 0) throw new Error("The AI returned nothing usable. Try again.");
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, sessionId, purpose: "coachee_feedback", instruction: TIPS_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 1200, check: (t) => { tipsOf(t); } }, { class: "structured_labels", payload });
+  const tips = tipsOf(text);
   await db.delete(coacheeTips).where(and(eq(coacheeTips.sessionId, sessionId), eq(coacheeTips.kind, "tip"), isNull(coacheeTips.approvedAt)));
   for (const t of tips) await db.insert(coacheeTips).values({ coacheeId: s.coacheeId, coachId: actor.userId, sessionId, kind: "tip", textEnc: cipher.encrypt(t.text), releaseOn: new Date(Date.now() + t.day * DAY) });
   await audit(db, { actorId: actor.userId, action: "tips.drafted", entity: "session", entityId: sessionId, coacheeId: s.coacheeId });
@@ -82,7 +92,7 @@ export async function draftReflectionReply(deps: Deps, actor: Actor, noteId: str
   const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
   const open = await db.select().from(commitments).where(and(eq(commitments.coacheeId, c.id), eq(commitments.status, "open")));
   const payload = makeStructured({ reflection: clean(cipher.decrypt(n.textEnc)), goal: goal ? clean(goal.text) : null, experiments: open.map((x) => ({ when: clean(x.trigger), do: clean(x.action) })) }, entities);
-  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: REPLY_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 800 }, { class: "structured_labels", payload });
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: REPLY_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 800, check: (t) => { textOf(t, 10, 1200); } }, { class: "structured_labels", payload });
   const out = z.object({ text: z.string().min(10).max(1200) }).safeParse(json(text));
   if (!out.success || LABEL.test(out.data.text)) throw new Error("The AI returned nothing usable. Try again.");
   await db.delete(coacheeTips).where(and(eq(coacheeTips.sourceNoteId, noteId), isNull(coacheeTips.approvedAt)));
@@ -136,7 +146,7 @@ export async function draftRecap(deps: Deps, actor: Actor, sessionId: string) {
     goal: goal ? clean(goal.text) : null,
     experiments: cms.map((c) => ({ when: clean(c.trigger), do: clean(c.action) })),
   }, entities);
-  const { text } = await runAi({ db, cipher, coachId: actor.userId, sessionId, purpose: "coachee_feedback", instruction: RECAP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 700 }, { class: "structured_labels", payload });
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, sessionId, purpose: "coachee_feedback", instruction: RECAP_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 700, check: (t) => { textOf(t, 30, 1200); } }, { class: "structured_labels", payload });
   const out = z.object({ text: z.string().min(30).max(1200) }).safeParse(json(text));
   if (!out.success || LABEL.test(out.data.text)) throw new Error("The AI returned nothing usable. Try again.");
   await db.insert(coacheeFeedback).values({ sessionId, coacheeId: s.coacheeId, textEnc: cipher.encrypt(out.data.text), approvedAt: null }).onConflictDoUpdate({ target: coacheeFeedback.sessionId, set: { textEnc: cipher.encrypt(out.data.text), approvedAt: null } });

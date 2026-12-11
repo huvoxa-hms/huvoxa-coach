@@ -57,7 +57,7 @@ export async function reviewCoachee(deps: Deps, actor: Actor, coacheeId: string,
     coachingType: c.coachingType ?? null,
     signals: sigs.map((s) => ({ what: s.title, detail: s.why })),
   }, entities);
-  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "insight", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900 }, { class: "structured_labels", payload });
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "insight", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 900, check: (t) => { parse(t); } }, { class: "structured_labels", payload });
   const d = parse(text);
   await db.update(coachInsights).set({ dismissedAt: new Date() }).where(and(eq(coachInsights.coacheeId, c.id), isNull(coachInsights.dismissedAt)));
   await db.insert(coachInsights).values({ coachId: actor.userId, coacheeId: c.id, signalHash: hash, content: d });

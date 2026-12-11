@@ -1,6 +1,6 @@
 import { and, eq, gte, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { aiRequests, coachProfiles, deidRuns } from "@/lib/db/schema";
+import { aiRequests, coachProfiles, deidRuns, organisations } from "@/lib/db/schema";
 import { findLeaks, type DeidentifiedText, type VaultEntity } from "@/lib/privacy/deidentify";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
 import { poolOrgFor, chargePool } from "@/lib/team/pool";
@@ -51,6 +51,8 @@ export type GatewayContext = {
   /** For tests only. In production the provider is built from the coach's settings. */
   providerOverride?: AiProvider;
   maxTokens?: number;
+  /** Throws if the answer is not usable. The call is then free: any credits charged are given back. */
+  check?: (text: string) => void;
 };
 
 export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text: string; requestId: string; sources: { url: string; title: string }[] }> {
@@ -126,5 +128,20 @@ export async function runAi(ctx: GatewayContext, input: AiInput): Promise<{ text
       tokensIn: res.tokensIn, tokensOut: res.tokensOut, creditsCharged: cost, chargedOrgId,
     })
     .returning({ id: aiRequests.id });
+  if (ctx.check) {
+    try { ctx.check(res.text); } catch (err) {
+      await refundAi(db, row!.id);
+      throw err;
+    }
+  }
   return { text: res.text, requestId: row!.id, sources: res.sources ?? [] };
+}
+
+/** Gives back the credits of an AI call whose answer turned out unusable. Safe to call twice. */
+export async function refundAi(db: Db, requestId: string): Promise<void> {
+  const [r] = await db.select().from(aiRequests).where(eq(aiRequests.id, requestId)).limit(1);
+  if (!r || r.creditsCharged <= 0 || r.status === "refunded") return;
+  if (r.chargedOrgId) await db.update(organisations).set({ creditsPool: sql`${organisations.creditsPool} + ${r.creditsCharged}` }).where(eq(organisations.id, r.chargedOrgId));
+  else await db.update(coachProfiles).set({ creditsBalance: sql`${coachProfiles.creditsBalance} + ${r.creditsCharged}` }).where(eq(coachProfiles.userId, r.coachId));
+  await db.update(aiRequests).set({ status: "refunded" }).where(eq(aiRequests.id, requestId));
 }

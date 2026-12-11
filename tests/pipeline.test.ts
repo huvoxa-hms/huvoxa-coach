@@ -153,7 +153,7 @@ describe("session pipeline, end to end", () => {
 
     const [req] = await w.db.select().from(aiRequests).where(eq(aiRequests.sessionId, w.sessionId));
     expect(req!.deidRunId).toBe(runId);
-    expect(req!.creditsCharged).toBe(5);
+    expect(req!.creditsCharged).toBe(3);
 
     const [t] = await w.db.select().from(transcripts).where(eq(transcripts.sessionId, w.sessionId));
     expect(t!.rawEnc).toBeNull(); // raw transcript purged after analysis

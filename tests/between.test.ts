@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { createTestDb, makeCoach, makeCoachee, testCipher } from "./helpers";
-import { coacheeNotes, coacheeTips, consents, debriefs, pushSubscriptions, sessions } from "@/lib/db/schema";
+import { coachProfiles, coacheeNotes, coacheeTips, consents, debriefs, pushSubscriptions, sessions } from "@/lib/db/schema";
 import { MockProvider } from "@/lib/ai/provider";
 import { MemoryStorage } from "@/lib/pipeline/storage";
 import { MockTranscription } from "@/lib/pipeline/transcription";
@@ -56,6 +56,13 @@ describe("between-session tips", () => {
     const w = await world();
     await expect(draftTips({ db: w.db, cipher: w.cipher, providerOverride: new MockProvider("not json") }, w.coach.actor, w.sessionId)).rejects.toThrow();
     expect(await w.db.select().from(coacheeTips)).toHaveLength(0);
+  });
+  it("gives the credits back when the AI answer is unusable", async () => {
+    const w = await world();
+    const bal = async () => (await w.db.select().from(coachProfiles).where(eq(coachProfiles.userId, w.coach.id)))[0]!.creditsBalance;
+    const before = await bal();
+    await expect(draftTips({ db: w.db, cipher: w.cipher, providerOverride: new MockProvider("not json") }, w.coach.actor, w.sessionId)).rejects.toThrow();
+    expect(await bal()).toBe(before);
   });
   it("replies to a shared reflection, hidden until approved", async () => {
     const w = await world();

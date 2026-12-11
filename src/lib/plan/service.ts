@@ -95,7 +95,7 @@ export async function buildPlan(deps: Deps, actor: Actor, coacheeId: string): Pr
     allowedTypes: COACHING_TYPES.map((t) => ({ id: t.id, about: t.summary })),
     allowedModels: models.map((m) => ({ id: m.id, about: m.summary })),
   }, entities);
-  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "plan", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 1100 }, { class: "structured_labels", payload });
+  const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "plan", instruction: INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 1100, check: (t) => { const a = t.indexOf("{"), b = t.lastIndexOf("}"); let ok = false; try { ok = a >= 0 && b > a && PlanDraft.safeParse(JSON.parse(t.slice(a, b + 1))).success; } catch { ok = false; } if (!ok) throw new Error("The AI did not return a usable plan. Try again."); } }, { class: "structured_labels", payload });
   const a = text.indexOf("{"), b = text.lastIndexOf("}");
   const parsed = a >= 0 && b > a ? PlanDraft.safeParse(JSON.parse(text.slice(a, b + 1))) : null;
   if (!parsed?.success) throw new Error("The AI did not return a usable plan. Try again.");

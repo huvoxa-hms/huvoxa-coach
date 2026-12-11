@@ -8,10 +8,11 @@ export const isSupportedModel = (m: string): m is SupportedModel => (SUPPORTED_M
 /** Credits charged per request on the managed option. Set after real session costs are known (spec s10). */
 export const CREDIT_COST: Record<string, number> = {
   briefing: 1,
-  debrief: 5,
-  coachee_feedback: 2,
-  insight: 2,
-  resource_search: 4,
-  plan: 3,
+  debrief: 3,
+  coachee_feedback: 1,
+  insight: 1,
+  resource_search: 8,
+  plan: 1,
 };
+/** 1 credit is worth $0.05 to the coach. Prices are about 2.5 times our measured cost. */
 export const creditsFor = (purpose: string) => CREDIT_COST[purpose] ?? 1;
