@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  coacheeActivities, coacheeNotes, coacheeTips, goalRatings, questionnaireResponses, threesixtyRaters, threesixtyResponses, threesixtyRounds, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
+  coacheeActivities, coacheeNotes, coacheeTips, goalRatings, goalEvidence, questionnaireResponses, threesixtyRaters, threesixtyResponses, threesixtyRounds, coachees, commitments, consents, debriefs, deidRuns, experimentCheckins, goals, missedItems, questions, sessions, transcripts,
 } from "@/lib/db/schema";
 import type { Cipher } from "@/lib/security/crypto";
 import { sha256Hex } from "@/lib/security/crypto";
@@ -148,8 +148,19 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
     evidenceBehaviour: "No takeover in the first three days of the close.",
     evidencePerception: "The team says the decisions are theirs.",
     evidenceImpact: "Close in six days, not eight.",
+    baselineEnc: cipher.encrypt("Steps into the month-end close on day two and redoes the numbers himself."),
+    reviewOn: days(-21),
     createdAt: days(14),
   });
+  const EV: [string, string, string, string, number, boolean][] = [
+    ["behaviour", "better", "Asked the team lead what she would do before touching the numbers.", "Session 2", 9, true],
+    ["behaviour", "mixed", "Held back for two days, then stepped in when the bank rec slipped.", "Session 3", 3, false],
+    ["stakeholder", "better", "Team lead says decisions now feel like hers to make.", "Check-in with team lead", 6, true],
+    ["outcome", "better", "Close finished in seven days, down from eight.", "Finance calendar", 2, true],
+  ];
+  for (const [kind, result, note, source, ago, shareable] of EV) {
+    await db.insert(goalEvidence).values({ coacheeId: id, kind, result, noteEnc: cipher.encrypt(note), source, observedOn: days(ago), shareable });
+  }
 
   // Assessments: sample scores only, entered through the same licence-confirmed import as real ones.
   for (const [aid, data] of [["hogan-hds", HDS], ["hogan-hpi", HPI], ["mbti", MBTI], ["hogan-mvpi", MVPI]] as const) {

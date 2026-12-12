@@ -248,6 +248,9 @@ export const goals = pgTable("goals", {
   evidenceBehaviour: text("evidence_behaviour"),
   evidencePerception: text("evidence_perception"),
   evidenceImpact: text("evidence_impact"),
+  /** Where the coachee starts, in the coach's words (encrypted), and when the coach will review change. */
+  baselineEnc: text("baseline_enc"),
+  reviewOn: timestamp("review_on", { withTimezone: true }),
   status: text("status").notNull().default("active"),
   createdAt: createdAt(),
 });
@@ -1151,3 +1154,19 @@ export const deletionReceipts = pgTable("deletion_receipts", {
   tokenHash: text("token_hash").notNull().unique(),
   approvedAt: timestamp("approved_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Evidence that something is (or is not) changing, kept in four separate lanes so they are never blended:
+ * behaviour (observed), stakeholder (what others say), outcome (business result). Self-reported confidence lives in goal_ratings.
+ */
+export const goalEvidence = pgTable("goal_evidence", {
+  id: id(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  kind: text("kind").notNull(), // behaviour | stakeholder | outcome
+  result: text("result").notNull(), // better | same | worse | mixed
+  noteEnc: text("note_enc").notNull(),
+  source: text("source"), // where it came from: a session, a check-in, an interview, a report
+  observedOn: timestamp("observed_on", { withTimezone: true }).notNull().defaultNow(),
+  shareable: boolean("shareable").notNull().default(false), // the coach has approved sharing this with a sponsor
+  createdAt: createdAt(),
+}, (t) => [index("goal_evidence_coachee_idx").on(t.coacheeId, t.observedOn)]);
