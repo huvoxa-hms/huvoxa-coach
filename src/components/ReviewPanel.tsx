@@ -2,14 +2,14 @@ import type { Review } from "@/lib/review/service";
 import type { EvidenceRow } from "@/lib/evidence/service";
 
 const LBL: Record<string, string> = { recording: "Recording", ai_use: "AI analysis", supervisor_share: "Supervisor sharing", voice_profile: "Voice profile" };
-const ST: Record<string, { t: string; c: string }> = { kept: { t: "Done", c: "ok" }, not_kept: { t: "Not done", c: "warn" }, open: { t: "Open", c: "" } };
+const ST: Record<string, { t: string; c: string }> = { done: { t: "Done", c: "ok" }, kept: { t: "Done", c: "ok" }, not_kept: { t: "Not done", c: "warn" }, open: { t: "Open", c: "" } };
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** The review: four plain questions answered from what was recorded, then exactly what a sponsor would see. */
 export function ReviewPanel({ review, evidence, goal }: { review: Review; evidence: EvidenceRow[]; goal: string | null }) {
   const approved = evidence.filter((e) => e.shareable);
   const obs = evidence.slice(0, 4);
-  const kept = review.agreed.filter((a) => a.status === "kept").length;
+  const kept = review.agreed.filter((a) => a.status === "kept" || a.status === "done").length;
   return (
     <div className="rvw">
       <div className="panel">
@@ -24,7 +24,7 @@ export function ReviewPanel({ review, evidence, goal }: { review: Review; eviden
           <div className="rvw-q"><span>3 · What was observed</span>
             {obs.length ? <ul>{obs.map((e) => <li key={e.id}><span className={`pill ${e.result === "better" ? "ok" : e.result === "worse" ? "bad" : e.result === "mixed" ? "warn" : ""}`}>{e.result === "same" ? "No change" : e.result[0]!.toUpperCase() + e.result.slice(1)}</span> {e.note}</li>)}</ul> : <p className="note">Nothing recorded under Progress yet.</p>}</div>
           <div className="rvw-q"><span>4 · What is still unclear</span>
-            {review.unclear.length || !goal ? <ul>{!goal ? <li>No goal agreed yet.</li> : null}{review.unclear.map((u, n) => <li key={n}>{u}</li>)}</ul> : <p className="note">Nothing flagged as missed or open.</p>}</div>
+            {review.unclear.length || !goal ? <ul>{!goal ? <li>No goal agreed yet.</li> : null}{review.unclear.slice(0, 4).map((u, n) => <li key={n}>{u}</li>)}</ul> : <p className="note">Nothing flagged as missed or open.</p>}</div>
         </div>
       </div>
       <div className="panel">
