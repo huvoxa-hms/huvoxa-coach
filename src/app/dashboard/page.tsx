@@ -11,6 +11,7 @@ import { journeyFor } from "@/lib/plan/service";
 import { coachees, commitments, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
 import { signalsForCoach } from "@/lib/watch/signals";
 import { feedbackForCoach } from "@/lib/feedback/service";
+import { nextStep, pathStates } from "@/lib/path/next";
 import NextBriefing from "@/components/NextBriefing";
 import { loadExampleAction } from "@/app/actions/coachee";
 
@@ -62,6 +63,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       </div>
 
       <NextBriefing db={db} coachId={actor.userId} />
+      {await (async () => {
+        const mine = rows.filter((r) => r.status !== "example");
+        if (!mine.length) return (
+          <section className="panel"><span className="eyebrow">Start here</span><h2>Your first coachee in four steps</h2>
+            <ol className="cp-steps" style={{ margin: "10px 0" }}><li className="now"><i /><span>1 · Add a coachee</span></li><li><i /><span>2 · Send a questionnaire</span></li><li><i /><span>3 · Prepare and run the session</span></li><li><i /><span>4 · Agree a goal and an experiment</span></li></ol>
+            <p className="note">After that, this page tells you the one next thing for each coachee. You never have to guess where to go.</p>
+            <div className="row"><Link className="btn" href="/coachees/new">Add your first coachee</Link></div></section>
+        );
+        const st = await pathStates(db, mine.map((r) => r.id));
+        return (
+          <section className="panel"><h2>What to do next</h2><p className="note">One step per coachee. Press the button and you land on exactly the right screen.</p>
+            <div className="cp-list">{mine.map((r) => { const nx = nextStep(st.get(r.id)!); return (
+              <div key={r.id} className="cp-row"><div className="cp-who"><b>{r.label}</b><small>{nx.title}. {nx.why}</small></div>
+                <Link className="btn" href={`/coachees/${r.id}?tab=${nx.tab}${nx.view ? `&v=${nx.view}` : ""}`}>{nx.label}</Link></div>); })}</div>
+          </section>
+        );
+      })()}
 
       {rows.length > 0 ? (
         <div className="grid">

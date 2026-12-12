@@ -42,6 +42,8 @@ import { saveLetterAction } from "@/app/actions/phase2";
 import { sharedReports } from "@/lib/phase2/reports";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
+import CoachPath from "@/components/CoachPath";
+import { pathStates } from "@/lib/path/next";
 import { recordTimeline } from "@/lib/record/timeline";
 import { rehearsalsForCoach, MOODS, VOICES, MAX_WEEKLY, MAX_MINUTES, MINUTE_CHOICES, practiceCredits } from "@/lib/rehearsal/service";
 import VoiceSelect from "@/components/VoiceSelect";
@@ -92,6 +94,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     activities: await activitiesForCoach(db, getCipher(), actor, id),
     rounds: (await listRounds(db, getCipher(), actor, id)).length,
   };
+  const pstate = (await pathStates(db, [id])).get(id)!;
   const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
   const PARTS = [["start", "1 · Get them started", "Consent, then their link."], ["practice", "2 · Let them practise", "AI partner between sessions."], ["messages", "3 · Stay in touch", "Messages and reminders."], ["sponsor", "4 · Report to a sponsor", "For whoever pays."]] as const;
   const CN_ICON: Record<string, string> = { start: "✓", practice: "◉", messages: "✉", sponsor: "▤" };
@@ -155,6 +158,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {TABS.map(([k, t]) => <Link key={k} href={`${self}?tab=${k}`} className={`tab${tab === k ? " on" : ""}`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={TAB_ICON[k]} /></svg><span>{t}</span>{k === "overview" && mySignals.some((x) => x.tone === "warn") ? <span className="dot">{mySignals.filter((x) => x.tone === "warn").length}</span> : null}{k === "resources" && resAud.some((a) => a.state === "suggested") ? <span className="dot">{resAud.filter((a) => a.state === "suggested").length}</span> : null}</Link>)}
       </nav>
 
+      {tab === "overview" ? <CoachPath coacheeId={id} name={c.label ?? "your coachee"} state={pstate} /> : null}
       {tab === "overview" ? (
         <>
           <div className="ov-tiles">
