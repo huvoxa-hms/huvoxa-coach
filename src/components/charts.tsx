@@ -15,7 +15,7 @@ export function Radar({ points, max = 10, aName = "Satisfaction", bName = "Impor
   const hasB = points.some((p) => p.b != null);
   return (
     <figure style={{ margin: 0 }}>
-      <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`${aName}${hasB ? ` and ${bName}` : ""} by area: ${points.map((p) => `${p.label} ${p.a}${p.b != null ? ` of ${p.b}` : ""}`).join(", ")}`} style={{ width: "100%", maxWidth: size, display: "block", margin: "0 auto" }}>
+      <svg viewBox={`-90 0 ${size + 180} ${size}`} role="img" aria-label={`${aName}${hasB ? ` and ${bName}` : ""} by area: ${points.map((p) => `${p.label} ${p.a}${p.b != null ? ` of ${p.b}` : ""}`).join(", ")}`} style={{ width: "100%", maxWidth: size + 180, display: "block", margin: "0 auto", overflow: "visible" }}>
         {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} points={points.map((_, i) => pt(i, max * f).join(",")).join(" ")} fill="none" stroke={LINE} strokeWidth={1} />)}
         {points.map((_, i) => { const [x, y] = pt(i, max); return <line key={i} x1={c} y1={c} x2={x} y2={y} stroke={LINE} strokeWidth={1} />; })}
         {hasB ? <polygon points={poly((p) => p.b ?? 0)} fill="none" stroke={MUTE} strokeWidth={1.5} strokeDasharray="5 4" /> : null}
@@ -26,7 +26,7 @@ export function Radar({ points, max = 10, aName = "Satisfaction", bName = "Impor
           const anchor = x < c - 8 ? "end" : x > c + 8 ? "start" : "middle";
           const words = p.label.split(" ");
           const half = Math.ceil(words.length / 2);
-          const lines = words.length > 2 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [p.label];
+          const lines = words.length > 1 ? [words.slice(0, half).join(" "), words.slice(half).join(" ")] : [p.label];
           return <text key={i} x={x} y={y - (lines.length - 1) * 6} textAnchor={anchor} fontSize={11} fill="currentColor">{lines.map((l, k) => <tspan key={k} x={x} dy={k === 0 ? 0 : 13}>{l}</tspan>)}</text>;
         })}
       </svg>

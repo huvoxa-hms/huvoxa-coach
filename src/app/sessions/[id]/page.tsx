@@ -340,7 +340,7 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
     const nx = d.nextFocus as string[];
     const rows: [string, string[]][] = [["Covered", [d.summary]], ["A moment to remember", mo0.map((m) => m.quote)], ["What worked", cf0.went_well], ["Do differently", cf0.improve], ["Open with next time", nx]];
     return <div className="panel"><span className="eyebrow">From your notes</span><h2>Debrief</h2><p className="note">Written by you. Not recorded, no AI.</p>
-      <div className="rv-grid">{rows.filter(([, v]) => v.length).map(([k, v]) => <div key={k} className="rv-q"><span>{k}</span>{v.map((x, i) => <p key={i}>{x}</p>)}</div>)}</div></div>;
+      <div className="rvw-grid">{rows.filter(([, v]) => v.length).map(([k, v]) => <div key={k} className="rvw-q"><span>{k}</span>{v.map((x, i) => <p key={i}>{x}</p>)}</div>)}</div></div>;
   }
   const vault = await loadVault(db, getCipher(), coacheeId);
   const show = (t: string) => reidentify(t, vault); // real names are put back for you only, never stored

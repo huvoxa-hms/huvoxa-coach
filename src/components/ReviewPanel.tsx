@@ -11,19 +11,19 @@ export function ReviewPanel({ review, evidence, goal }: { review: Review; eviden
   const obs = evidence.slice(0, 4);
   const kept = review.agreed.filter((a) => a.status === "kept").length;
   return (
-    <div className="rv">
+    <div className="rvw">
       <div className="panel">
         <div className="ce-h"><h2 style={{ margin: 0 }}>Review so far</h2><span className="pill">{review.sessionsDone} {review.sessionsDone === 1 ? "session" : "sessions"} held</span></div>
         <p className="note" style={{ margin: "4px 0 12px" }}>{review.sessionsDone >= 6 ? "You are past six sessions. Use this page to look back and decide what the next block is for." : `A natural review point is after six sessions. This page fills in as you go.`}</p>
-        <div className="rv-grid">
-          <div className="rv-q"><span>1 · What was agreed</span>
+        <div className="rvw-grid">
+          <div className="rvw-q"><span>1 · What was agreed</span>
             {review.agreed.length ? <ul>{review.agreed.slice(0, 5).map((a, n) => <li key={n}><span className={`pill ${ST[a.status]?.c ?? ""}`}>{ST[a.status]?.t ?? a.status}</span> {a.action}</li>)}</ul> : <p className="note">No agreed actions recorded yet.</p>}
             {review.agreed.length ? <small>{kept} of {review.agreed.length} done</small> : null}</div>
-          <div className="rv-q"><span>2 · What was tried</span>
+          <div className="rvw-q"><span>2 · What was tried</span>
             {review.tried.tried + review.tried.hard + review.tried.notYet ? <ul><li><b>{review.tried.tried}</b> check-ins: tried it</li><li><b>{review.tried.hard}</b>: found it hard</li><li><b>{review.tried.notYet}</b>: not yet</li></ul> : <p className="note">No experiment check-ins yet.</p>}</div>
-          <div className="rv-q"><span>3 · What was observed</span>
+          <div className="rvw-q"><span>3 · What was observed</span>
             {obs.length ? <ul>{obs.map((e) => <li key={e.id}><span className={`pill ${e.result === "better" ? "ok" : e.result === "worse" ? "bad" : e.result === "mixed" ? "warn" : ""}`}>{e.result === "same" ? "No change" : e.result[0]!.toUpperCase() + e.result.slice(1)}</span> {e.note}</li>)}</ul> : <p className="note">Nothing recorded under Progress yet.</p>}</div>
-          <div className="rv-q"><span>4 · What is still unclear</span>
+          <div className="rvw-q"><span>4 · What is still unclear</span>
             {review.unclear.length || !goal ? <ul>{!goal ? <li>No goal agreed yet.</li> : null}{review.unclear.map((u, n) => <li key={n}>{u}</li>)}</ul> : <p className="note">Nothing flagged as missed or open.</p>}</div>
         </div>
       </div>
