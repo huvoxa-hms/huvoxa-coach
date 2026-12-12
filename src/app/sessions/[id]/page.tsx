@@ -19,11 +19,13 @@ import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
 import { deleteAdviceAction, draftRecapAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { listEvidence } from "@/lib/evidence/service";
 import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
   addNameDuringReviewAction, approveAndAnalyseAction, buildBriefingAction, confirmSpeakersAction, finishRecordingAction,
   continueWithoutRecordingAction, startSessionPairingAction, saveNotesAction, retryProcessingAction, setLayerAction, startRecordingAction, withdrawConsentAction,
+  saveNotesDebriefAction, dismissMomentAction,
 } from "@/app/actions/session";
 
 export const dynamic = "force-dynamic";
@@ -95,7 +97,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
 
       {topics.length ? <div className="panel"><h2>What the coachee wants to bring</h2><ul className="clean">{topics.map((t) => <li key={t.id}>{t.text}</li>)}</ul></div> : null}
-      {brief ? <BriefingPanel sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
+      {brief ? <BriefingPanel moved={(await listEvidence(db, getCipher(), actor, s.coacheeId)).slice(0, 3)} sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
 
       {s.status === "planned" ? (
         <div className="panel"><span className="eyebrow">Step 1 · Prepare</span><h2>Get ready for this session</h2><p className="lead">One button builds a one-minute prep page from the goal, the last session and what your coachee has done since.</p>
@@ -130,18 +132,36 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {s.status === "awaiting_approval" ? <ReviewPanel sessionId={id} /> : null}
       {s.status === "analysed" || s.status === "closed" ? <DebriefPanel sessionId={id} coacheeId={s.coacheeId} /> : null}
-      {s.status === "notes_only" ? <div className="panel"><h2>No recording</h2><p>This session is not recorded. Nothing was kept. A notes-based debrief is planned for a later release.</p></div> : null}
+      {s.status === "notes_only" ? (
+        <div className="panel"><span className="eyebrow">Not recorded</span><h2>After the session: five short boxes</h2>
+          <p className="note">Nothing was recorded and no AI is used. Two minutes now keeps the next briefing, the review and the progress view working. Known names are replaced with labels when you save.</p>
+          <form action={saveNotesDebriefAction.bind(null, id)} className="stack">
+            <label className="f">What did the session cover?<textarea name="covered" rows={3} maxLength={900} required placeholder="e.g. Looked at why she steps in on day two of the close." /></label>
+            <label className="f">One moment worth remembering (what they said or did)<textarea name="moment" rows={2} maxLength={900} /></label>
+            <label className="f">What worked in how you coached?<textarea name="worked" rows={2} maxLength={900} /></label>
+            <label className="f">What would you do differently?<textarea name="improve" rows={2} maxLength={900} /></label>
+            <label className="f">What to open with next time<textarea name="open" rows={2} maxLength={400} /></label>
+            <details className="ins-add"><summary><span className="btn ghost">+ Add what they agreed to try</span></summary>
+              <div className="stack" style={{ marginTop: 10 }}>
+                <label className="f">When (the trigger)<input name="trigger" maxLength={200} placeholder="e.g. A number looks wrong on day two" /></label>
+                <label className="f">What they will do<input name="action" maxLength={300} placeholder="e.g. Ask one question before touching it" /></label>
+                <label className="f">If it is hard (fallback)<input name="fallback" maxLength={200} /></label>
+              </div></details>
+            <div className="row"><button className="btn">Save and finish</button></div>
+          </form></div>
+      ) : null}
     </Shell>
   );
 }
 
-function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
+function BriefingPanel({ moved, sessionId, brief, notes, locked }: { moved: { id: string; kind: string; result: string; note: string; source: string | null; observedOn: Date }[]; sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
   return (
     <div className="panel">
       <span className="eyebrow">Step 1 · Prepare (about one minute)</span>
       <h2>Before you start</h2>
-      <p className="lead">Read the four cards, pick one question, then go to the next step. Everything here comes from the last session and what the coachee has done since.</p>
+      <p className="lead">Read the cards, pick one question, then go to the next step. Everything here comes from the last session and what the coachee has done since.</p>
       <div className="grid">
+        <div className="card"><h3>What has moved</h3>{moved.length ? <ul className="clean">{moved.map((m) => <li key={m.id}><span className={`pill ${m.result === "better" ? "ok" : m.result === "worse" ? "bad" : m.result === "mixed" ? "warn" : ""}`}>{m.result === "same" ? "No change" : m.result[0]!.toUpperCase() + m.result.slice(1)}</span> {m.note} <span className="note">({m.source || m.kind}, {m.observedOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})</span></li>)}</ul> : <p className="note">Nothing recorded yet. Add what you see under Progress.</p>}</div>
         <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
         <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span>{m.reported ? <span className="pill ok"> they say: {m.reported === "not_yet" ? "not yet" : m.reported}</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}</div>
         <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
@@ -314,13 +334,22 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
   const db = getDb();
   const [d] = await db.select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
   if (!d) return <div className="panel"><p>No debrief yet.</p></div>;
+  if (d.model === "coach-notes") {
+    const cf0 = d.coachFeedback as { went_well: string[]; improve: string[] };
+    const mo0 = d.missedOpportunities as { quote: string }[];
+    const nx = d.nextFocus as string[];
+    const rows: [string, string[]][] = [["Covered", [d.summary]], ["A moment to remember", mo0.map((m) => m.quote)], ["What worked", cf0.went_well], ["Do differently", cf0.improve], ["Open with next time", nx]];
+    return <div className="panel"><span className="eyebrow">From your notes</span><h2>Debrief</h2><p className="note">Written by you. Not recorded, no AI.</p>
+      <div className="rv-grid">{rows.filter(([, v]) => v.length).map(([k, v]) => <div key={k} className="rv-q"><span>{k}</span>{v.map((x, i) => <p key={i}>{x}</p>)}</div>)}</div></div>;
+  }
   const vault = await loadVault(db, getCipher(), coacheeId);
   const show = (t: string) => reidentify(t, vault); // real names are put back for you only, never stored
   const qs = await db.select().from(questions);
   const qText = new Map(qs.map((q) => [q.id, q.text]));
   const cov = d.layerCoverage as Record<string, number>;
   const qc = d.questionCoverage as { questionId: string; asked: boolean }[];
-  const mo = d.missedOpportunities as { quote: string; why: string; suggested_question: string; verified: boolean }[];
+  const moAll = d.missedOpportunities as { quote: string; why: string; suggested_question: string; verified: boolean; dismissed?: boolean }[];
+  const mo = moAll.map((m, idx) => ({ ...m, idx })).filter((m) => !m.dismissed);
   const gq = d.goalQuality as Record<string, string>;
   const cf = d.coachFeedback as { went_well: string[]; improve: string[] };
   const risk = d.riskFlags as { quote: string; note: string; verified: boolean }[];
@@ -343,7 +372,8 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
         <p className="note">Each one shows what was said, why it may matter and a question you could try. The quote is checked against the transcript. Treat the reading as a suggestion.</p>
         {mo.length === 0 ? <p className="note">No moments stood out. See what went well below.</p> : mo.slice(0, 3).map((m, i) => (
           <div key={i} className="moment"><div className="quote">{show(m.quote)}{!m.verified ? <span className="note"> (not found word for word in the transcript)</span> : null}</div>
-            <p><b>Why it may matter.</b> {show(m.why)}</p><p className="ask"><b>Try next time:</b> <i>{show(m.suggested_question)}</i></p></div>
+            <p><b>Why it may matter.</b> {show(m.why)}</p><p className="ask"><b>Try next time:</b> <i>{show(m.suggested_question)}</i></p>
+            <form action={dismissMomentAction.bind(null, sessionId, m.idx)}><button className="btn ghost sm">Not accurate, remove</button></form></div>
         ))}
         {mo.length > 3 ? <details><summary className="note">{mo.length - 3} more</summary>{mo.slice(3).map((m, i) => <div key={i} className="moment"><div className="quote">{show(m.quote)}</div><p>{show(m.why)} Try: <i>{show(m.suggested_question)}</i></p></div>)}</details> : null}
       </div>

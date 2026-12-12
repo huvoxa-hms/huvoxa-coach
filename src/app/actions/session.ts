@@ -2,7 +2,7 @@
 import { after } from "next/server";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { briefings, sessions } from "@/lib/db/schema";
+import { briefings, commitments, debriefs, missedItems, sessions } from "@/lib/db/schema";
 import { requireCoach } from "@/lib/auth/session";
 import { requireOwnSession } from "@/lib/security/access";
 import { buildBriefing } from "@/lib/pipeline/briefing";
@@ -18,6 +18,8 @@ import { getCipher } from "@/lib/security/crypto";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 import { audit } from "@/lib/security/audit";
 import { db, fail, pipelineDeps, str } from "./common";
+import { deidentify } from "@/lib/privacy/deidentify";
+import { loadVault } from "@/lib/privacy/vault";
 
 const page = (id: string) => `/sessions/${id}`;
 
@@ -204,6 +206,50 @@ export async function retryProcessingAction(sessionId: string) {
     await requireOwnSession(db(), actor, sessionId);
     await retryJob(db(), actor.userId, sessionId);
     after(async () => { await runDueJobs(pipelineDeps(), 1); });
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+/**
+ * Notes-only session: no recording, no AI. The coach writes what happened in five short boxes, known names are replaced
+ * with labels, and the result is saved as the session's debrief so the next briefing, the review and the progress view work as usual.
+ */
+export async function saveNotesDebriefAction(sessionId: string, formData: FormData) {
+  const { actor } = await requireCoach();
+  try {
+    const s = await requireOwnSession(db(), actor, sessionId);
+    if (s.status !== "notes_only") throw new Error("This session is not in notes-only mode");
+    const vault = await loadVault(db(), getCipher(), s.coacheeId);
+    const clean = (k: string, max = 900) => deidentify(str(formData, k).slice(0, max), vault).text.trim();
+    const covered = clean("covered"), moment = clean("moment"), worked = clean("worked"), improve = clean("improve"), open = clean("open", 400);
+    if (covered.length < 5) throw new Error("Write a line on what the session covered");
+    const action = clean("action", 300), trigger = clean("trigger", 200), fallback = clean("fallback", 200);
+    await db().insert(debriefs).values({
+      sessionId, summary: covered, layerCoverage: {}, questionCoverage: [], missedOpportunities: moment ? [{ quote: moment, why: "Noted by the coach during the session.", suggested_question: "", verified: false }] : [],
+      goalQuality: {}, coachFeedback: { went_well: worked ? [worked] : [], improve: improve ? [improve] : [] }, boundaryFlags: [], riskFlags: [], nextFocus: open ? [open] : [], coachMetrics: {}, model: "coach-notes",
+    });
+    if (action) await db().insert(commitments).values({ coacheeId: s.coacheeId, sessionId, trigger: trigger || "Before the next session", action, fallback: fallback || null });
+    if (open) await db().insert(missedItems).values({ coacheeId: s.coacheeId, sourceSessionId: sessionId, kind: "other", text: open });
+    await moveSession(db(), sessionId, "analysed");
+    await audit(db(), { actorId: actor.userId, action: "session.notes_debrief_saved", entity: "session", entityId: sessionId, coacheeId: s.coacheeId, ip: actor.ip });
+  } catch (e) {
+    return fail(page(sessionId), e);
+  }
+  redirect(page(sessionId));
+}
+
+/** The coach's correction: an interpretation that does not fit is removed from the debrief and stays removed. */
+export async function dismissMomentAction(sessionId: string, index: number) {
+  const { actor } = await requireCoach();
+  try {
+    await requireOwnSession(db(), actor, sessionId);
+    const [d] = await db().select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
+    if (!d) throw new Error("No debrief found");
+    const list = (d.missedOpportunities as Record<string, unknown>[]).map((m, i) => (i === index ? { ...m, dismissed: true } : m));
+    await db().update(debriefs).set({ missedOpportunities: list }).where(eq(debriefs.sessionId, sessionId));
+    await audit(db(), { actorId: actor.userId, action: "debrief.moment_dismissed", entity: "session", entityId: sessionId, ip: actor.ip });
   } catch (e) {
     return fail(page(sessionId), e);
   }

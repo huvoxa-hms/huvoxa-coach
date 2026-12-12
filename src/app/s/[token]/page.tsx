@@ -12,7 +12,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const { token } = await params;
   const s = await sponsorSummary(getDb(), getCipher(), token);
   if (!s) return <main className="wrap"><h1>This link is not valid</h1><p className="lead">It may have expired or been switched off. Ask the coach for a new one.</p></main>;
-  if (!("goal" in s) && !("sessionsHeld" in s) && !("themes" in s)) return <main className="wrap"><h1>Coaching progress</h1><p className="lead">{s.waiting ? "This report is waiting for the coachee to decide what to share. Check again later." : "The coachee has chosen not to share anything at this time."}</p></main>;
+  if (!("goal" in s) && !("sessionsHeld" in s) && !("themes" in s) && !("change" in s)) return <main className="wrap"><h1>Coaching progress</h1><p className="lead">{s.waiting ? "This report is waiting for the coachee to decide what to share. Check again later." : "The coachee has chosen not to share anything at this time."}</p></main>;
   const conf = s.confidence ?? [];
   return (
     <main className="wrap">
@@ -28,6 +28,11 @@ export default async function Page({ params }: { params: Promise<{ token: string
           {s.sessionsHeld !== undefined ? <p>{s.sessionsHeld} sessions held.</p> : null}
           {s.experiments ? <><Segments parts={[{ label: "Kept", value: s.experiments.kept, color: "var(--ok)" }, { label: "Not kept", value: s.experiments.notKept, color: "var(--warn, #c98a2b)" }, { label: "Open", value: s.experiments.open, color: "var(--accent)" }]} /><p className="note">Experiments the coachee chose to try between sessions.</p></> : null}
           {s.activities ? <div style={{ display: "flex", alignItems: "center", gap: 16 }}><Ring value={s.activities.done} total={s.activities.total} label="activities done" /></div> : null}
+        </div>
+      ) : null}
+      {s.change !== undefined ? (
+        <div className="panel"><h2>What has changed</h2>
+          {s.change.length ? <ul className="clean">{s.change.map((e, n) => <li key={n} style={{ marginBottom: 10 }}><span className={`pill ${e.result === "better" ? "ok" : e.result === "worse" ? "bad" : e.result === "mixed" ? "warn" : ""}`}>{e.result === "same" ? "No change" : e.result[0]!.toUpperCase() + e.result.slice(1)}</span> <small>{e.kind === "behaviour" ? "Observed" : e.kind === "stakeholder" ? "Heard from others" : "Business result"} · {fmt(e.at)}</small><br />{e.note}</li>)}</ul> : <p className="note">Nothing has been approved to share here yet.</p>}
         </div>
       ) : null}
       {s.themes ? <div className="panel"><h2>Coach&apos;s themes</h2><p>{s.themes}</p></div> : null}

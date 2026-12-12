@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coacheeActivities, coachees, commitments, goalRatings, goals, sessions, sponsorLinks } from "@/lib/db/schema";
+import { goalEvidence, coacheeActivities, coachees, commitments, goalRatings, goals, sessions, sponsorLinks } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
@@ -16,6 +16,7 @@ export const SECTIONS = [
   { key: "sessions", title: "Sessions held", blurb: "How many coaching sessions have taken place." },
   { key: "experiments", title: "Experiments", blurb: "How many experiments were kept, not kept, or are still open." },
   { key: "activities", title: "Between-session activities", blurb: "How many activities from your coach are done." },
+  { key: "change", title: "What has changed", blurb: "Specific changes your coach has seen or heard about, each one chosen by your coach. You can read them before you decide." },
   { key: "themes", title: "Coach's themes", blurb: "A short note your coach wrote about what you are working on. You can read it before you decide." },
 ] as const;
 export type SectionKey = (typeof SECTIONS)[number]["key"];
@@ -100,6 +101,8 @@ async function sectionContent(db: Db, cipher: Cipher, coacheeId: string, link: L
     db.select({ status: coacheeActivities.status }).from(coacheeActivities).where(eq(coacheeActivities.coacheeId, coacheeId)),
     db.select({ status: sessions.status }).from(sessions).where(eq(sessions.coacheeId, coacheeId)),
   ]);
+  const evRows = await db.select().from(goalEvidence).where(and(eq(goalEvidence.coacheeId, coacheeId), eq(goalEvidence.shareable, true))).orderBy(desc(goalEvidence.observedOn));
+  const change = evRows.map((e) => { let note = ""; try { note = cipher.decrypt(e.noteEnc); } catch { /* unreadable */ } return { kind: e.kind, result: e.result, note, at: e.observedOn }; });
   let themes: string | null = null;
   if (link?.themesEnc) { try { themes = cipher.decrypt(link.themesEnc); } catch { themes = null; } }
   return {
@@ -108,6 +111,7 @@ async function sectionContent(db: Db, cipher: Cipher, coacheeId: string, link: L
     sessionsHeld: sess.filter((s) => s.status === "analysed" || s.status === "closed" || s.status === "notes_only").length,
     experiments: { kept: cms.filter((x) => x.status === "kept").length, notKept: cms.filter((x) => x.status === "not_kept").length, open: cms.filter((x) => x.status === "open").length },
     activities: { done: acts.filter((a) => a.status === "done").length, total: acts.length },
+    change,
     themes,
   };
 }
@@ -131,6 +135,7 @@ export async function sponsorSummary(db: Db, cipher: Cipher, token: string) {
     sessionsHeld: ok.has("sessions") ? all.sessionsHeld : undefined,
     experiments: ok.has("experiments") ? all.experiments : undefined,
     activities: ok.has("activities") ? all.activities : undefined,
+    change: ok.has("change") ? all.change : undefined,
     themes: ok.has("themes") ? all.themes : undefined,
   };
 }
