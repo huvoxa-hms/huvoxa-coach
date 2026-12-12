@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, gte, inArray, isNotNull, lte } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coachees, rehearsals } from "@/lib/db/schema";
+import { coachees, rehearsals, commitments } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
@@ -366,7 +366,13 @@ export async function createStandingPractice(db: Db, token: string, scenarioId: 
   if (!st || !st.enabled) throw new Error("Practice is not switched on. Ask your coach.");
   if (!st.consented) throw new Error("Please confirm the practice terms first");
   if (st.remaining <= 0) throw new Error("You have used this week's practices");
-  const sc = scenarioId === OPEN_SCENARIO_ID
+  let sc: { id: string; personaName: string; scenario: string; mood: string; voice: string } | undefined;
+  if (scenarioId.startsWith("experiment:")) {
+    const [cm] = await db.select().from(commitments).where(and(eq(commitments.id, scenarioId.slice(11)), eq(commitments.coacheeId, o.coachee.id))).limit(1);
+    if (!cm) throw new Error("Experiment not found");
+    sc = { id: scenarioId, personaName: "Alex", mood: "neutral", voice: "marin",
+      scenario: `Rehearse the person's agreed experiment: "If ${cm.trigger}, I will ${cm.action}." You play the other person involved, as that person would realistically react. Start by setting the scene in one sentence, then let them try it.${cm.fallback ? ` If they struggle, the agreed fallback is: ${cm.fallback}.` : ""}` };
+  } else sc = scenarioId === OPEN_SCENARIO_ID
     ? { id: OPEN_SCENARIO_ID, personaName: OPEN_PERSONA, scenario: OPEN_SCENARIO_TEXT, mood: "neutral", voice: "marin" }
     : st.scenarios.find((x) => x.id === scenarioId);
   if (!sc) throw new Error("Choose a scenario");

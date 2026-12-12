@@ -19,6 +19,8 @@ import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
 import { deleteAdviceAction, draftRecapAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
+import { coachSignals } from "@/lib/signals/service";
+import { AskList, RecurringList } from "@/components/SignalList";
 import { listEvidence, recentCheckinNotes } from "@/lib/evidence/service";
 import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
@@ -97,7 +99,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
 
       {topics.length ? <div className="panel"><h2>What the coachee wants to bring</h2><ul className="clean">{topics.map((t) => <li key={t.id}>{t.text}</li>)}</ul></div> : null}
-      {brief ? <BriefingPanel said={await recentCheckinNotes(db, getCipher(), actor, s.coacheeId)} moved={(await listEvidence(db, getCipher(), actor, s.coacheeId)).slice(0, 3)} sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
+      {brief ? <BriefingPanel sig={await coachSignals(db, getCipher(), actor.userId, s.coacheeId)} coacheeId={s.coacheeId} said={await recentCheckinNotes(db, getCipher(), actor, s.coacheeId)} moved={(await listEvidence(db, getCipher(), actor, s.coacheeId)).slice(0, 3)} sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
 
       {s.status === "planned" ? (
         <div className="panel"><span className="eyebrow">Step 1 · Prepare</span><h2>Get ready for this session</h2><p className="lead">One button builds a one-minute prep page from the goal, the last session and what your coachee has done since.</p>
@@ -154,7 +156,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   );
 }
 
-function BriefingPanel({ said, moved, sessionId, brief, notes, locked }: { said: { outcome: string; at: Date; happened: string; hard: string }[]; moved: { id: string; kind: string; result: string; note: string; source: string | null; observedOn: Date }[]; sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
+function BriefingPanel({ sig, coacheeId, said, moved, sessionId, brief, notes, locked }: { sig: { asks: import("@/lib/signals/service").Ask[]; recurring: import("@/lib/signals/service").Recurring[] }; coacheeId: string; said: { outcome: string; at: Date; happened: string; hard: string }[]; moved: { id: string; kind: string; result: string; note: string; source: string | null; observedOn: Date }[]; sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
   return (
     <div className="panel">
       <span className="eyebrow">Step 1 · Prepare (about one minute)</span>
@@ -165,7 +167,9 @@ function BriefingPanel({ said, moved, sessionId, brief, notes, locked }: { said:
         <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
         <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span>{m.reported ? <span className="pill ok"> they say: {m.reported === "not_yet" ? "not yet" : m.reported}</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}</div>
         <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
-        <div className="card"><h3>Pick one question</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>
+        <div className="card"><h3>Pick one question</h3><AskList coacheeId={coacheeId} asks={sig.asks} backTo={`/sessions/${sessionId}`} />
+          <details className="ins-res"><summary><b>Standard questions</b></summary><ul className="clean" style={{ padding: "8px 14px" }}>{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></details></div>
+        <div className="card"><h3>Keeps coming up</h3><RecurringList coacheeId={coacheeId} items={sig.recurring} backTo={`/sessions/${sessionId}`} /></div>
       </div>
       <details className="ins-res" style={{ marginTop: 12 }}><summary><b>More to draw on</b><span className="note">Results, model prompts, journey stage</span></summary>
         <div style={{ padding: 14 }}>

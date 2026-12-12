@@ -195,7 +195,7 @@ export async function openMyAppAction(token: string) {
   redirect(`/me/${app}?welcome=1`);
 }
 export async function checkInFormAction(token: string, commitmentId: string, f: FormData) {
-  try { await checkInWithNote(db(), getCipher(), token, commitmentId, { outcome: str(f, "outcome"), happened: str(f, "happened"), hard: str(f, "hard") }); } catch (e) { return fail(`/me/${token}`, e); }
+  try { await checkInWithNote(db(), getCipher(), token, commitmentId, { outcome: str(f, "outcome"), happened: str(f, "happened"), hard: str(f, "hard"), decidedBy: str(f, "decidedBy"), measure: str(f, "measure") }); } catch (e) { return fail(`/me/${token}`, e); }
   redirect(`/me/${token}?tab=home`);
 }
 export async function coacheeEvidenceAction(token: string, f: FormData) {

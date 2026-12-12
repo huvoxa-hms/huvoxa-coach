@@ -148,6 +148,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
     evidenceBehaviour: "No takeover in the first three days of the close.",
     evidencePerception: "The team says the decisions are theirs.",
     evidenceImpact: "Close in six days, not eight.",
+    measureLabel: "Days to close the month",
     baselineEnc: cipher.encrypt("Steps into the month-end close on day two and redoes the numbers himself."),
     reviewOn: days(-21),
     createdAt: days(14),
@@ -209,7 +210,8 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
   const [done] = await db.insert(commitments).values({ coacheeId: id, sessionId: sessionIds[1]!, trigger: "Every Monday", action: "Weekly check-in with Team member 1", fallback: null, status: "kept", createdAt: days(14) }).returning();
   const [kept] = await db.insert(commitments).values({ coacheeId: id, sessionId: sessionIds[2]!, trigger: "A number looks wrong on day two of the close", action: "Ask Team member 1 one question before touching it", fallback: "Call the coach before intervening", dueOn: days(-21), createdAt: days(7) }).returning();
   void done;
-  await db.insert(experimentCheckins).values({ commitmentId: kept!.id, coacheeId: id, outcome: "hard", happenedEnc: cipher.encrypt("Asked one question first. She came back with a better answer than mine."), hardEnc: cipher.encrypt("Hard to stay quiet while the clock ran on day two."), createdAt: days(3) });
+  await db.insert(experimentCheckins).values({ commitmentId: kept!.id, coacheeId: id, outcome: "hard", decidedBy: "together", measureValue: 8, happenedEnc: cipher.encrypt("Asked one question first. She came back with a better answer than mine."), hardEnc: cipher.encrypt("Hard to stay quiet while the clock ran on day two."), createdAt: days(3) });
+  await db.insert(experimentCheckins).values([{ commitmentId: kept!.id, coacheeId: id, outcome: "not_yet", decidedBy: "me", measureValue: 8, createdAt: days(10) }, { commitmentId: kept!.id, coacheeId: id, outcome: "tried", decidedBy: "them", measureValue: 7, createdAt: days(1) }]);
   await db.insert(goalEvidence).values({ coacheeId: id, kind: "outcome", result: "better", noteEnc: cipher.encrypt("Close took seven days this month, one day less."), source: "Added by coachee", observedOn: days(1), shareable: false });
 
   // Coachee app: a shared reflection, a topic for next time, and an approved tip released to the coachee.

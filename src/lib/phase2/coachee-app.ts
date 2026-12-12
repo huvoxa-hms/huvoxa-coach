@@ -82,14 +82,16 @@ export const expState = (status: string): { label: string; tone: "ok" | "warn" |
   status === "kept" || status === "done" ? { label: "Kept", tone: "ok" } : status === "not_kept" ? { label: "Not kept", tone: "warn" } : { label: "In progress", tone: "" };
 
 /** A fuller check-in: how it went, what happened, what made it hard. Both notes are encrypted. */
-export async function checkInWithNote(db: Db, cipher: Cipher, token: string, commitmentId: string, input: { outcome: string; happened?: string; hard?: string }) {
+export async function checkInWithNote(db: Db, cipher: Cipher, token: string, commitmentId: string, input: { outcome: string; happened?: string; hard?: string; decidedBy?: string; measure?: string }) {
   const o = await openAccess(db, token);
   if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
   if (!(CHECKIN_OUTCOMES as readonly string[]).includes(input.outcome)) throw new Error("Choose how it went");
   const [c] = await db.select().from(commitments).where(and(eq(commitments.id, commitmentId), eq(commitments.coacheeId, o.coachee.id))).limit(1);
   if (!c) throw new Error("Experiment not found");
   const h = input.happened?.trim().slice(0, 600), d = input.hard?.trim().slice(0, 400);
-  await db.insert(experimentCheckins).values({ commitmentId, coacheeId: o.coachee.id, outcome: input.outcome, happenedEnc: h ? cipher.encrypt(h) : null, hardEnc: d ? cipher.encrypt(d) : null });
+  await db.insert(experimentCheckins).values({ commitmentId, coacheeId: o.coachee.id, outcome: input.outcome, happenedEnc: h ? cipher.encrypt(h) : null, hardEnc: d ? cipher.encrypt(d) : null,
+    decidedBy: ["me", "them", "together"].includes(input.decidedBy ?? "") ? input.decidedBy : null,
+    measureValue: /^\d{1,4}$/.test((input.measure ?? "").trim()) ? Number(input.measure) : null });
   await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "experiment.checkin", entity: "commitment", entityId: commitmentId, coacheeId: o.coachee.id, meta: { outcome: input.outcome } });
 }
 
@@ -110,6 +112,18 @@ export async function myEvidence(db: Db, cipher: Cipher, token: string) {
   if (!o) return [];
   const rows = await db.select().from(goalEvidence).where(and(eq(goalEvidence.coacheeId, o.coachee.id), eq(goalEvidence.source, "Added by coachee"))).orderBy(desc(goalEvidence.observedOn)).limit(12);
   return rows.map((r) => { let note = ""; try { note = cipher.decrypt(r.noteEnc); } catch { /* unreadable */ } return { id: r.id, kind: r.kind, result: r.result, note, at: r.observedOn }; });
+}
+
+export type ExpResults = { total: number; didIt: number; decided: { asked: number; byThem: number }; measure: { label: string; first: number; latest: number; n: number } | null };
+
+/** The three results the coachee and coach both see, counted from the same check-ins. */
+export function experimentResults(rows: { outcome: string; decidedBy: string | null; measureValue: number | null; createdAt: Date }[], measureLabel: string | null): ExpResults {
+  const total = rows.length;
+  const didIt = rows.filter((r) => r.outcome === "tried" || r.outcome === "hard").length;
+  const asked = rows.filter((r) => r.decidedBy).length;
+  const byThem = rows.filter((r) => r.decidedBy === "them" || r.decidedBy === "together").length;
+  const nums = rows.filter((r) => r.measureValue !== null).sort((a, b) => +a.createdAt - +b.createdAt);
+  return { total, didIt, decided: { asked, byThem }, measure: measureLabel && nums.length ? { label: measureLabel, first: nums[0]!.measureValue!, latest: nums.at(-1)!.measureValue!, n: nums.length } : null };
 }
 
 const DAY = 86_400_000;
@@ -175,7 +189,8 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
   return {
     brand,
     coachName: coach?.name ?? "Your coach",
-    goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
+    goal: goal ? { measureLabel: goal.measureLabel, text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
+    results: experimentResults(checkins, goal?.measureLabel ?? null),
     experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null, lastCheckinAt: lastBy.get(c.id)?.createdAt ?? null })),
     nudges,
     advice,

@@ -9,6 +9,7 @@ import { savePhotoAction, removePhotoAction } from "@/app/actions/phase2";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome, myEvidence } from "@/lib/phase2/coachee-app";
+import ResultsTiles from "@/components/ResultsTiles";
 import MyExperiment from "@/components/MyExperiment";
 import ChangeAtWork from "@/components/ChangeAtWork";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
@@ -146,12 +147,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <span className="eyebrow">This week</span>
           <div className="ca-week-g">
             <div className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>Your experiment</b>
-              {exp ? <MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} /> : <p className="note">Your coach will agree an experiment with you next session.</p>}
+              {exp ? <MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} measureLabel={h.goal?.measureLabel} /> : <p className="note">Your coach will agree an experiment with you next session.</p>}
             </div>
             <div className="ca-wk"><b>Reflect privately</b><p>A note to yourself. Private unless you choose to send it.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Open my notebook</Link></div></div>
           </div>
         </div>
         ); })() : null}
+      {tab === "home" ? <ResultsTiles r={h.results} /> : null}
       {tab === "home" ? <ChangeAtWork token={token} rows={myChange} back="home" goal={h.goal?.text ?? null} /> : null}
       {tab === "home" ? (
         <div className="ca-stats">
@@ -315,7 +317,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className="note">An experiment is one small thing you try at work or at home between sessions. You and your coach agree it together, in the form <b>&ldquo;If this happens, I will do that.&rdquo;</b> You do not need to get it right. Trying it and telling us how it went is the point, and your coach starts the next session from what you tell them here.</p>
         {h.experiments.length ? <div className="stack">{h.experiments.map((e, i) => (
           <div key={e.id ?? i} className="card ca-exp">
-            <MyExperiment token={token} base={base} exp={e} canPractise={!!(standing?.enabled && standing.consented && standing.remaining > 0)} />
+            <MyExperiment token={token} base={base} measureLabel={h.goal?.measureLabel} exp={e} canPractise={!!(standing?.enabled && standing.consented && standing.remaining > 0)} />
           </div>))}</div> : <p className="note"><b>None yet.</b> Your coach will agree your first experiment with you in your next session. You can also bring an idea: add it as a topic under Next session.</p>}
       </div>
       <ChangeAtWork token={token} rows={myChange} back="journey" goal={h.goal?.text ?? null} />

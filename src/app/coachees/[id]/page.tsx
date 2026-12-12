@@ -43,6 +43,9 @@ import { sharedReports } from "@/lib/phase2/reports";
 import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import ChangeEvidence from "@/components/ChangeEvidence";
+import ResultsTiles from "@/components/ResultsTiles";
+import { experimentResults } from "@/lib/phase2/coachee-app";
+import { experimentCheckins } from "@/lib/db/schema";
 import { listEvidence, loadBaseline } from "@/lib/evidence/service";
 import { ReviewPanel, PrivacyPanel } from "@/components/ReviewPanel";
 import { buildReview } from "@/lib/review/service";
@@ -100,6 +103,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   };
   const pstate = (await pathStates(db, [id])).get(id)!;
   const evidence = tabParam === "progress" ? await listEvidence(db, getCipher(), actor, id) : [];
+  const ckRows = tabParam === "progress" ? await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, id)) : [];
   const review = tabParam === "progress" ? await buildReview(db, id) : null;
   const base = tabParam === "progress" ? await loadBaseline(db, getCipher(), id) : null;
   const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
@@ -343,8 +347,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "progress" ? (
         <>
+      {ckRows.length ? <ResultsTiles title="The three results from check-ins" r={experimentResults(ckRows, base?.measureLabel ?? null)} /> : null}
       {review ? <ReviewPanel review={review} evidence={evidence} goal={goal?.text ?? null} /> : null}
-      <ChangeEvidence coacheeId={id} goal={goal?.text ?? null} baseline={base?.baseline ?? ""} reviewOn={base?.reviewOn ?? null} ratings={progress.ratings} evidence={evidence} />
+      <ChangeEvidence coacheeId={id} goal={goal?.text ?? null} baseline={base?.baseline ?? ""} measureLabel={base?.measureLabel ?? ""} reviewOn={base?.reviewOn ?? null} ratings={progress.ratings} evidence={evidence} />
       <ProgressPanel coacheeId={id} data={progress} />
       {review ? <PrivacyPanel review={review} /> : null}
         </>

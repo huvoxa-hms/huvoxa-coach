@@ -48,19 +48,19 @@ export async function removeEvidence(db: Db, actor: Actor, coacheeId: string, ev
 }
 
 /** Baseline (where they start) and the date the coach will review change. */
-export async function saveBaseline(db: Db, cipher: Cipher, actor: Actor, coacheeId: string, baseline: string, reviewOn: Date | null) {
+export async function saveBaseline(db: Db, cipher: Cipher, actor: Actor, coacheeId: string, baseline: string, measureLabel: string, reviewOn: Date | null) {
   const c = await requireOwnCoachee(db, actor, coacheeId);
   const [g] = await db.select({ id: goals.id }).from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(asc(goals.createdAt)).limit(1);
   if (!g) throw new Error("Agree the goal first, then record where the coachee starts");
-  await db.update(goals).set({ baselineEnc: baseline.trim() ? cipher.encrypt(baseline.trim().slice(0, 600)) : null, reviewOn }).where(eq(goals.id, g.id));
+  await db.update(goals).set({ baselineEnc: baseline.trim() ? cipher.encrypt(baseline.trim().slice(0, 600)) : null, measureLabel: measureLabel.trim().slice(0, 60) || null, reviewOn }).where(eq(goals.id, g.id));
 }
 
-export async function loadBaseline(db: Db, cipher: Cipher, coacheeId: string): Promise<{ baseline: string; reviewOn: Date | null } | null> {
+export async function loadBaseline(db: Db, cipher: Cipher, coacheeId: string): Promise<{ baseline: string; reviewOn: Date | null; measureLabel: string | null } | null> {
   const [g] = await db.select().from(goals).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active"))).orderBy(asc(goals.createdAt)).limit(1);
   if (!g) return null;
   let baseline = "";
   try { baseline = g.baselineEnc ? cipher.decrypt(g.baselineEnc) : ""; } catch { /* unreadable */ }
-  return { baseline, reviewOn: g.reviewOn };
+  return { baseline, reviewOn: g.reviewOn, measureLabel: g.measureLabel };
 }
 
 /** What the coachee wrote in their latest check-ins, decrypted for the coach only. Never stored inside the briefing. */

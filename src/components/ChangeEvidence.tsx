@@ -14,8 +14,8 @@ const LANES: { kind: Kind; title: string; ask: string; eg: string }[] = [
  * "Is it changing?" Four kinds of evidence, kept apart so a confident coachee is never mistaken for a changed leader.
  * Confidence is self-reported; the other three are recorded by the coach with a source and can be approved for a sponsor one by one.
  */
-export default function ChangeEvidence({ coacheeId, goal, baseline, reviewOn, ratings, evidence }: {
-  coacheeId: string; goal: string | null; baseline: string; reviewOn: Date | null; ratings: { rating: number; createdAt: Date }[]; evidence: EvidenceRow[];
+export default function ChangeEvidence({ coacheeId, goal, baseline, measureLabel, reviewOn, ratings, evidence }: {
+  measureLabel: string; coacheeId: string; goal: string | null; baseline: string; reviewOn: Date | null; ratings: { rating: number; createdAt: Date }[]; evidence: EvidenceRow[];
 }) {
   if (!goal) return <div className="panel ins-empty"><h2>Agree a goal first</h2><p className="note">Change is measured against a goal. Set it in the Plan tab, then come back to record where the coachee starts and what moves.</p></div>;
   const overdue = reviewOn && reviewOn.getTime() < Date.now();
@@ -30,6 +30,7 @@ export default function ChangeEvidence({ coacheeId, goal, baseline, reviewOn, ra
         <details className="ins-add"><summary><span className="btn ghost">{baseline ? "Edit starting point" : "Record the starting point"}</span></summary>
           <form action={saveBaselineAction.bind(null, coacheeId)} className="stack" style={{ marginTop: 10 }}>
             <label className="f">Where do they start? (what they do today, in observable terms)<textarea name="baseline" rows={3} maxLength={600} defaultValue={baseline} placeholder="e.g. Steps in on day two of every close and redoes the numbers herself." /></label>
+            <label className="f">One number to track (the coachee reports it at each check-in)<input name="measure" maxLength={60} defaultValue={measureLabel} placeholder="e.g. Days to close the month" /></label>
             <label className="f">Review date<input type="date" name="review" defaultValue={reviewOn ? reviewOn.toISOString().slice(0, 10) : ""} /></label>
             <div className="row"><button className="btn">Save</button></div>
           </form></details>

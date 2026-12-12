@@ -250,6 +250,8 @@ export const goals = pgTable("goals", {
   evidenceImpact: text("evidence_impact"),
   /** Where the coachee starts, in the coach's words (encrypted), and when the coach will review change. */
   baselineEnc: text("baseline_enc"),
+  /** The one number tracked for this goal, e.g. "Days to close". The coachee reports it in check-ins. */
+  measureLabel: text("measure_label"),
   reviewOn: timestamp("review_on", { withTimezone: true }),
   status: text("status").notNull().default("active"),
   createdAt: createdAt(),
@@ -734,6 +736,10 @@ export const experimentCheckins = pgTable("experiment_checkins", {
   outcome: text("outcome").notNull(), // tried | hard (tried, but found it hard) | not_yet
   /** What the coachee wrote: what happened, and what made it hard. Encrypted. */
   happenedEnc: text("happened_enc"),
+  /** Who made the decision: me | them | together. */
+  decidedBy: text("decided_by"),
+  /** The goal's tracked number, as reported at this check-in. */
+  measureValue: integer("measure_value"),
   hardEnc: text("hard_enc"),
   createdAt: createdAt(),
 });
@@ -1173,3 +1179,12 @@ export const goalEvidence = pgTable("goal_evidence", {
   shareable: boolean("shareable").notNull().default(false), // the coach has approved sharing this with a sponsor
   createdAt: createdAt(),
 }, (t) => [index("goal_evidence_coachee_idx").on(t.coacheeId, t.observedOn)]);
+
+/** The coach says a suggested question or signal is not relevant for this coachee. It stays gone. */
+export const signalDismissals = pgTable("signal_dismissals", {
+  id: id(),
+  coachId: text("coach_id").notNull(),
+  coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("signal_dismissals_unique").on(t.coacheeId, t.key)]);

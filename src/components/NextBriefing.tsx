@@ -5,6 +5,8 @@ import { photoOf } from "@/lib/photo/service";
 import { getCipher } from "@/lib/security/crypto";
 import { getDb } from "@/lib/db";
 import { assessmentResults, coachees, commitments, goals, questionnaireResponses, sessions } from "@/lib/db/schema";
+import { coachSignals } from "@/lib/signals/service";
+import { AskList } from "@/components/SignalList";
 import { listGoalRatings } from "@/lib/progress/service";
 
 type Db = ReturnType<typeof getDb>;
@@ -38,6 +40,7 @@ export default async function NextBriefing({ db, coachId }: { db: Db; coachId: s
   if (fresh) asks.push("You have new results in. What do you expect they say about you?");
   if (asks.length < 3) asks.push("What do you most want to leave this session with?");
   if (asks.length < 3) asks.push("What is the one thing that would make the biggest difference this week?");
+  const sig = await coachSignals(db, getCipher(), coachId, c.id);
   const when = next.scheduledAt!.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: next.timezone || "Asia/Dubai" });
   return (
     <section className="nb panel">
@@ -53,7 +56,7 @@ export default async function NextBriefing({ db, coachId }: { db: Db; coachId: s
         <div className="nb-c"><span>New since last session</span><p>{fresh ? <b>{fresh} result{fresh === 1 ? "" : "s"} in</b> : "Nothing new"}{last ? <small> · last met {lastAt?.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</small> : null}</p></div>
       </div>
       {open.length ? <div className="nb-list"><span>Agreed last time</span>{open.slice(0, 3).map((x) => <p key={x.id}>If {x.trigger}, I will {x.action}.</p>)}</div> : null}
-      <div className="nb-list"><span>Could ask</span>{asks.slice(0, 3).map((q) => <p key={q}>{q}</p>)}</div>
+      <div className="nb-list"><span>Could ask</span>{sig.asks.length ? <AskList coacheeId={c.id} asks={sig.asks} backTo="/dashboard" limit={3} /> : asks.slice(0, 3).map((q) => <p key={q}>{q}</p>)}</div>
       <div className="row"><Link className="btn ghost" href={`/coachees/${c.id}`}>Open coachee</Link><Link className="btn ghost" href={`/coachees/${c.id}?tab=insights`}>Results</Link></div>
     </section>
   );

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
+import { dismissSignal } from "@/lib/signals/service";
 import { addEvidence, removeEvidence, saveBaseline, setShareable } from "@/lib/evidence/service";
 
 const back = (id: string, msg?: string) => redirect(`/coachees/${id}?tab=progress${msg ? `&error=${encodeURIComponent(msg)}` : ""}`);
@@ -26,9 +27,16 @@ export async function removeEvidenceAction(coacheeId: string, evidenceId: string
   await removeEvidence(getDb(), actor, coacheeId, evidenceId);
   back(coacheeId);
 }
+/** "Not relevant": the suggestion is removed for this coachee and stays removed. */
+export async function dismissSignalAction(coacheeId: string, key: string, backTo: string) {
+  const { actor } = await requireCoach();
+  await dismissSignal(getDb(), actor.userId, coacheeId, key);
+  redirect(backTo.startsWith("/") ? backTo : "/dashboard");
+}
+
 export async function saveBaselineAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   const r = String(f.get("review") ?? "");
-  try { await saveBaseline(getDb(), getCipher(), actor, coacheeId, String(f.get("baseline") ?? ""), /^\d{4}-\d{2}-\d{2}$/.test(r) ? new Date(r + "T09:00:00Z") : null); } catch (e) { return back(coacheeId, msgOf(e)); }
+  try { await saveBaseline(getDb(), getCipher(), actor, coacheeId, String(f.get("baseline") ?? ""), String(f.get("measure") ?? ""), /^\d{4}-\d{2}-\d{2}$/.test(r) ? new Date(r + "T09:00:00Z") : null); } catch (e) { return back(coacheeId, msgOf(e)); }
   back(coacheeId);
 }

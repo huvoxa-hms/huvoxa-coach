@@ -22,7 +22,7 @@ function addUsage(into: Usage, u?: RtUsage) {
 type Phase = "ready" | "connecting" | "live" | "wrapping" | "review" | "done" | "error";
 
 const SUMMARY_ASK =
-  "Step out of the role now. Base this ONLY on what the practitioner actually said in this conversation. Do not invent anything. In four short lines, written about 'the practitioner' (never use any names), say what they did well, what looked hard, and one thing to try next time, each tied to something they really said. If they said little or nothing, write only: 'There was not enough said in this practice to give feedback.' Plain text only.";
+  "Step out of the role now. Base this ONLY on what the practitioner actually said in this conversation. Do not invent anything. Write exactly three short lines, about 'the practitioner' (never use any names), each tied to something they really said, starting with these labels: 'Keep:' one thing that worked and is worth keeping; 'Rework:' one thing to change; 'Next:' the hardest moment to try again. If they said little or nothing, write only: 'There was not enough said in this practice to give feedback.' Plain text only.";
 
 export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   token: string; id: string; persona: string; mood: string;

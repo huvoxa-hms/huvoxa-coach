@@ -253,6 +253,13 @@
       "when": 1797080000000,
       "tag": "0035_checkin_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797090000000,
+      "tag": "0036_signals_measures",
+      "breakpoints": true
     }
   ]
 }
