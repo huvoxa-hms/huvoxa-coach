@@ -2,7 +2,10 @@ import { requiredScales } from "@/lib/assessments/types";
 import Link from "next/link";
 import AssessmentCard from "./AssessmentCard";
 import { PdfImport } from "./PdfImport";
-import { ScaleBars } from "./charts";
+import AssessmentTabs, { type ToolView } from "./AssessmentTabs";
+import { itemFor } from "@/lib/assessments/explainer";
+import { nodeFor } from "@/lib/assessments/tree";
+import { SCALE_NOTES } from "@/lib/assessments/scale-notes";
 import { CATALOGUE, catalogueItem } from "@/lib/assessments/catalogue";
 import { assignQuestionnaireAction, cancelQuestionnaireAction } from "@/app/actions/phase2";
 import { getQuestionnaire } from "@/lib/questionnaires/defs";
@@ -50,41 +53,32 @@ export default function InsightsHub({ coacheeId, plugins, results, open, extraCu
         </details>
       ))}
       {slot}
-      {view === "a" ? <ResultsByTool results={results} plugins={plugins} /> : null}
+      {view === "a" ? <ResultsByTool results={results} plugins={plugins} coacheeId={coacheeId} /> : null}
       {open.length && view === "q" ? <div className="panel"><h3>Waiting for your coachee</h3><ul className="clean">{open.map((o) => <li key={o.id}>{getQuestionnaire(o.questionnaireId)?.name} <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "2px 10px" }}>Cancel</button></form></li>)}</ul></div> : null}
     </>
   );
 }
 
-/** Every saved assessment result, grouped by tool, with rounds side by side when there is more than one. */
-function ResultsByTool({ results, plugins }: { results: Row[]; plugins: Map<string, AssessmentPlugin> }) {
+/** Every saved assessment result as one tab per tool: what stands out, what each scale measures, and what it tends to look like at work. */
+function ResultsByTool({ results, plugins, coacheeId }: { results: Row[]; plugins: Map<string, AssessmentPlugin>; coacheeId: string }) {
   const byTool = new Map<string, Row[]>();
   for (const r of results) byTool.set(r.assessmentId, [...(byTool.get(r.assessmentId) ?? []), r]);
-  return (
-    <section id="results">
-      <h2 style={{ marginTop: 22 }}>Reports so far</h2>
-      {!results.length ? <p className="note">No assessment reports added yet. Add one below and it appears here as a chart.</p> : null}
-      <div className="rescards">
-        {[...byTool.entries()].map(([id, rows]) => {
-          const p = plugins.get(id);
-          if (!p) return null;
-          const sorted = [...rows].sort((a, b) => +a.importedAt - +b.importedAt);
-          const latest = sorted[sorted.length - 1]!;
-          const max = p.scales[0]?.max ?? 100;
-          return (
-            <div key={id} className="panel" style={{ margin: 0, borderTop: `3px solid ${catalogueItem(id)?.tint ?? "var(--aqua)"}` }}>
-              <div className="row" style={{ justifyContent: "space-between" }}><h3 style={{ margin: 0 }}>{p.name}</h3><span className="pill">{sorted.length} {sorted.length === 1 ? "round" : "rounds"}</span></div>
-              <p className="note" style={{ margin: "4px 0" }}>Latest: {latest.label || "Result"} · {fmt(latest.importedAt)}. Scores only; the app does not interpret this tool.</p>
-              <ScaleBars max={max} rows={p.scales.filter((s) => latest.scores[s.id] !== undefined).map((s) => ({ label: s.name, score: latest.scores[s.id]!, low: "", high: "" }))} />
-              {sorted.length > 1 ? (
-                <table className="t" style={{ marginTop: 10 }}><thead><tr><th>Scale</th>{sorted.map((r) => <th key={r.id}>{r.label || fmt(r.importedAt)}</th>)}<th>Change</th></tr></thead>
-                  <tbody>{p.scales.filter((s) => sorted.some((r) => r.scores[s.id] !== undefined)).map((s) => { const first = sorted[0]!.scores[s.id]; const last = latest.scores[s.id]; const d = first !== undefined && last !== undefined ? last - first : null;
-                    return <tr key={s.id}><td>{s.name}</td>{sorted.map((r) => <td key={r.id}>{r.scores[s.id] ?? "–"}</td>)}<td>{d === null ? "" : <span className={`pill ${d > 0 ? "ok" : d < 0 ? "warn" : ""}`}>{d > 0 ? "+" : ""}{d}</span>}</td></tr>; })}</tbody></table>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
+  if (!results.length) return <section id="results"><h2 style={{ marginTop: 22 }}>Reports so far</h2><p className="note">No assessment reports added yet. Use the + button above and the results appear here, explained scale by scale.</p></section>;
+  const tools: ToolView[] = [];
+  for (const [id, rows] of byTool) {
+    const p = plugins.get(id);
+    if (!p) continue;
+    const sorted = [...rows].sort((a, b) => +a.importedAt - +b.importedAt);
+    const latest = sorted[sorted.length - 1]!;
+    const scales = p.scales.filter((s) => latest.scores[s.id] !== undefined).map((s) => {
+      const it = itemFor({ assessmentId: id, scale: s.name, score: latest.scores[s.id]! });
+      const node = nodeFor(id, s.name);
+      const first = sorted[0]!.scores[s.id];
+      return { name: s.name, score: latest.scores[s.id]!, min: s.min, max: s.max, zone: it?.zone ?? "mid", kind: it?.kind ?? "style", about: node?.about || SCALE_NOTES[id]?.[s.name] || "",
+        reading: it ? (it.zone === "low" ? node?.low : it.zone === "high" ? node?.high : "") || "" : "", change: sorted.length > 1 && first !== undefined ? latest.scores[s.id]! - first : null };
+    });
+    tools.push({ id, name: p.name, tint: catalogueItem(id)?.tint ?? "#38bdf8", rounds: sorted.length, latest: `${latest.label || "Result"}, ${fmt(latest.importedAt)}`, scales,
+      history: sorted.length > 1 ? { cols: sorted.map((r) => r.label || fmt(r.importedAt)), rows: p.scales.filter((s) => sorted.some((r) => r.scores[s.id] !== undefined)).map((s) => ({ name: s.name, vals: sorted.map((r) => r.scores[s.id] ?? null) })) } : null });
+  }
+  return <AssessmentTabs coacheeId={coacheeId} tools={tools} />;
 }

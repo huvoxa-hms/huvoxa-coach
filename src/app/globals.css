@@ -989,3 +989,15 @@ body:has(.app) .side{-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-f
 .ce-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ce-meta small{opacity:.7}.ce-list p{margin:0;font-size:14.5px}
 .btn.sm{padding:4px 10px;font-size:12px}
 @media (max-width:640px){.ce-base{grid-template-columns:1fr}}
+
+/* ---- assessment tabs ---- */
+.ax-panel{display:grid;gap:12px}.ax-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.ax-how{margin:0;padding:10px 12px;border-radius:14px;background:var(--soft);font-size:14px}
+.ax-h{margin:6px 0 0}.ax-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.ax-card{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:6px;padding:14px;border-radius:16px;background:var(--glass-strong);border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 6px 18px rgba(0,0,0,.12);backdrop-filter:blur(18px) saturate(1.4)}
+.ax-card:focus-visible{outline:2px solid var(--accent)}.ax-card.z-high{border-inline-start:4px solid #f59e0b}.ax-card.z-low{border-inline-start:4px solid #38bdf8}
+.ax-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.ax-tags{display:flex;gap:4px;flex-wrap:wrap}
+.ax-bar{position:relative;height:10px;border-radius:99px;background:var(--soft);margin:8px 0 2px}.ax-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),#7dd3fc)}
+.ax-bar em{position:absolute;top:-22px;transform:translateX(-50%);font:600 12px var(--f-body);font-style:normal}
+.ax-scale{display:flex;justify-content:space-between;font-size:10.5px;opacity:.65;text-transform:uppercase;letter-spacing:.05em}
+.ax-about{margin:0;font-size:13.5px;opacity:.9}.ax-read{margin:0;font-size:13.5px}.ax-more{opacity:.7;font-size:12px}
