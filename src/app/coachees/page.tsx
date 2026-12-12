@@ -56,12 +56,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             const upcoming = mine.filter((x) => x.scheduledAt && x.scheduledAt.getTime() > Date.now() && x.status === "planned").sort((p, q) => p.scheduledAt!.getTime() - q.scheduledAt!.getTime())[0];
             const held = mine.filter((x) => x.status !== "planned").length;
             return (
-              <Link key={c.id} href={`/coachees/${c.id}`} className={`cl-card${flags ? " flag" : ""}`}>
+              <div key={c.id} className="cl-wrap">
+              <Link href={`/coachees/${c.id}`} className={`cl-card${flags ? " flag" : ""}`}>
                 <div className="cl-top">
                   <Avatar photo={photoOf(getCipher(), c)} label={c.label} size={52} />
                   <div className="cl-name"><h3>{c.label}</h3>
                     {c.status === "example" ? <span className="pill">Example</span> : flags ? <span className="pill warn">{flags} to look at</span> : <span className="pill ok">On track</span>}</div>
-                  <i className="cl-go" aria-hidden="true">›</i>
                 </div>
                 <p className="cl-goal">{goal ? goal.text : "No goal yet. Open to set one."}</p>
                 <div className="cl-dots" aria-hidden="true">{steps.map((st, i) => <span key={st.k} className={st.done ? "d" : i === now ? "n" : ""} />)}</div>
@@ -70,6 +70,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
                   <span>{upcoming ? `Next ${upcoming.scheduledAt!.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : now >= 0 ? `Next: ${steps[now]!.k}` : "All under way"}</span>
                 </div>
               </Link>
+              <Link href={`/coachees/${c.id}?tab=setup`} className="cl-set" aria-label={`Settings for ${c.label}`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 00-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 00-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 005 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 002 1.2l.4 2.6h4l.4-2.6a7 7 0 002-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z" /></svg>Settings</Link>
+              </div>
             );
           })}
           <Link href="/coachees/new" className="cl-card cl-add"><i>+</i><b>Add a coachee</b></Link>

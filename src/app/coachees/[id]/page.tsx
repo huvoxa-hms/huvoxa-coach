@@ -53,9 +53,9 @@ import { setJobAction, setCoachingTypeAction, setCoachingModelAction, addName, c
 
 export const dynamic = "force-dynamic";
 
-export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; found?: string; done?: string; booked?: string; rehearsal?: string; part?: string }> }) {
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; link?: string; app?: string; sponsor?: string; emailed?: string; tab?: string; v?: string; found?: string; done?: string; booked?: string; rehearsal?: string; part?: string }> }) {
   const { id } = await params;
-  const { error, link, app, sponsor, emailed, tab: tabParam, found, done, booked, rehearsal, part: partParam } = await searchParams;
+  const { error, link, app, sponsor, emailed, tab: tabParam, v: viewParam, found, done, booked, rehearsal, part: partParam } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
   const c = await requireOwnCoachee(db, actor, id);
@@ -93,13 +93,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     rounds: (await listRounds(db, getCipher(), actor, id)).length,
   };
   const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
-  const PARTS = [["start", "1 · Consent & app", "Consent first, then their own page on their phone."], ["practice", "2 · Practice", "Rehearse hard conversations out loud."], ["messages", "3 · Messages", "Short messages and reminder emails."], ["sponsor", "4 · Sponsor report", "A progress report for whoever pays."]] as const;
+  const PARTS = [["start", "1 · Get them started", "Consent, then their link."], ["practice", "2 · Let them practise", "AI partner between sessions."], ["messages", "3 · Stay in touch", "Messages and reminders."], ["sponsor", "4 · Report to a sponsor", "For whoever pays."]] as const;
   const CN_ICON: Record<string, string> = { start: "✓", practice: "◉", messages: "✉", sponsor: "▤" };
   const part = PARTS.some(([k]) => k === partParam) ? partParam! : rehearsal ? "practice" : sponsor ? "sponsor" : "start";
   const creditBalance = (await db.select({ b: coachProfiles.creditsBalance }).from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1))[0]?.b ?? 0;
-  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["record", "Record"], ["resources", "Resources"], ["connect", "Connect"], ["setup", "Setup"]] as const;
+  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["resources", "Resources"], ["connect", "Connect"]] as const;
+  // Record and Setup are still reachable (Account menu, and the Settings button on the coachee card) but no longer crowd the tab bar.
+  const HIDDEN_TABS = ["record", "setup"] as const;
   const TAB_ICON: Record<string, string> = { overview: "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z", plan: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", sessions: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", insights: "M4 20V10M10 20V4M16 20v-7M22 20H2", progress: "M3 17l6-6 4 4 8-9M15 6h6v6", record: "M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0", resources: "M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20", connect: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1", setup: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" };
-  const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "overview";
+  const tab = TABS.some(([k]) => k === tabParam) || (HIDDEN_TABS as readonly string[]).includes(tabParam ?? "") ? tabParam! : "overview";
   const mySignals = (await signalsForCoach(db, actor.userId)).filter((x) => x.coacheeId === id);
   const insight = await latestInsight(db, id);
   const doneQs = await db.select().from(questionnaireResponses).where(and(eq(questionnaireResponses.coacheeId, id), eq(questionnaireResponses.status, "completed")));
@@ -293,25 +295,39 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>
       ) : null}
 
-      {tab === "insights" ? (
+      {tab === "insights" ? (() => {
+        const nQ = qdata.done.length, nA = results.length, nF = progress.rounds;
+        const have = nQ + nA > 0;
+        const view = ["overview", "q", "a", "f"].includes(viewParam ?? "") ? viewParam! : have ? "overview" : "q";
+        const VIEWS: [string, string, string, number][] = [["overview", "Overview", "◎", nQ + nA], ["q", "Questionnaires", "✎", nQ], ["a", "Assessments", "▦", nA], ["f", "360 feedback", "⟲", nF]];
+        return (
         <>
-          <p className="note ch-line">Questionnaires and assessments tell you where to look. <Link href="/assessments">Which one to use?</Link></p>
-      <ResultsSummary coacheeId={id} scores={wt.scores} gaps={wt.gaps} plans={plans} />
-      <InsightsHub coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} />
-      {results.length ? (
-        <div className="panel" id="share-results"><h2>Show results to the coachee</h2>
-          <p className="note">Pick the results this coachee can see in their own app, under My reports. They see the scores only, and you can withdraw a result at any time.</p>
-          <table className="t"><thead><tr><th>Assessment</th><th>Round</th><th>Date</th><th></th></tr></thead><tbody>
-            {results.map((r) => (
-              <tr key={r.id}><td>{resolved.get(r.assessmentId)?.name ?? r.assessmentId}</td><td>{r.label || "Result"}</td><td>{r.importedAt.toLocaleDateString("en-GB")}</td>
-                <td><form action={shareResultAction.bind(null, id, r.id, !r.sharedWithCoacheeAt)}><button className="btn ghost">{r.sharedWithCoacheeAt ? "Shared · Withdraw" : "Share with coachee"}</button></form></td></tr>
-            ))}
-          </tbody></table>
-        </div>
-      ) : null}
-      <QuestionnairePanel coacheeId={id} data={qdata} />
+          <div className="sub-nav" role="tablist" aria-label="Insights">
+            {VIEWS.map(([k, t2, ic, n]) => <Link key={k} href={`${self}?tab=insights&v=${k}`} className={`sub-t${view === k ? " on" : ""}`}><i>{ic}</i>{t2}{n && k !== "overview" ? <em>{n}</em> : null}</Link>)}
+          </div>
+          {view === "overview" ? (
+            <>
+              {have ? <ResultsSummary coacheeId={id} scores={wt.scores} gaps={wt.gaps} plans={plans} /> : (
+                <div className="panel ins-empty"><h2>Start with one questionnaire</h2><p className="note">Nothing is in yet. A short questionnaire takes your coachee about five minutes in their app and gives you something real to talk about.</p>
+                  <div className="row"><Link className="btn" href={`${self}?tab=insights&v=q`}>Choose a questionnaire</Link><Link className="btn ghost" href={`${self}?tab=insights&v=a`}>Add an assessment report</Link></div></div>
+              )}
+              {results.length ? (
+                <div className="panel" id="share-results"><h2>Show results to the coachee</h2>
+                  <p className="note">Pick the results this coachee can see in their own app, under My reports. You can withdraw a result at any time.</p>
+                  <table className="t"><thead><tr><th>Assessment</th><th>Round</th><th>Date</th><th></th></tr></thead><tbody>
+                    {results.map((r) => (
+                      <tr key={r.id}><td>{resolved.get(r.assessmentId)?.name ?? r.assessmentId}</td><td>{r.label || "Result"}</td><td>{r.importedAt.toLocaleDateString("en-GB")}</td>
+                        <td><form action={shareResultAction.bind(null, id, r.id, !r.sharedWithCoacheeAt)}><button className="btn ghost">{r.sharedWithCoacheeAt ? "Shared · Withdraw" : "Share with coachee"}</button></form></td></tr>
+                    ))}
+                  </tbody></table>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <InsightsHub view={view as "q" | "a" | "f"} coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} slot={view === "q" ? <QuestionnairePanel coacheeId={id} data={qdata} /> : null} />
+          )}
         </>
-      ) : null}
+        ); })() : null}
 
       {tab === "progress" ? (
         <>
@@ -348,6 +364,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "connect" ? (
         <>
+      <div className="cn-intro"><b>Connect = how {c.label ?? "your coachee"} gets into the app and how you stay in touch between sessions.</b>
+        <span>Do step 1 once. Steps 2 to 4 are optional, use them when you need them.</span></div>
       <div className="cn-tiles" role="tablist" aria-label="Connect">
         {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`cn-t${part === k ? " on" : ""}`}><i>{CN_ICON[k]}</i><b>{t.replace(/^\d · /, "")}</b><span>{hint.split(". ")[0]}.</span></Link>)}
       </div>

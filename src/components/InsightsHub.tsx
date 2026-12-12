@@ -15,18 +15,22 @@ const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: 
  * One place for everything that tells you about a coachee: questionnaires, assessment reports, 360s.
  * Pick a tool, see what you will get, then act. Every tool can be used again and again; results sit below by round.
  */
-export default function InsightsHub({ coacheeId, plugins, results, open, extraCustom }: { coacheeId: string; plugins: Map<string, AssessmentPlugin>; results: Row[]; open: { id: string; questionnaireId: string }[]; extraCustom: AssessmentPlugin[] }) {
+export default function InsightsHub({ coacheeId, plugins, results, open, extraCustom, view, slot }: { view: "q" | "a" | "f"; slot?: React.ReactNode; coacheeId: string; plugins: Map<string, AssessmentPlugin>; results: Row[]; open: { id: string; questionnaireId: string }[]; extraCustom: AssessmentPlugin[] }) {
   const groups: [string, string, typeof CATALOGUE][] = [
     ["Questionnaires", "Your coachee answers these in their own app. Quick, and the best place to start.", CATALOGUE.filter((c) => c.kind === "questionnaire")],
     ["Assessments", "Done outside the app. You add the report and the results appear here as charts.", CATALOGUE.filter((c) => c.kind === "assessment")],
     ["Feedback from others", "People around the coachee answer, so you see how they come across.", CATALOGUE.filter((c) => c.kind === "360")],
   ];
+  const want = view === "q" ? "Questionnaires" : view === "a" ? "Assessments" : "Feedback from others";
+  const shown = groups.filter(([title]) => title === want);
   return (
     <>
-      {open.length ? <div className="panel"><h3>Waiting for your coachee</h3><ul className="clean">{open.map((o) => <li key={o.id}>{getQuestionnaire(o.questionnaireId)?.name} <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "2px 10px" }}>Cancel</button></form></li>)}</ul></div> : null}
-      {groups.map(([title, lead, items]) => (
+      {slot}
+      {view === "a" ? <ResultsByTool results={results} plugins={plugins} /> : null}
+      {open.length && view === "q" ? <div className="panel"><h3>Waiting for your coachee</h3><ul className="clean">{open.map((o) => <li key={o.id}>{getQuestionnaire(o.questionnaireId)?.name} <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "2px 10px" }}>Cancel</button></form></li>)}</ul></div> : null}
+      {shown.map(([title, lead, items]) => (
         <section key={title}>
-          <h2 style={{ marginTop: 22 }}>{title}</h2><p className="note">{lead}</p>
+          <h2 style={{ marginTop: 22 }}>{view === "q" ? "Send a questionnaire" : view === "a" ? "Add an assessment report" : "Start a 360"}</h2><p className="note">{lead}</p>
           <div className="agrid">
             {items.map((it) => {
               const p = plugins.get(it.id);
@@ -48,7 +52,6 @@ export default function InsightsHub({ coacheeId, plugins, results, open, extraCu
           </div>
         </section>
       ))}
-      <ResultsByTool results={results} plugins={plugins} />
     </>
   );
 }
@@ -59,8 +62,8 @@ function ResultsByTool({ results, plugins }: { results: Row[]; plugins: Map<stri
   for (const r of results) byTool.set(r.assessmentId, [...(byTool.get(r.assessmentId) ?? []), r]);
   return (
     <section id="results">
-      <h2 style={{ marginTop: 22 }}>Results so far</h2>
-      {!results.length ? <p className="note">No assessment reports added yet. Open an assessment above and add a report. Questionnaire results are shown under Questionnaire results below.</p> : null}
+      <h2 style={{ marginTop: 22 }}>Reports so far</h2>
+      {!results.length ? <p className="note">No assessment reports added yet. Add one below and it appears here as a chart.</p> : null}
       <div className="rescards">
         {[...byTool.entries()].map(([id, rows]) => {
           const p = plugins.get(id);

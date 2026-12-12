@@ -282,7 +282,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         })}</div>
       </div>
       <div className="panel half"><h2>My goal</h2>
-        {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it.</p>}
+        {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it. It comes from your first sessions together: what you want to change, how you will notice, and who else will see it.</p>}
+        <p className="note" style={{ margin: "10px 0 0" }}><b>How to use it:</b> read it before each session, rate your confidence on the right, and tell your coach when it no longer fits.</p>
       </div>
       <div className="panel half" id="goal"><h2>How confident am I?</h2>
         <p className="note">How confident are you that you will reach your goal? 0 is not at all, 10 is certain. Rate it now and again every week or two.</p>
@@ -293,7 +294,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </form>
       </div>
       <div className="panel"><h2>My experiments</h2>
-        {h.experiments.length ? <ul className="clean">{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}.{e.lastCheckin ? <span className="pill"> {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}{e.fallback ? <span className="note"> If that is hard: {e.fallback}.</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}
+        <p className="note">An experiment is one small thing you try at work or at home between sessions. You and your coach agree it together, in the form <b>&ldquo;If this happens, I will do that.&rdquo;</b> You do not need to get it right. Trying it and telling us how it went is the point, and your coach starts the next session from what you tell them here.</p>
+        {h.experiments.length ? <div className="stack">{h.experiments.map((e, i) => (
+          <div key={e.id ?? i} className="card ca-exp">
+            <p style={{ margin: "0 0 4px" }}><span className="note">If</span> <b>{e.trigger}</b>, <span className="note">I will</span> <b>{e.action}</b>.</p>
+            {e.fallback ? <p className="note" style={{ margin: "0 0 8px" }}>If that is hard: {e.fallback}.</p> : null}
+            {e.status === "open" ? (
+              <div className="row"><span className="note">How is it going?</span>
+                <form action={checkInAction.bind(null, token, e.id, "tried")}><button className="btn">I tried it</button></form>
+                <form action={checkInAction.bind(null, token, e.id, "hard")}><button className="btn ghost">It was hard</button></form>
+                <form action={checkInAction.bind(null, token, e.id, "not_yet")}><button className="btn ghost">Not yet</button></form>
+                {e.lastCheckin ? <span className="pill">Last: {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}
+              </div>
+            ) : <span className={`pill ${e.status === "kept" ? "ok" : "warn"}`}>{e.status === "kept" ? "Kept" : "Closed"}</span>}
+          </div>))}</div> : <p className="note"><b>None yet.</b> Your coach will agree your first experiment with you in your next session. You can also bring an idea: add it as a topic under Next session.</p>}
       </div>
       <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Milestones</h2><p className="note">Moments from your journey. Each one lights up when you reach it.</p>
         <div className="ca-miles">{miles.map((m) => <div key={m.key} className={`ca-mile${m.at ? " on" : ""}`}><span className="ca-mile-i" aria-hidden="true">{m.at ? "✦" : "○"}</span><b>{m.title}</b><small>{m.at ? m.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : m.detail}</small></div>)}</div></div>

@@ -82,8 +82,12 @@ function Result({ r, all, coacheeId }: { r: CompletedResponse; all: CompletedRes
 export default function QuestionnairePanel({ coacheeId, data }: { coacheeId: string; data: { open: { id: string; questionnaireId: string }[]; done: CompletedResponse[] } }) {
   return (
     <section id="questionnaires">
-      <h2 style={{ marginTop: 22 }}>Questionnaire results</h2>
-      {data.done.length ? data.done.map((r) => <Result key={r.id} r={r} all={data.done} coacheeId={coacheeId} />) : <p className="note">No questionnaire completed yet. Send one from the cards above; the result appears here with a chart and what to do next.</p>}
+      <h2 style={{ marginTop: 6 }}>Results in</h2>
+      {data.done.length ? [...data.done].sort((a, b) => +b.completedAt - +a.completedAt).map((r, i) => (
+        <details key={r.id} className="ins-res" open={i === 0}>
+          <summary><b>{getQuestionnaire(r.questionnaireId)?.name ?? "Questionnaire"}</b><span className="note">{fmt(r.completedAt)}</span></summary>
+          <Result r={r} all={data.done} coacheeId={coacheeId} />
+        </details>)) : <p className="note">Nothing back yet. Send one below; the result appears here with a chart and what to do next.</p>}
     </section>
   );
 }

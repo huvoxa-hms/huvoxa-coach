@@ -40,7 +40,7 @@ export default function Chat({ messages, me, themName, action, placeholder }: {
     rows.push(
       <div key={m.id} className={`wa-b ${mine ? "mine" : "theirs"}`}>
         <span className="wa-t">{m.text}</span>
-        <small suppressHydrationWarning>{ready ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""}{mine ? <i className={`wa-tick${m.read ? " read" : ""}`} aria-label={m.read ? "Read" : "Sent"}>{m.read ? "✓✓" : "✓"}</i> : null}</small>
+        <small suppressHydrationWarning>{ready ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""}{mine ? <i className={`wa-tick${m.read ? " read" : ""}`} aria-label={m.read ? "Read" : "Sent"}>{m.read ? "Seen" : "Sent"}</i> : null}</small>
       </div>,
     );
   }

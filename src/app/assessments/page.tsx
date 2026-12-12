@@ -23,6 +23,7 @@ export default async function Page() {
   ];
   return (
     <Shell name={name}>
+      <div className="sub-nav" role="tablist" aria-label="Assessments"><Link href="/assessments" className="sub-t on">Assessments</Link><Link href="/assessments/template" className="sub-t">Report templates</Link></div>
       <div className="pagehead"><span className="eyebrow">Understand</span><h1>Assessments</h1>
         <p className="lead">{CATALOGUE.length} tools in one list. Open any card to see what it measures and an <b>example of the result you will get</b>. To use one, open a coachee and go to their Insights tab. Any tool can be used again and again, for example before and after coaching.</p></div>
       {groups.map(([title, lead, items]) => (
@@ -32,7 +33,6 @@ export default async function Page() {
       <div className="panel"><h2>How to give feedback on any result</h2>
         <p className="note">Four steps, in this order. The result opens the conversation; it does not end it.</p>
         <div className="grid">{FEEDBACK.map(([t, d], i) => (<div key={t} className="card"><span className="eyebrow">Step {i + 1}</span><h3>{t}</h3><p className="note" style={{ margin: "6px 0 0" }}>{d}</p></div>))}</div></div>
-      <p className="note">See how any assessment reads on any coaching model: <Link href="/assessments/template">report template</Link>.</p>
       <p className="note">Not on the list? Add your own tool in <Link href="/library">the library</Link>. New to coaching with data? Read the <Link href="/guide">coaching guide</Link>.</p>
     </Shell>
   );

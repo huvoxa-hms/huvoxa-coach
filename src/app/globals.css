@@ -543,8 +543,8 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 @media (max-width: 899px) { .ca-steps { grid-template-columns: repeat(2, 1fr); } }
 
 /* ===== Coachee app: private-library look ===== */
-.ca { --ca-navy: #0b1f3a; --ca-gold: #b8923a; --ca-ivory: #fbf8f1; --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
-.ca h1, .ca h2, .ca .ca-card-name { font-family: var(--serif); letter-spacing: .005em; }
+.ca { --ca-navy: #0b1f3a; --ca-gold: #b8923a; --ca-ivory: #fbf8f1; --serif: var(--f-head); }
+.ca h1, .ca h2, .ca .ca-card-name { font-family: var(--f-head); letter-spacing: -.01em; }
 .ca h2 { font-weight: 600; }
 .ca .panel { background: var(--ca-ivory); border: 1px solid rgba(184,146,58,.28); border-radius: 18px; box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 8px 24px rgba(11,31,58,.06); padding: 22px 24px; }
 .ca .eyebrow { color: var(--ca-gold); letter-spacing: .14em; }
@@ -600,7 +600,7 @@ code { font-family: var(--f-mono); font-size: 13px; word-break: break-all; }
 .ca-cover-fb small { color: #fff; }
 @media (max-width: 599px) { .ca-book { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
 /* Progress report (printable) */
-.rp { max-width: 820px; margin: 0 auto; padding: 24px 28px 60px; font-family: var(--serif, Georgia, serif); color: #1d2a44; background: #fff; line-height: 1.6; }
+.rp { max-width: 820px; margin: 0 auto; padding: 24px 28px 60px; font-family: var(--f-body); color: #1d2a44; background: #fff; line-height: 1.6; }
 .rp-bar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
 .rp-cover { min-height: 340px; padding: 40px; border-radius: 18px; color: #eef3fb; background: radial-gradient(700px 300px at 90% -10%, rgba(184,146,58,.35), transparent 60%), linear-gradient(135deg, #0b1f3a, #12315a); display: flex; flex-direction: column; gap: 6px; justify-content: center; margin-bottom: 28px; break-after: page; }
 .rp-cover img { align-self: flex-start; background: #fff; padding: 8px 12px; border-radius: 8px; margin-bottom: 24px; }
@@ -633,24 +633,23 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 @media (max-width: 699px) { .ca-install, .ca-track { grid-template-columns: 1fr; } }
 
 /* Chat window, in the style of a messaging app. Used by the coachee app and the coach's message panel. */
-.wa { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; border: 1px solid rgba(184,146,58,.3); box-shadow: 0 8px 24px rgba(11,31,58,.1); background: #efeae2; }
-.wa-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--ca-navy, #0b1f3a); color: #fff; }
-.wa-head small { display: block; color: rgba(255,255,255,.7); font-size: 12px; }
-.wa-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #e0c27a; color: #0b1f3a; font-weight: 700; flex: none; }
-.wa-body { display: flex; flex-direction: column; gap: 4px; padding: 14px 14px 8px; height: min(58vh, 520px); min-height: 280px; overflow-y: auto;
-  background-color: #efeae2; background-image: radial-gradient(rgba(11,31,58,.05) 1.2px, transparent 1.2px); background-size: 22px 22px; }
-.wa-day { align-self: center; margin: 10px 0 6px; }
-.wa-day span { display: inline-block; padding: 4px 12px; border-radius: 10px; background: rgba(255,255,255,.85); color: #5a6b76; font-size: 12px; box-shadow: 0 1px 1px rgba(0,0,0,.08); }
-.wa-b { position: relative; max-width: min(78%, 520px); padding: 7px 10px 5px; border-radius: 12px; box-shadow: 0 1px 1px rgba(0,0,0,.12); line-height: 1.4; word-break: break-word; }
-.wa-b.mine { align-self: flex-end; background: #d9fdd3; color: #111b21; border-end-end-radius: 3px; }
-.wa-b.theirs { align-self: flex-start; background: #fff; color: #111b21; border-end-start-radius: 3px; }
+.wa { display: flex; flex-direction: column; border-radius: 20px; overflow: hidden; border: 1px solid var(--glass-edge); background: var(--glass-strong); backdrop-filter: blur(14px); box-shadow: var(--shadow); }
+.wa-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--glass-edge); color: var(--ink); }
+.wa-head small { display: block; color: var(--mute); font-size: 12px; }
+.wa-av { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--accent); font: 600 16px var(--f-head); flex: none; }
+.wa-body { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px 8px; height: min(58vh, 520px); min-height: 280px; overflow-y: auto; }
+.wa-day { align-self: center; margin: 12px 0 6px; }
+.wa-day span { display: inline-block; padding: 2px 4px; color: var(--mute); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.wa-b { position: relative; max-width: min(78%, 520px); padding: 9px 14px 6px; border-radius: 16px; line-height: 1.45; word-break: break-word; }
+.wa-b.mine { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-end-end-radius: 5px; }
+.wa-b.theirs { align-self: flex-start; background: var(--soft); color: var(--ink); border: 1px solid var(--glass-edge); border-end-start-radius: 5px; }
 .wa-t { white-space: pre-line; }
-.wa-b small { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 2px; font-size: 11px; color: #667781; }
-.wa-tick { font-style: normal; letter-spacing: -2px; color: #8696a0; } .wa-tick.read { color: #34b7f1; }
-.wa-empty { margin: auto; text-align: center; color: #667781; max-width: 30ch; }
-.wa-bar { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #f0f2f5; }
-.wa-bar textarea { flex: 1; resize: none; max-height: 140px; min-height: 44px; padding: 11px 16px; border-radius: 22px; border: 0; background: #fff; font: inherit; line-height: 1.35; box-sizing: border-box; }
-.wa-send { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--accent, #00858f); color: #fff; font-size: 18px; cursor: pointer; }
+.wa-b small { display: flex; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 3px; font-size: 11px; opacity: .7; }
+.wa-tick { font-style: normal; } .wa-tick.read { font-weight: 600; }
+.wa-empty { margin: auto; text-align: center; color: var(--mute); max-width: 30ch; }
+.wa-bar { display: flex; align-items: flex-end; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--glass-edge); }
+.wa-bar textarea { flex: 1; resize: none; max-height: 140px; min-height: 44px; padding: 11px 16px; border-radius: 14px; border: 1px solid var(--glass-edge); background: var(--glass); color: var(--ink); font: inherit; line-height: 1.35; box-sizing: border-box; }
+.wa-send { flex: none; width: 46px; height: 46px; border-radius: 14px; border: 0; background: var(--accent, #00858f); color: #fff; font-size: 18px; cursor: pointer; }
 .ca-bar { display: grid; grid-template-columns: minmax(110px, 200px) 1fr 40px; gap: 10px; align-items: center; margin: 4px 0; font-size: 14px; }
 .ca-bar > div { height: 8px; border-radius: 99px; background: rgba(0,0,0,.08); overflow: hidden; } .ca-bar i { display: block; height: 100%; background: var(--ca-navy); border-radius: 99px; } .ca-bar b { text-align: end; }
 
@@ -872,4 +871,57 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 @media(max-width:860px){
   .mg{grid-template-columns:1fr;min-height:0;border-radius:18px}.mg-list{max-height:none}.mg.has-open .mg-list{display:none}.mg:not(.has-open) .mg-thread{display:none}
   .mg-back{display:block}.mg-thread{max-height:none;min-height:calc(100vh - 230px)}.mg-thread .wa-body{max-height:55vh}
+}
+
+/* ---- coachee card settings button ---- */
+.cl-wrap{position:relative}
+.cl-set{position:absolute;top:14px;inset-inline-end:14px;display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--glass-edge);color:inherit;text-decoration:none}
+.cl-set svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cl-set:hover{background:rgba(255,255,255,.16)}
+.cl-wrap .cl-card{height:100%}
+.cl-top{padding-inline-end:96px}
+/* ---- calendar ---- */
+.cal-head{display:flex;align-items:center;gap:10px;margin:6px 0 12px}.cal-head h2{margin:0;font-size:20px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.65;text-align:center;padding:4px 0}
+.cal-cell{min-height:92px;border-radius:12px;padding:6px;background:rgba(255,255,255,.05);border:1px solid var(--glass-edge);display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.cal-cell.off{background:transparent;border-color:transparent}
+.cal-cell.today{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.cal-n{font-size:12px;font-weight:600;opacity:.8}
+.cal-ev{font-size:11px;line-height:1.25;padding:3px 6px;border-radius:7px;background:var(--soft);color:inherit;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-ev b{font-weight:700}.cal-more{font-size:11px;opacity:.7}
+.cal-agenda{display:grid;gap:8px;margin-top:10px}
+.cal-row{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);text-decoration:none;color:inherit}
+.cal-date{display:grid;text-align:center}.cal-date b{font-size:22px;line-height:1}.cal-date small{font-size:11px;opacity:.7;text-transform:uppercase}
+.cal-who{display:grid}.cal-who small{opacity:.7;font-size:12px}
+@media (max-width:640px){
+  .cal-cell{min-height:54px;padding:4px}.cal-ev{font-size:0;padding:0;height:6px;width:6px;border-radius:50%;background:var(--accent);display:inline-block}
+  .cal-more{display:none}.cal-cell.has{background:rgba(255,255,255,.1)}
+  .cl-top{padding-inline-end:0;padding-top:34px}
+}
+
+/* ---- insights sub-navigation, progress tiles, connect intro ---- */
+.sub-nav{display:flex;gap:8px;overflow-x:auto;margin:0 0 14px;padding-bottom:2px;scrollbar-width:none}.sub-nav::-webkit-scrollbar{display:none}
+.sub-t{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none;color:inherit;background:rgba(255,255,255,.06);border:1px solid var(--glass-edge)}
+.sub-t i{font-style:normal;opacity:.8}.sub-t em{font-style:normal;font-size:11px;background:var(--soft);color:var(--accent);padding:1px 7px;border-radius:99px}
+.sub-t.on{background:var(--accent);color:#fff;border-color:transparent}.sub-t.on em{background:rgba(255,255,255,.25);color:#fff}
+.ins-res{border:1px solid var(--glass-edge);border-radius:16px;margin:10px 0;background:rgba(255,255,255,.04);overflow:hidden}
+.ins-res>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px 16px}
+.ins-res>summary::-webkit-details-marker{display:none}.ins-res>summary::after{content:"›";opacity:.6;transform:rotate(90deg);margin-inline-start:6px}
+.ins-res[open]>summary::after{transform:rotate(-90deg)}
+.ins-res>.card{margin:0 !important;border:0;border-top:1px solid var(--glass-edge);border-radius:0;background:transparent}
+.ins-empty{text-align:center;padding:28px 20px}.ins-empty .row{justify-content:center}
+.pg-actions{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}
+.pg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
+.pg-t{border-radius:18px;padding:14px;background:linear-gradient(160deg,var(--card-a),var(--card-b));border:1px solid var(--glass-edge);display:grid;gap:2px}
+.pg-t b{font-size:28px;line-height:1.1;font-family:var(--f-head)}.pg-t span{font-size:13px;opacity:.85}.pg-t small{font-size:12px;opacity:.7}
+.pg-t.ok b{color:var(--ok)}.pg-t.warn b{color:var(--warn)}
+.cn-intro{display:grid;gap:2px;padding:12px 16px;border-radius:16px;background:var(--soft);margin:4px 0 12px;font-size:14px}.cn-intro span{opacity:.8}
+
+/* ---- one look: the coach app sits on the same photo background as the coachee app ---- */
+body:has(.app) { background: linear-gradient(rgba(6,9,19,.80), rgba(6,9,19,.72)), url(/brand/login-bg.webp) right bottom / cover no-repeat fixed; }
+:root[data-theme="light"] body:has(.app) { background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,.18)), url(/brand/login-bg.webp) right bottom / cover no-repeat fixed; }
+@media (max-width: 760px) {
+  body:has(.app) { background: linear-gradient(rgba(6,9,19,.82), rgba(6,9,19,.74)), url(/brand/login-bg-m.webp) center bottom / cover no-repeat fixed; }
+  :root[data-theme="light"] body:has(.app) { background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.2)), url(/brand/login-bg-m.webp) center bottom / cover no-repeat fixed; }
 }

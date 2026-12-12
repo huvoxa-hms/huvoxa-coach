@@ -130,6 +130,20 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
     }, 60);
   }
 
+  // Answer scheduling: one response at a time. If she is still busy, the answer is queued and sent when she finishes.
+  const busy = useRef(false);
+  const queued = useRef(false);
+  const watchdog = useRef<number | undefined>(undefined);
+  function answer() {
+    const s = r.current;
+    if (s.ended || s.dc?.readyState !== "open") return;
+    if (busy.current) { queued.current = true; return; }
+    s.dc.send(JSON.stringify({ type: "response.create" }));
+    // Safety net: if nothing started within 3.5 s, ask again once so a question never meets silence.
+    window.clearTimeout(watchdog.current);
+    watchdog.current = window.setTimeout(() => { if (!busy.current && !r.current.ended && !r.current.userTalking && r.current.dc?.readyState === "open") r.current.dc.send(JSON.stringify({ type: "response.create" })); }, 3500);
+  }
+
   function onEvent(raw: string) {
     const s = r.current;
     let e: { item?: { type?: string; name?: string; call_id?: string; arguments?: string }; type?: string; text?: string; item_id?: string; transcript?: string; response_id?: string; response?: { output?: { content?: { text?: string; transcript?: string }[] }[]; usage?: RtUsage } };
@@ -141,7 +155,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
         const t = s.turns.find((x) => x.key === "i:" + e.item_id); if (t && e.transcript) t.text = e.transcript; bump();
         // We decide when she answers: only when real words were heard. Noise and stray sounds get no reply.
         const words = (e.transcript ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
-        if (words.length >= 2 && !s.ended && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "response.create" }));
+        if ((words.length >= 2 || (words.length === 1 && words[0].length >= 3)) && !s.ended) answer();
         break;
       }
       case "response.output_item.done": {
@@ -153,6 +167,8 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
             if (page >= 1) setFocus((f) => ({ page, pos, k: (f?.k ?? 0) + 1 }));
           } catch { /* ignore */ }
           if (it.call_id && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: it.call_id, output: "{\"ok\":true}" } }));
+          // A tool call alone never ends her turn: she carries on and speaks.
+          answer();
         }
         if (it?.type === "function_call" && it.name === "add_key_point") {
           try {
@@ -161,16 +177,20 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
             if (text) setPoints((p) => [...p, { kind: a.kind === "action" ? "action" : "learning", text }]);
           } catch { /* ignore a malformed point */ }
           if (it.call_id && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: it.call_id, output: "{\"ok\":true}" } }));
+          // A tool call alone never ends her turn: she carries on and speaks.
+          answer();
         }
         break;
       }
       case "response.output_audio_transcript.done": case "response.audio_transcript.done": { const t = s.turns.find((x) => x.key === "r:" + e.response_id); if (t && e.transcript) t.text = e.transcript; bump(); break; }
       case "input_audio_buffer.speech_started": s.userTalking = true; s.waiting = false; break;
       case "input_audio_buffer.speech_stopped": s.userTalking = false; s.waiting = !s.ended; break;
-      case "response.created": { s.waiting = !s.ended; const rid = (e as { response?: { id?: string } }).response?.id; if (rid && !s.ended) s.turns.push({ key: "r:" + rid, who: "partner", text: "" }); bump(); break; }
+      case "response.created": { busy.current = true; window.clearTimeout(watchdog.current); s.waiting = !s.ended; const rid = (e as { response?: { id?: string } }).response?.id; if (rid && !s.ended) s.turns.push({ key: "r:" + rid, who: "partner", text: "" }); bump(); break; }
       case "output_audio_buffer.started": s.waiting = false; break;
       case "response.output_text.done": case "response.text.done": if (s.summaryResolve && e.text) { s.summaryResolve(e.text); s.summaryResolve = undefined; } break;
       case "response.done": {
+        busy.current = false;
+        if (queued.current) { queued.current = false; window.setTimeout(answer, 150); }
         s.waiting = false;
         addUsage(s.usage, e.response?.usage);
         if (s.summaryResolve) {

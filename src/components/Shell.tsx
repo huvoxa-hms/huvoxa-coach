@@ -54,7 +54,7 @@ export default async function Shell({ children, name, supervisor, active }: { ch
     </Link>
   );
   const MATCH: Record<string, string[]> = {
-    record: ["/record"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], messages: ["/messages"], insights: ["/insights"], feedback: ["/feedback"], billings: ["/billings"], assessments: ["/assessments"], resources: ["/resources"],
+    record: ["/record"], records: ["/records"], calendar: ["/calendar"], today: ["/dashboard"], coachees: ["/coachees", "/sessions"], messages: ["/messages"], insights: ["/insights"], feedback: ["/feedback"], billings: ["/billings"], assessments: ["/assessments"], resources: ["/resources"],
     practice: ["/practice", "/competencies", "/supervision", "/library", "/models", "/guide"], settings: ["/settings", "/billing"], install: ["/install"], team: ["/team"], admin: ["/admin"],
   };
   void active;
@@ -80,8 +80,10 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             <div className="navgroup">My practice</div>
             {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
             {link("/feedback", "Coachee feedback", I.insights, "feedback", 0, "more")}
+            {link("/calendar", "Calendar", I.today, "calendar", 0, "more")}
             {link("/billings", "Billings", I.resources, "billings", 0, "more")}
             <div className="navgroup">Account</div>
+            {link("/records", "Coachee records", I.rec, "records", 0, "more")}
             {link("/settings", "Settings", I.settings, "settings", 0, "more")}
             {link("/install", "Get the app", I.practice, "install", 0, "more")}
             {inTeam ? link("/team", "Team", I.team, "team", 0, "more") : null}
