@@ -3,7 +3,7 @@ import type { Review } from "@/lib/review/service";
 import type { EvidenceRow } from "@/lib/evidence/service";
 
 const LBL: Record<string, string> = { recording: "Recording", ai_use: "AI analysis", supervisor_share: "Supervisor sharing", voice_profile: "Voice profile" };
-const ST: Record<string, { t: string; c: string }> = { done: { t: "Done", c: "ok" }, kept: { t: "Done", c: "ok" }, not_kept: { t: "Not done", c: "warn" }, open: { t: "Open", c: "" } };
+const ST: Record<string, { t: string; c: string }> = { done: { t: "Kept", c: "ok" }, kept: { t: "Kept", c: "ok" }, not_kept: { t: "Not kept", c: "warn" }, open: { t: "Open", c: "" } };
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** The review: four plain questions answered from what was recorded, then exactly what a sponsor would see. */
@@ -27,7 +27,7 @@ export function ReviewPanel({ coacheeId, review, evidence, goal }: { coacheeId: 
                 <label className="f">If it is hard<input name="fallback" maxLength={200} /></label>
                 <div className="row"><button className="btn">Add</button></div>
               </form></details>
-            {review.agreed.length ? <small>{kept} of {review.agreed.length} done</small> : null}</div>
+            {review.agreed.length ? <small>{kept} of {review.agreed.length} kept</small> : null}</div>
           <div className="rvw-q"><span>2 · What was tried</span>
             {review.tried.tried + review.tried.hard + review.tried.notYet ? <ul><li><b>{review.tried.tried}</b> check-ins: tried it</li><li><b>{review.tried.hard}</b>: found it hard</li><li><b>{review.tried.notYet}</b>: not yet</li></ul> : <p className="note">No experiment check-ins yet.</p>}</div>
           <div className="rvw-q"><span>3 · What was observed</span>
