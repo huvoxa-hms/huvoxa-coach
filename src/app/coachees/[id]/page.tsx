@@ -44,6 +44,8 @@ import { sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import { listAdvice } from "@/lib/phase2/between";
 import ChangeEvidence from "@/components/ChangeEvidence";
 import { listEvidence, loadBaseline } from "@/lib/evidence/service";
+import { ReviewPanel, PrivacyPanel } from "@/components/ReviewPanel";
+import { buildReview } from "@/lib/review/service";
 import CoachPath from "@/components/CoachPath";
 import { pathStates } from "@/lib/path/next";
 import { recordTimeline } from "@/lib/record/timeline";
@@ -98,6 +100,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   };
   const pstate = (await pathStates(db, [id])).get(id)!;
   const evidence = tabParam === "progress" ? await listEvidence(db, getCipher(), actor, id) : [];
+  const review = tabParam === "progress" ? await buildReview(db, id) : null;
   const base = tabParam === "progress" ? await loadBaseline(db, getCipher(), id) : null;
   const timeline = tabParam === "record" ? await recordTimeline(db, actor, id) : [];
   const PARTS = [["start", "1 · Get them started", "Consent, then their link."], ["practice", "2 · Let them practise", "AI partner between sessions."], ["messages", "3 · Stay in touch", "Messages and reminders."], ["sponsor", "4 · Report to a sponsor", "For whoever pays."]] as const;
@@ -340,8 +343,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "progress" ? (
         <>
+      {review ? <ReviewPanel review={review} evidence={evidence} goal={goal?.text ?? null} /> : null}
       <ChangeEvidence coacheeId={id} goal={goal?.text ?? null} baseline={base?.baseline ?? ""} reviewOn={base?.reviewOn ?? null} ratings={progress.ratings} evidence={evidence} />
       <ProgressPanel coacheeId={id} data={progress} />
+      {review ? <PrivacyPanel review={review} /> : null}
         </>
       ) : null}
 
