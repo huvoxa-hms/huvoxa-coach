@@ -135,6 +135,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </div>
       </div>
       ) : <h1 className="ca-title">{TABS.find(([k]) => k === tab)?.[1]}</h1>}
+      {tab === "home" ? (() => {
+        const exp = h.experiments.find((e) => e.status === "open");
+        const canPractise = !!(standing?.enabled && standing.consented && standing.remaining > 0);
+        return (
+        <div className="panel ca-week">
+          <span className="eyebrow">This week</span>
+          <div className="ca-week-g">
+            <div className="ca-wk"><b>1 · Try</b>
+              {exp ? (<><p>If {exp.trigger}, I will {exp.action}.</p>
+                <div className="row"><form action={checkInAction.bind(null, token, exp.id, "tried")}><button className="btn">I tried it</button></form><form action={checkInAction.bind(null, token, exp.id, "hard")}><button className="btn ghost">It was hard</button></form></div></>)
+                : <p className="note">Your coach will agree an experiment with you next session.</p>}
+            </div>
+            {canPractise ? <div className="ca-wk"><b>2 · Practise</b><p>Talk it through out loud with Sam before the real conversation.</p><div className="row"><Link className="btn" href={`${base}?tab=practice`}>Start a practice</Link></div></div> : null}
+            <div className="ca-wk"><b>{canPractise ? "3" : "2"} · Reflect</b><p>One line on what you noticed. Your coach reads it before you meet.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Write a note</Link></div></div>
+          </div>
+        </div>
+        ); })() : null}
       {tab === "home" ? (
         <div className="ca-stats">
           <div className="ca-stat"><span>{heldRows.length}</span><small>sessions so far</small></div>

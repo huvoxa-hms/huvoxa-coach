@@ -925,3 +925,16 @@ body:has(.app) { background: linear-gradient(rgba(6,9,19,.80), rgba(6,9,19,.72))
   body:has(.app) { background: linear-gradient(rgba(6,9,19,.82), rgba(6,9,19,.74)), url(/brand/login-bg-m.webp) center bottom / cover no-repeat fixed; }
   :root[data-theme="light"] body:has(.app) { background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.2)), url(/brand/login-bg-m.webp) center bottom / cover no-repeat fixed; }
 }
+
+/* ---- next-session briefing on Today ---- */
+.nb{margin:0 0 18px;display:grid;gap:12px}
+.nb-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.nb-who{flex:1;min-width:180px}.nb-who h2{margin:2px 0 0}
+.nb-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.nb-c{border-radius:14px;padding:10px 12px;background:var(--soft);display:grid;gap:2px}.nb-c span,.nb-list>span{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.nb-c p{margin:0;font-size:14px}.nb-c small{opacity:.75}.nb-c .up{color:var(--ok)}.nb-c .down{color:var(--warn)}
+.nb-list{display:grid;gap:4px}.nb-list p{margin:0;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--glass-edge);font-size:14px}
+
+/* ---- coachee "This week" ---- */
+.ca-week{margin:0 0 16px;display:grid;gap:10px}
+.ca-week-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.ca-wk{border-radius:16px;padding:14px;background:var(--soft);display:grid;gap:6px;align-content:start}.ca-wk p{margin:0;font-size:14.5px}

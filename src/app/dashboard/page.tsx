@@ -11,6 +11,7 @@ import { journeyFor } from "@/lib/plan/service";
 import { coachees, commitments, sessions, coachInsights, resourceAudience, resources } from "@/lib/db/schema";
 import { signalsForCoach } from "@/lib/watch/signals";
 import { feedbackForCoach } from "@/lib/feedback/service";
+import NextBriefing from "@/components/NextBriefing";
 import { loadExampleAction } from "@/app/actions/coachee";
 
 export const metadata = { title: "Today" };
@@ -59,6 +60,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           {suggested.length ? <Link className="btn ghost" href="/resources?tab=suggested">{suggested.length} resource{suggested.length > 1 ? "s" : ""} found for your coachees</Link> : null}
         </div>
       </div>
+
+      <NextBriefing db={db} coachId={actor.userId} />
 
       {rows.length > 0 ? (
         <div className="grid">
