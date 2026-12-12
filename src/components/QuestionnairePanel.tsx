@@ -13,7 +13,7 @@ function Result({ r, all, coacheeId }: { r: CompletedResponse; all: CompletedRes
   const s = r.scores;
   return (
     <div className="card" style={{ marginBottom: 14 }}>
-      <div className="row" style={{ justifyContent: "space-between" }}><strong>{def.name}</strong><span className="note">Completed {fmt(r.completedAt)}</span></div>
+      
       {(() => {
         // "In plain words": the finding and a question to open with, so a graph never has to speak for itself.
         let line = "", ask = "";
