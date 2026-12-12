@@ -963,3 +963,8 @@ body:has(.app) .panel,body:has(.app) .card{backdrop-filter:none}
 .cp-next{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:16px;background:var(--soft)}.cp-next h3{margin:2px 0}.cp-next p{margin:0}
 .cp-list{display:grid;gap:8px}.cp-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--glass-strong);border:1px solid var(--glass-edge);flex-wrap:wrap}
 .cp-row .cp-who{flex:1;min-width:150px;display:grid}.cp-row small{opacity:.75}
+/* ---- folded "More" in the laptop menu ---- */
+.navmore>summary{list-style:none;cursor:pointer;padding:10px 14px;border-radius:12px;font-weight:500;opacity:.75;display:flex;justify-content:space-between}
+.navmore>summary::-webkit-details-marker{display:none}.navmore>summary::after{content:"›";transform:rotate(90deg)}.navmore[open]>summary::after{transform:rotate(-90deg)}
+.navmore .navlink.more{display:flex}
+@media (max-width:860px){.navmore{display:none}}

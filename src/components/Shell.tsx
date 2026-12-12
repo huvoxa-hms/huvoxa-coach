@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { and, eq, isNull } from "drizzle-orm";
 import SignOut from "./SignOut";
+import NavMore from "@/components/NavMore";
 import NavLink from "./NavLink";
 import ThemeToggle from "./ThemeToggle";
 import { getAuth } from "@/lib/auth";
@@ -68,24 +69,23 @@ export default async function Shell({ children, name, supervisor, active }: { ch
         <Link href={supervisor ? "/supervisor" : "/dashboard"} className="brand"><img src="/brand/huvoxa-logo.png" alt="huvoxa" /><small>Coach</small></Link>
         {supervisor ? null : (
           <>
-            <div className="navgroup">Your day</div>
             {link("/dashboard", "Today", I.today, "today")}
             {link("/coachees", "Coachees", I.people, "coachees")}
             {link("/messages", "Messages", I.msg, "messages", unread)}
+            {link("/calendar", "Calendar", I.today, "calendar")}
             {link("/record", "Record", I.rec, "record", 0, "rec")}
-            {link("/insights", "Insights", I.insights, "insights")}
-            {link("/resources", "Resources", I.resources, "resources")}
-            {link("/assessments", "Assessment library", I.assess, "assessments", 0, "more")}
-            <div className="navgroup">My practice</div>
-            {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
-            {link("/feedback", "Coachee feedback", I.insights, "feedback", 0, "more")}
-            {link("/calendar", "Calendar", I.today, "calendar", 0, "more")}
-            {link("/billings", "Billings", I.resources, "billings", 0, "more")}
-            <div className="navgroup">Account</div>
-            {link("/records", "Coachee records", I.rec, "records", 0, "more")}
-            {link("/settings", "Settings", I.settings, "settings", 0, "more")}
-            {link("/install", "Get the app", I.practice, "install", 0, "more")}
-            {inTeam ? link("/team", "Team", I.team, "team", 0, "more") : null}
+            <NavMore matches={["/insights", "/resources", "/assessments", "/practice", "/competencies", "/supervision", "/library", "/models", "/guide", "/feedback", "/billings", "/records", "/settings", "/billing", "/install", "/team"]}>
+              {link("/insights", "Insights", I.insights, "insights", 0, "more")}
+              {link("/resources", "Resources", I.resources, "resources", 0, "more")}
+              {link("/assessments", "Assessment library", I.assess, "assessments", 0, "more")}
+              {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
+              {link("/feedback", "Coachee feedback", I.insights, "feedback", 0, "more")}
+              {link("/billings", "Billings", I.resources, "billings", 0, "more")}
+              {link("/records", "Coachee records", I.rec, "records", 0, "more")}
+              {link("/settings", "Settings", I.settings, "settings", 0, "more")}
+              {link("/install", "Get the app", I.practice, "install", 0, "more")}
+              {inTeam ? link("/team", "Team", I.team, "team", 0, "more") : null}
+            </NavMore>
           </>
         )}
         {admin ? link("/admin", "Admin", I.admin, "admin", 0, "more") : null}
