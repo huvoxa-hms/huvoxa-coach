@@ -1010,3 +1010,12 @@ body:has(.app) .side{-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-f
 .pv-rows{display:grid;gap:8px;margin:10px 0}.pv-rows>div{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:14px;padding:8px 0;border-bottom:1px solid var(--glass-edge)}.pv-rows b{font-weight:600}
 .pv-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.pv-facts>div{display:grid;gap:2px;padding:10px 12px;border-radius:14px;background:var(--soft)}.pv-facts span{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.7}.pv-facts small{opacity:.7}
 @media (max-width:760px){.rv-grid{grid-template-columns:1fr}.pv-rows>div{grid-template-columns:1fr}}
+
+/* ---- coachee experiment + change at work ---- */
+.mx{display:grid;gap:8px}.mx-t{margin:0;font:600 17px/1.35 var(--f-head)}
+.mx-steps{display:flex;gap:6px;flex-wrap:wrap}.mx-steps span{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--soft);opacity:.7}.mx-steps span.on{opacity:1;background:var(--accent);color:#fff;font-weight:600}
+.mx-form{margin-top:10px}.mx-out{border:0;padding:0;margin:0;display:grid;gap:6px}.mx-out legend{font-size:13px;font-weight:600;margin-bottom:4px}
+.mx-opt{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft);cursor:pointer}.mx-opt input{accent-color:var(--accent)}
+.cw-pend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.cw-pend span{font-size:12.5px;padding:4px 10px;border-radius:99px;background:var(--soft);opacity:.8}.cw-pend span.ok{background:rgba(16,185,129,.18);opacity:1}
+.cw-list li{margin-bottom:10px}
+.rm-type{display:flex;gap:8px;width:min(420px,92vw)}.rm-type input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--glass-edge);background:var(--glass-strong);color:inherit}

@@ -32,6 +32,8 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [phase, setPhase] = useState<Phase>("ready");
   const [err, setErr] = useState("");
   const [left, setLeft] = useState(0);
+  const [modeLabel, setModeLabel] = useState<"idle" | "speaking" | "thinking" | "listening">("idle");
+  const [typed, setTyped] = useState("");
   const [summary, setSummary] = useState("");
   const [share, setShare] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -115,6 +117,16 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
     }
   }
 
+  /** Text fallback: the same turn as speaking, for a noisy room or a failing microphone. */
+  function sendTyped() {
+    const s = r.current, text = typed.trim();
+    if (!text || !s.dc || s.dc.readyState !== "open") return;
+    s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } }));
+    s.turns.push({ key: "t:" + Date.now(), who: "me", text }); bump();
+    setTyped("");
+    answer();
+  }
+
   function begin() {
     const s = r.current;
     const mb = new Uint8Array(new ArrayBuffer(1024)), ob = new Uint8Array(new ArrayBuffer(1024)), fb = new Uint8Array(new ArrayBuffer(512));
@@ -124,6 +136,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
       else if (s.waiting) live.current = { mode: "thinking", level: 0 };
       else if (s.userTalking && mic > 0.02) live.current = { mode: "listening", level: mic };
       else live.current = { mode: "idle", level: 0 };
+      setModeLabel((m) => (m === live.current.mode ? m : (live.current.mode as typeof m)));
       const elapsed = Math.round((Date.now() - s.started) / 1000);
       setLeft(Math.max(0, s.max - elapsed));
       if (elapsed >= s.max && !s.ended) void stop();
@@ -272,9 +285,9 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
           {phase === "ready" || phase === "live" ? (
             <label className="btn ghost rm-add">{docBusy || (doc ? "Replace PDF" : "Add a PDF to talk through")}<input type="file" accept="application/pdf,.pdf" onChange={pickPdf} hidden /></label>
           ) : null}
-          <p className="rm-cap">{phase === "live" ? "Live" : phase === "connecting" ? "Connecting…" : phase === "wrapping" ? "Finishing up…" : "Ready when you are"}</p>
+          <p className="rm-cap" aria-live="polite">{phase === "live" ? ({ idle: "Your turn. Speak when you are ready", listening: "Listening to you…", thinking: `${persona} is thinking…`, speaking: `${persona} is speaking` } as const)[modeLabel] : phase === "connecting" ? "Connecting…" : phase === "wrapping" ? "Finishing up…" : "Ready when you are"}</p>
           {phase === "ready" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn" onClick={start}>Start the practice</button><p className="note">Use headphones if you can. Allow the microphone when asked. {persona} greets you first.</p></div> : null}
-          {phase === "live" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
+          {phase === "live" ? <div className="rm-ctl" style={{ flexDirection: "column", alignItems: "center" }}><form className="rm-type" onSubmit={(e) => { e.preventDefault(); sendTyped(); }}><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Or type to ${persona} if the microphone is not working`} maxLength={500} aria-label="Type a message" /><button className="btn ghost" disabled={!typed.trim()}>Send</button></form><button className="btn ghost" onClick={() => void stop()}>Finish the practice</button>{left <= 60 ? <p className="note">About a minute left.</p> : null}</div> : null}
         </div>
         <aside className="rm-side rm-right" aria-label="Key points">
           <h3>Key points</h3>

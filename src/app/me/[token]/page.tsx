@@ -8,7 +8,9 @@ import { photoOf } from "@/lib/photo/service";
 import { savePhotoAction, removePhotoAction } from "@/app/actions/phase2";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
-import { coacheeHome } from "@/lib/phase2/coachee-app";
+import { coacheeHome, myEvidence } from "@/lib/phase2/coachee-app";
+import MyExperiment from "@/components/MyExperiment";
+import ChangeAtWork from "@/components/ChangeAtWork";
 import { addNoteAction, checkInAction, deleteNoteAction, shareNoteAction } from "@/app/actions/phase2";
 import PushToggle from "@/components/PushToggle";
 import Chat from "@/components/Chat";
@@ -68,6 +70,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const nextSession = await nextSessionForCoachee(getDb(), token).catch(() => null);
   const rehearsalOffer = await openRehearsal(getDb(), token).catch(() => null);
   const standing = await standingStatus(getDb(), token).catch(() => null);
+  const myChange = await myEvidence(getDb(), getCipher(), token);
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
@@ -142,16 +145,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="panel ca-week">
           <span className="eyebrow">This week</span>
           <div className="ca-week-g">
-            <div className="ca-wk"><b>1 · Try</b>
-              {exp ? (<><p>If {exp.trigger}, I will {exp.action}.</p>
-                <div className="row"><form action={checkInAction.bind(null, token, exp.id, "tried")}><button className="btn">I tried it</button></form><form action={checkInAction.bind(null, token, exp.id, "hard")}><button className="btn ghost">It was hard</button></form></div></>)
-                : <p className="note">Your coach will agree an experiment with you next session.</p>}
+            <div className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>Your experiment</b>
+              {exp ? <MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} /> : <p className="note">Your coach will agree an experiment with you next session.</p>}
             </div>
-            {canPractise ? <div className="ca-wk"><b>2 · Practise</b><p>Talk it through out loud with Sam before the real conversation.</p><div className="row"><Link className="btn" href={`${base}?tab=practice`}>Start a practice</Link></div></div> : null}
-            <div className="ca-wk"><b>{canPractise ? "3" : "2"} · Reflect</b><p>One line on what you noticed. Your coach reads it before you meet.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Write a note</Link></div></div>
+            <div className="ca-wk"><b>Reflect privately</b><p>A note to yourself. Private unless you choose to send it.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Open my notebook</Link></div></div>
           </div>
         </div>
         ); })() : null}
+      {tab === "home" ? <ChangeAtWork token={token} rows={myChange} back="home" goal={h.goal?.text ?? null} /> : null}
       {tab === "home" ? (
         <div className="ca-stats">
           <div className="ca-stat"><span>{heldRows.length}</span><small>sessions so far</small></div>
@@ -314,18 +315,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <p className="note">An experiment is one small thing you try at work or at home between sessions. You and your coach agree it together, in the form <b>&ldquo;If this happens, I will do that.&rdquo;</b> You do not need to get it right. Trying it and telling us how it went is the point, and your coach starts the next session from what you tell them here.</p>
         {h.experiments.length ? <div className="stack">{h.experiments.map((e, i) => (
           <div key={e.id ?? i} className="card ca-exp">
-            <p style={{ margin: "0 0 4px" }}><span className="note">If</span> <b>{e.trigger}</b>, <span className="note">I will</span> <b>{e.action}</b>.</p>
-            {e.fallback ? <p className="note" style={{ margin: "0 0 8px" }}>If that is hard: {e.fallback}.</p> : null}
-            {e.status === "open" ? (
-              <div className="row"><span className="note">How is it going?</span>
-                <form action={checkInAction.bind(null, token, e.id, "tried")}><button className="btn">I tried it</button></form>
-                <form action={checkInAction.bind(null, token, e.id, "hard")}><button className="btn ghost">It was hard</button></form>
-                <form action={checkInAction.bind(null, token, e.id, "not_yet")}><button className="btn ghost">Not yet</button></form>
-                {e.lastCheckin ? <span className="pill">Last: {e.lastCheckin === "not_yet" ? "not yet" : e.lastCheckin}</span> : null}
-              </div>
-            ) : <span className={`pill ${e.status === "kept" ? "ok" : "warn"}`}>{e.status === "kept" ? "Kept" : "Closed"}</span>}
+            <MyExperiment token={token} base={base} exp={e} canPractise={!!(standing?.enabled && standing.consented && standing.remaining > 0)} />
           </div>))}</div> : <p className="note"><b>None yet.</b> Your coach will agree your first experiment with you in your next session. You can also bring an idea: add it as a topic under Next session.</p>}
       </div>
+      <ChangeAtWork token={token} rows={myChange} back="journey" goal={h.goal?.text ?? null} />
       <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Milestones</h2><p className="note">Moments from your journey. Each one lights up when you reach it.</p>
         <div className="ca-miles">{miles.map((m) => <div key={m.key} className={`ca-mile${m.at ? " on" : ""}`}><span className="ca-mile-i" aria-hidden="true">{m.at ? "✦" : "○"}</span><b>{m.title}</b><small>{m.at ? m.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : m.detail}</small></div>)}</div></div>
       {letters.closing ? <Letter text={letters.closing} kind="closing" /> : null}
@@ -434,7 +427,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "reports" ? (
         <>
       <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Everything {h.coachName} shares with you from your assessments appears here, and you can add other reports of your own. Your own reports stay private until you release one to {h.coachName}.</p>
-      <div className="panel" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">From {h.coachName}</span><h2 style={{ margin: "4px 0 8px" }}>Shared with you</h2>
+      {fromCoach.length ? (
+        <div className="panel" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">What to take from this</span><h2 style={{ margin: "4px 0 8px" }}>{tips[0] ? "From your coach" : "Start here"}</h2>
+          {tips[0] ? <p style={{ whiteSpace: "pre-line", margin: "0 0 10px" }}>{tips[0].text}</p> : <p className="note" style={{ margin: "0 0 10px" }}>Your coach will add a short note on what these results mean for you. Until then, read the numbers below as questions, not verdicts.</p>}
+          <div className="say"><b>Something to reflect on</b><br />{h.goal ? <>Where does this show up when you work on &ldquo;{h.goal.text}&rdquo;?</> : "Where does this show up in how you work with other people?"}</div>
+          <div className="row" style={{ marginTop: 10 }}><Link className="btn" href={`${base}?tab=home`}>Link it to my experiment</Link><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Write a reflection</Link></div>
+        </div>
+      ) : null}
+      <div className="panel" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">From {h.coachName}</span><h2 style={{ margin: "4px 0 8px" }}>The numbers, for reference</h2>
         {fromCoach.length === 0 ? <p className="note" style={{ margin: 0 }}>Nothing yet. When {h.coachName} shares an assessment result with you, it will appear here.</p> : fromCoach.map((r) => (
           <div key={r.id} className="card" style={{ marginBottom: 8 }}>
             <div className="row" style={{ justifyContent: "space-between" }}><b>{r.name}</b><span className="note">{r.label ? `${r.label} · ` : ""}{r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Dubai" })}</span></div>

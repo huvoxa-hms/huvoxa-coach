@@ -731,7 +731,10 @@ export const experimentCheckins = pgTable("experiment_checkins", {
   id: id(),
   commitmentId: text("commitment_id").notNull().references(() => commitments.id, { onDelete: "cascade" }),
   coacheeId: text("coachee_id").notNull().references(() => coachees.id, { onDelete: "cascade" }),
-  outcome: text("outcome").notNull(), // tried | hard | not_yet
+  outcome: text("outcome").notNull(), // tried | hard (tried, but found it hard) | not_yet
+  /** What the coachee wrote: what happened, and what made it hard. Encrypted. */
+  happenedEnc: text("happened_enc"),
+  hardEnc: text("hard_enc"),
   createdAt: createdAt(),
 });
 

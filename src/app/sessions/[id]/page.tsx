@@ -19,7 +19,7 @@ import { describeMetrics, type CoachMetrics } from "@/lib/pipeline/metrics";
 import { getStorage } from "@/lib/pipeline/byo-storage";
 import { LAYERS, LAYER_LABEL } from "@/lib/model/layers";
 import { deleteAdviceAction, draftRecapAction, draftTipsAction, saveAdviceAction, saveFeedbackAction, usePortalConsentAction } from "@/app/actions/phase2";
-import { listEvidence } from "@/lib/evidence/service";
+import { listEvidence, recentCheckinNotes } from "@/lib/evidence/service";
 import { listAdvice } from "@/lib/phase2/between";
 import { getCoacheeFeedback, sharedFromCoachee } from "@/lib/phase2/coachee-app";
 import {
@@ -97,7 +97,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
 
       {topics.length ? <div className="panel"><h2>What the coachee wants to bring</h2><ul className="clean">{topics.map((t) => <li key={t.id}>{t.text}</li>)}</ul></div> : null}
-      {brief ? <BriefingPanel moved={(await listEvidence(db, getCipher(), actor, s.coacheeId)).slice(0, 3)} sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
+      {brief ? <BriefingPanel said={await recentCheckinNotes(db, getCipher(), actor, s.coacheeId)} moved={(await listEvidence(db, getCipher(), actor, s.coacheeId)).slice(0, 3)} sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
 
       {s.status === "planned" ? (
         <div className="panel"><span className="eyebrow">Step 1 · Prepare</span><h2>Get ready for this session</h2><p className="lead">One button builds a one-minute prep page from the goal, the last session and what your coachee has done since.</p>
@@ -154,14 +154,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   );
 }
 
-function BriefingPanel({ moved, sessionId, brief, notes, locked }: { moved: { id: string; kind: string; result: string; note: string; source: string | null; observedOn: Date }[]; sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
+function BriefingPanel({ said, moved, sessionId, brief, notes, locked }: { said: { outcome: string; at: Date; happened: string; hard: string }[]; moved: { id: string; kind: string; result: string; note: string; source: string | null; observedOn: Date }[]; sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
   return (
     <div className="panel">
       <span className="eyebrow">Step 1 · Prepare (about one minute)</span>
       <h2>Before you start</h2>
       <p className="lead">Read the cards, pick one question, then go to the next step. Everything here comes from the last session and what the coachee has done since.</p>
       <div className="grid">
-        <div className="card"><h3>What has moved</h3>{moved.length ? <ul className="clean">{moved.map((m) => <li key={m.id}><span className={`pill ${m.result === "better" ? "ok" : m.result === "worse" ? "bad" : m.result === "mixed" ? "warn" : ""}`}>{m.result === "same" ? "No change" : m.result[0]!.toUpperCase() + m.result.slice(1)}</span> {m.note} <span className="note">({m.source || m.kind}, {m.observedOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})</span></li>)}</ul> : <p className="note">Nothing recorded yet. Add what you see under Progress.</p>}</div>
+        <div className="card"><h3>What has moved</h3>{moved.length ? <ul className="clean">{moved.map((m) => <li key={m.id}><span className={`pill ${m.result === "better" ? "ok" : m.result === "worse" ? "bad" : m.result === "mixed" ? "warn" : ""}`}>{m.result === "same" ? "No change" : m.result[0]!.toUpperCase() + m.result.slice(1)}</span> {m.note} <span className="note">({m.source || m.kind}, {m.observedOn.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})</span></li>)}</ul> : <p className="note">Nothing recorded yet. Add what you see under Progress.</p>}{said.length ? <><p className="note" style={{ margin: "10px 0 4px" }}><b>In their words</b></p><ul className="clean">{said.slice(0, 2).map((x, i) => <li key={i}>{x.happened}{x.hard ? <> <span className="note">Hard: {x.hard}</span></> : null} <span className="note">({x.at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })})</span></li>)}</ul></> : null}</div>
         <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
         <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span>{m.reported ? <span className="pill ok"> they say: {m.reported === "not_yet" ? "not yet" : m.reported}</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}</div>
         <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>

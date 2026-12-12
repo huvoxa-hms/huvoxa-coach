@@ -181,7 +181,7 @@ export async function frameworkStatusAction(id: string, status: string) {
 
 /* ---------- Pairing by QR, check-ins ---------- */
 import { createPairing, mintAppAccessFromInvite } from "@/lib/phase2/consent-portal";
-import { checkIn } from "@/lib/phase2/coachee-app";
+import { addCoacheeEvidence, checkIn, checkInWithNote } from "@/lib/phase2/coachee-app";
 
 export async function startPairingAction(coacheeId: string) {
   const { actor } = await requireCoach();
@@ -193,6 +193,14 @@ export async function openMyAppAction(token: string) {
   let app: string;
   try { app = await mintAppAccessFromInvite(db(), token); } catch (e) { return fail(`/consent/${token}`, e); }
   redirect(`/me/${app}?welcome=1`);
+}
+export async function checkInFormAction(token: string, commitmentId: string, f: FormData) {
+  try { await checkInWithNote(db(), getCipher(), token, commitmentId, { outcome: str(f, "outcome"), happened: str(f, "happened"), hard: str(f, "hard") }); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}?tab=home`);
+}
+export async function coacheeEvidenceAction(token: string, f: FormData) {
+  try { await addCoacheeEvidence(db(), getCipher(), token, { kind: str(f, "kind"), result: str(f, "result"), note: str(f, "note") }); } catch (e) { return fail(`/me/${token}`, e); }
+  redirect(`/me/${token}?tab=${str(f, "back") === "journey" ? "journey" : "home"}`);
 }
 export async function checkInAction(token: string, commitmentId: string, outcome: string) {
   try { await checkIn(db(), token, commitmentId, outcome); } catch (e) { return fail(`/me/${token}`, e); }

@@ -1,3 +1,4 @@
+import { expState } from "@/lib/phase2/coachee-app";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome, openAccess } from "@/lib/phase2/coachee-app";
@@ -22,7 +23,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   const miles = (await milestonesFor(db, o.coachee.id)).filter((m) => m.at);
   const letters = await lettersForCoachee(db, getCipher(), token);
   const name = o.coachee.preferredName || greetingName(o.coachee.label) || "Your journey";
-  const kept = h.experiments.filter((e) => e.status === "kept").length;
+  const kept = h.experiments.filter((e) => expState(e.status).label === "Kept").length;
   const W = 520, H = 120;
   const pts = ratings.map((r, i) => `${ratings.length < 2 ? W / 2 : (i / (ratings.length - 1)) * (W - 20) + 10},${H - 10 - (r.rating / 10) * (H - 20)}`).join(" ");
   const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
@@ -42,7 +43,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
         {ratings.length ? <><svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Confidence ratings"><line x1="10" y1={H - 10} x2={W - 10} y2={H - 10} stroke="#ccc" /><polyline points={pts} fill="none" stroke="#0b1f3a" strokeWidth="3" />{ratings.map((r, i) => { const [x, y] = pts.split(" ")[i]!.split(","); return <circle key={i} cx={x} cy={y} r="4" fill="#b8923a" />; })}</svg>
           <p>From {ratings[0]!.rating} to {ratings.at(-1)!.rating} out of 10 across {ratings.length} rating{ratings.length === 1 ? "" : "s"}.</p></> : <p>No ratings yet.</p>}</section>
       <section><h2>What you tried</h2><p>{h.experiments.length} experiment{h.experiments.length === 1 ? "" : "s"}, {kept} kept.</p>
-        <ul>{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}. <i>{e.status === "kept" ? "Kept" : e.status === "not_kept" ? "Not kept" : "In progress"}</i></li>)}</ul></section>
+        <ul>{h.experiments.map((e, i) => <li key={i}>If {e.trigger}, I will {e.action}. <i>{expState(e.status).label}</i></li>)}</ul></section>
       {acts.length ? <section><h2>Activities completed</h2><ul>{acts.map((a) => <li key={a.id}>{a.def!.title}</li>)}</ul></section> : null}
       <section><h2>Milestones</h2>{miles.length ? <ul>{miles.map((m) => <li key={m.key}><b>{m.title}</b> <i>{fmt(m.at!)}</i></li>)}</ul> : <p>Your first milestones are on their way.</p>}</section>
       {letters.closing ? <section className="rp-letter"><h2>A note from {h.coachName}</h2><p>{letters.closing}</p></section> : null}

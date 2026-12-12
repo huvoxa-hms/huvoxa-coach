@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { goalEvidence, goals } from "@/lib/db/schema";
+import { experimentCheckins, goalEvidence, goals } from "@/lib/db/schema";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
 import { audit } from "@/lib/security/audit";
@@ -61,4 +61,12 @@ export async function loadBaseline(db: Db, cipher: Cipher, coacheeId: string): P
   let baseline = "";
   try { baseline = g.baselineEnc ? cipher.decrypt(g.baselineEnc) : ""; } catch { /* unreadable */ }
   return { baseline, reviewOn: g.reviewOn };
+}
+
+/** What the coachee wrote in their latest check-ins, decrypted for the coach only. Never stored inside the briefing. */
+export async function recentCheckinNotes(db: Db, cipher: Cipher, actor: Actor, coacheeId: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const rows = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, c.id)).orderBy(desc(experimentCheckins.createdAt)).limit(5);
+  const dec = (v: string | null) => { if (!v) return ""; try { return cipher.decrypt(v); } catch { return ""; } };
+  return rows.map((r) => ({ outcome: r.outcome, at: r.createdAt, happened: dec(r.happenedEnc), hard: dec(r.hardEnc) })).filter((r) => r.happened || r.hard);
 }

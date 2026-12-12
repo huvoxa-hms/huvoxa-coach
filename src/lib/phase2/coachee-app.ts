@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { brandOf } from "@/lib/brand/service";
 import { and, desc, eq, gt, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, experimentCheckins, goals, sessions, user } from "@/lib/db/schema";
+import { coacheeAccess, coacheeFeedback, coacheeNotes, coachees, commitments, debriefs, experimentCheckins, goalEvidence, goals, sessions, user } from "@/lib/db/schema";
 import { audit } from "@/lib/security/audit";
 import { sha256Hex, type Cipher } from "@/lib/security/crypto";
 import { releasedAdvice } from "./between";
@@ -77,6 +77,41 @@ export async function checkIn(db: Db, token: string, commitmentId: string, outco
   await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "experiment.checkin", entity: "commitment", entityId: commitmentId, coacheeId: o.coachee.id, meta: { outcome } });
 }
 
+/** One wording for an experiment's state, used on Home, My journey, the report and the coach app. */
+export const expState = (status: string): { label: string; tone: "ok" | "warn" | "" } =>
+  status === "kept" || status === "done" ? { label: "Kept", tone: "ok" } : status === "not_kept" ? { label: "Not kept", tone: "warn" } : { label: "In progress", tone: "" };
+
+/** A fuller check-in: how it went, what happened, what made it hard. Both notes are encrypted. */
+export async function checkInWithNote(db: Db, cipher: Cipher, token: string, commitmentId: string, input: { outcome: string; happened?: string; hard?: string }) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  if (!(CHECKIN_OUTCOMES as readonly string[]).includes(input.outcome)) throw new Error("Choose how it went");
+  const [c] = await db.select().from(commitments).where(and(eq(commitments.id, commitmentId), eq(commitments.coacheeId, o.coachee.id))).limit(1);
+  if (!c) throw new Error("Experiment not found");
+  const h = input.happened?.trim().slice(0, 600), d = input.hard?.trim().slice(0, 400);
+  await db.insert(experimentCheckins).values({ commitmentId, coacheeId: o.coachee.id, outcome: input.outcome, happenedEnc: h ? cipher.encrypt(h) : null, hardEnc: d ? cipher.encrypt(d) : null });
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "experiment.checkin", entity: "commitment", entityId: commitmentId, coacheeId: o.coachee.id, meta: { outcome: input.outcome } });
+}
+
+/** What changed at work, in the coachee's own words. The coach sees it labelled as added by the coachee, and decides what goes further. */
+export async function addCoacheeEvidence(db: Db, cipher: Cipher, token: string, input: { kind: string; result: string; note: string }) {
+  const o = await openAccess(db, token);
+  if (!o) throw new Error("This link is not valid any more. Ask your coach for a new one.");
+  if (!["behaviour", "stakeholder", "outcome"].includes(input.kind)) throw new Error("Choose what kind of change this is");
+  if (!["better", "same", "worse", "mixed"].includes(input.result)) throw new Error("Choose how it went");
+  const note = input.note.trim();
+  if (note.length < 3) throw new Error("Write a short line about what you saw");
+  await db.insert(goalEvidence).values({ coacheeId: o.coachee.id, kind: input.kind, result: input.result, noteEnc: cipher.encrypt(note.slice(0, 600)), source: "Added by coachee", observedOn: new Date() });
+  await audit(db, { actorId: `coachee:${o.coachee.id}`, action: "evidence.added_by_coachee", entity: "goal_evidence", entityId: o.coachee.id, coacheeId: o.coachee.id });
+}
+
+export async function myEvidence(db: Db, cipher: Cipher, token: string) {
+  const o = await openAccess(db, token);
+  if (!o) return [];
+  const rows = await db.select().from(goalEvidence).where(and(eq(goalEvidence.coacheeId, o.coachee.id), eq(goalEvidence.source, "Added by coachee"))).orderBy(desc(goalEvidence.observedOn)).limit(12);
+  return rows.map((r) => { let note = ""; try { note = cipher.decrypt(r.noteEnc); } catch { /* unreadable */ } return { id: r.id, kind: r.kind, result: r.result, note, at: r.observedOn }; });
+}
+
 const DAY = 86_400_000;
 export type Nudge = { id: string; text: string; kind: "checkin" | "topic" | "note"; commitmentId?: string };
 
@@ -141,7 +176,7 @@ export async function coacheeHome(db: Db, cipher: Cipher, token: string) {
     brand,
     coachName: coach?.name ?? "Your coach",
     goal: goal ? { text: goal.text, behaviour: goal.evidenceBehaviour, perception: goal.evidencePerception, impact: goal.evidenceImpact } : null,
-    experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null })),
+    experiments: cm.map((c) => ({ id: c.id, trigger: c.trigger, action: c.action, fallback: c.fallback, status: c.status, lastCheckin: lastBy.get(c.id)?.outcome ?? null, lastCheckinAt: lastBy.get(c.id)?.createdAt ?? null })),
     nudges,
     advice,
     notes: notes.map((n) => ({ id: n.id, kind: n.kind, text: cipher.decrypt(n.textEnc), shared: !!n.sharedAt, at: n.createdAt })),
