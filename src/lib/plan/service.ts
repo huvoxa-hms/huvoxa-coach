@@ -21,7 +21,7 @@ export async function journeyFor(db: Db, coacheeId: string) {
   const qs = await db.select().from(questionnaireResponses).where(and(eq(questionnaireResponses.coacheeId, coacheeId), eq(questionnaireResponses.status, "completed")));
   const asked = await db.select({ id: questionnaireResponses.id }).from(questionnaireResponses).where(eq(questionnaireResponses.coacheeId, coacheeId));
   const [consent] = await db.select({ id: consents.id }).from(consents).where(and(eq(consents.coacheeId, coacheeId), eq(consents.kind, "recording"), isNull(consents.withdrawnAt))).limit(1);
-  const [goal] = await db.select({ id: goals.id }).from(goals).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select({ id: goals.id }).from(goals).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const results = await db.select({ id: assessmentResults.id }).from(assessmentResults).where(eq(assessmentResults.coacheeId, coacheeId));
   const sess = await db.select({ status: sessions.status }).from(sessions).where(eq(sessions.coacheeId, coacheeId));
   const held = sess.filter((s) => ["analysed", "closed", "notes_only"].includes(s.status)).length;
@@ -70,7 +70,7 @@ export async function buildPlan(deps: Deps, actor: Actor, coacheeId: string): Pr
   const { entities, clean } = await cleanerFor(deps, c.id);
   const rows = await db.select().from(questionnaireResponses).where(and(eq(questionnaireResponses.coacheeId, c.id), eq(questionnaireResponses.status, "completed"))).orderBy(desc(questionnaireResponses.completedAt));
   const results = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, c.id));
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const sess = await db.select({ id: sessions.id, number: sessions.number }).from(sessions).where(eq(sessions.coacheeId, c.id)).orderBy(sessions.number);
   let firstDebrief: string | null = null;
   for (const s of sess) { const [d] = await db.select({ summary: debriefs.summary }).from(debriefs).where(eq(debriefs.sessionId, s.id)).limit(1); if (d) { firstDebrief = clean(d.summary); break; } }

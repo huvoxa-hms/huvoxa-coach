@@ -68,7 +68,7 @@ export async function draftTips(deps: Deps, actor: Actor, sessionId: string) {
   const [d] = await db.select().from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
   if (!d) throw new Error("No debrief for this session");
   const { entities, clean } = await cleaner(deps, s.coacheeId);
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const cms = await db.select().from(commitments).where(eq(commitments.sessionId, sessionId));
   const payload = makeStructured({
     summary: d.summary, nextFocus: d.nextFocus,
@@ -89,7 +89,7 @@ export async function draftReflectionReply(deps: Deps, actor: Actor, noteId: str
   if (!n || n.kind !== "reflection" || !n.sharedAt) throw new Error("Reflection not found");
   const c = await requireOwnCoachee(db, actor, n.coacheeId);
   const { entities, clean } = await cleaner(deps, c.id);
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const open = await db.select().from(commitments).where(and(eq(commitments.coacheeId, c.id), eq(commitments.status, "open")));
   const payload = makeStructured({ reflection: clean(cipher.decrypt(n.textEnc)), goal: goal ? clean(goal.text) : null, experiments: open.map((x) => ({ when: clean(x.trigger), do: clean(x.action) })) }, entities);
   const { text } = await runAi({ db, cipher, coachId: actor.userId, purpose: "coachee_feedback", instruction: REPLY_INSTRUCTION, providerOverride: deps.providerOverride, maxTokens: 800, check: (t) => { textOf(t, 10, 1200); } }, { class: "structured_labels", payload });
@@ -139,7 +139,7 @@ export async function draftRecap(deps: Deps, actor: Actor, sessionId: string) {
   const [existing] = await db.select().from(coacheeFeedback).where(eq(coacheeFeedback.sessionId, sessionId)).limit(1);
   if (existing?.approvedAt) throw new Error("This recap is already approved. Edit the text directly.");
   const { entities, clean } = await cleaner(deps, s.coacheeId);
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const cms = await db.select().from(commitments).where(eq(commitments.sessionId, sessionId));
   const payload = makeStructured({
     summary: d.summary, nextFocus: d.nextFocus,

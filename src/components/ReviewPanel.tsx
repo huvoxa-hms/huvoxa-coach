@@ -1,3 +1,4 @@
+import { addExperimentAction, experimentStatusAction } from "@/app/actions/evidence";
 import type { Review } from "@/lib/review/service";
 import type { EvidenceRow } from "@/lib/evidence/service";
 
@@ -6,7 +7,7 @@ const ST: Record<string, { t: string; c: string }> = { done: { t: "Done", c: "ok
 const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
 /** The review: four plain questions answered from what was recorded, then exactly what a sponsor would see. */
-export function ReviewPanel({ review, evidence, goal }: { review: Review; evidence: EvidenceRow[]; goal: string | null }) {
+export function ReviewPanel({ coacheeId, review, evidence, goal }: { coacheeId: string; review: Review; evidence: EvidenceRow[]; goal: string | null }) {
   const approved = evidence.filter((e) => e.shareable);
   const obs = evidence.slice(0, 4);
   const kept = review.agreed.filter((a) => a.status === "kept" || a.status === "done").length;
@@ -17,7 +18,15 @@ export function ReviewPanel({ review, evidence, goal }: { review: Review; eviden
         <p className="note" style={{ margin: "4px 0 12px" }}>{review.sessionsDone >= 6 ? "You are past six sessions. Use this page to look back and decide what the next block is for." : `A natural review point is after six sessions. This page fills in as you go.`}</p>
         <div className="rvw-grid">
           <div className="rvw-q"><span>1 · What was agreed</span>
-            {review.agreed.length ? <ul>{review.agreed.slice(0, 5).map((a, n) => <li key={n}><span className={`pill ${ST[a.status]?.c ?? ""}`}>{ST[a.status]?.t ?? a.status}</span> {a.action}</li>)}</ul> : <p className="note">No agreed actions recorded yet.</p>}
+            {review.agreed.length ? <ul>{review.agreed.slice(0, 5).map((a, n) => <li key={n}><span className={`pill ${ST[a.status]?.c ?? ""}`}>{ST[a.status]?.t ?? a.status}</span> {a.action}
+              <span className="rvw-act">{a.status === "open" ? <><form action={experimentStatusAction.bind(null, coacheeId, a.id, "kept")}><button className="btn ghost sm">Mark kept</button></form><form action={experimentStatusAction.bind(null, coacheeId, a.id, "not_kept")}><button className="btn ghost sm">Not kept</button></form></> : <form action={experimentStatusAction.bind(null, coacheeId, a.id, "open")}><button className="btn ghost sm">Reopen</button></form>}</span></li>)}</ul> : <p className="note">No agreed actions recorded yet.</p>}
+            <details className="ins-add"><summary><span className="btn ghost sm">+ Agree an experiment</span></summary>
+              <form action={addExperimentAction.bind(null, coacheeId)} className="stack" style={{ marginTop: 8 }}>
+                <label className="f">When this happens<input name="trigger" required maxLength={200} placeholder="e.g. A number looks wrong on day two" /></label>
+                <label className="f">I will<input name="action" required maxLength={300} placeholder="e.g. Ask one question before touching it" /></label>
+                <label className="f">If it is hard<input name="fallback" maxLength={200} /></label>
+                <div className="row"><button className="btn">Add</button></div>
+              </form></details>
             {review.agreed.length ? <small>{kept} of {review.agreed.length} done</small> : null}</div>
           <div className="rvw-q"><span>2 · What was tried</span>
             {review.tried.tried + review.tried.hard + review.tried.notYet ? <ul><li><b>{review.tried.tried}</b> check-ins: tried it</li><li><b>{review.tried.hard}</b>: found it hard</li><li><b>{review.tried.notYet}</b>: not yet</li></ul> : <p className="note">No experiment check-ins yet.</p>}</div>

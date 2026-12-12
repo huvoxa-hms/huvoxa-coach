@@ -348,7 +348,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "progress" ? (
         <>
       {ckRows.length ? <ResultsTiles title="The three results from check-ins" r={experimentResults(ckRows, base?.measureLabel ?? null)} /> : null}
-      {review ? <ReviewPanel review={review} evidence={evidence} goal={goal?.text ?? null} /> : null}
+      {review ? <ReviewPanel coacheeId={id} review={review} evidence={evidence} goal={goal?.text ?? null} /> : null}
       <ChangeEvidence coacheeId={id} goal={goal?.text ?? null} baseline={base?.baseline ?? ""} measureLabel={base?.measureLabel ?? ""} reviewOn={base?.reviewOn ?? null} ratings={progress.ratings} evidence={evidence} />
       <ProgressPanel coacheeId={id} data={progress} />
       {review ? <PrivacyPanel review={review} /> : null}

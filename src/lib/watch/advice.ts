@@ -52,7 +52,7 @@ export async function reviewCoachee(deps: Deps, actor: Actor, coacheeId: string,
   const [last] = await db.select().from(coachInsights).where(eq(coachInsights.coacheeId, c.id)).orderBy(desc(coachInsights.createdAt)).limit(1);
   if (!opts.force && last && last.signalHash === hash) return "unchanged";
   const { entities, clean } = await cleanerFor(deps, c.id);
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const payload = makeStructured({
     goal: goal ? clean(goal.text) : null,
     coachingType: c.coachingType ?? null,

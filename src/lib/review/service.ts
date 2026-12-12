@@ -4,7 +4,7 @@ import { commitments, consents, experimentCheckins, missedItems, recordings, ses
 
 export type Review = {
   sessionsDone: number;
-  agreed: { action: string; trigger: string; status: string; dueOn: Date | null }[];
+  agreed: { id: string; action: string; trigger: string; status: string; dueOn: Date | null }[];
   tried: { tried: number; hard: number; notYet: number };
   unclear: string[];
   consent: { kind: string; granted: boolean }[];
@@ -25,7 +25,7 @@ export async function buildReview(db: Db, coacheeId: string): Promise<Review> {
   for (const c of cs) kinds.set(c.kind, (kinds.get(c.kind) ?? false) || !c.withdrawnAt);
   return {
     sessionsDone: done,
-    agreed: [...cm].sort((a, b) => +b.createdAt - +a.createdAt).slice(0, 8).map((c) => ({ action: c.action, trigger: c.trigger, status: c.status, dueOn: c.dueOn })),
+    agreed: [...cm].sort((a, b) => +b.createdAt - +a.createdAt).slice(0, 8).map((c) => ({ id: c.id, action: c.action, trigger: c.trigger, status: c.status, dueOn: c.dueOn })),
     tried: { tried: ck.filter((x) => x.outcome === "tried").length, hard: ck.filter((x) => x.outcome === "hard").length, notYet: ck.filter((x) => x.outcome === "not_yet").length },
     unclear: missed.slice(0, 6).map((m) => m.text),
     consent: [...kinds.entries()].map(([kind, granted]) => ({ kind, granted })),

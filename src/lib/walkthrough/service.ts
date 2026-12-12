@@ -36,7 +36,7 @@ export async function loadWalkthrough(db: Db, actor: Actor, coacheeId: string) {
   const needs = qs.find((q) => q.questionnaireId === "needs-analysis");
   const sc = (needs?.scores ?? {}) as { domains?: Gap[]; priorities?: string[] };
   const gaps: Gap[] = sc.domains ?? [];
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   return { coachee: c, scores, gaps, priorities: sc.priorities ?? [], goal: goal?.text ?? null, role: { level: c.jobLevel, title: c.jobTitle } };
 }
 

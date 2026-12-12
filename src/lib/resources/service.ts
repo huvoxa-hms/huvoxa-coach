@@ -117,7 +117,7 @@ export async function findForCoachee(deps: Deps, actor: Actor, coacheeId: string
   const { db, cipher } = deps;
   const c = await requireOwnCoachee(db, actor, coacheeId);
   const { entities, clean } = await cleanerFor(deps, c.id);
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const [ins] = await db.select().from(coachInsights).where(and(eq(coachInsights.coacheeId, c.id), isNull(coachInsights.dismissedAt))).orderBy(desc(coachInsights.createdAt)).limit(1);
   const themes = [...(ins?.content.themes ?? [])];
   const goalText = goal ? clean(goal.text) : null;

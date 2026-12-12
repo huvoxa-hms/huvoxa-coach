@@ -1,6 +1,6 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { experimentCheckins, goalEvidence, goals } from "@/lib/db/schema";
+import { commitments, experimentCheckins, goalEvidence, goals } from "@/lib/db/schema";
 import type { Cipher } from "@/lib/security/crypto";
 import { requireOwnCoachee, type Actor } from "@/lib/security/access";
 import { audit } from "@/lib/security/audit";
@@ -50,13 +50,13 @@ export async function removeEvidence(db: Db, actor: Actor, coacheeId: string, ev
 /** Baseline (where they start) and the date the coach will review change. */
 export async function saveBaseline(db: Db, cipher: Cipher, actor: Actor, coacheeId: string, baseline: string, measureLabel: string, reviewOn: Date | null) {
   const c = await requireOwnCoachee(db, actor, coacheeId);
-  const [g] = await db.select({ id: goals.id }).from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(asc(goals.createdAt)).limit(1);
+  const [g] = await db.select({ id: goals.id }).from(goals).where(and(eq(goals.coacheeId, c.id), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   if (!g) throw new Error("Agree the goal first, then record where the coachee starts");
   await db.update(goals).set({ baselineEnc: baseline.trim() ? cipher.encrypt(baseline.trim().slice(0, 600)) : null, measureLabel: measureLabel.trim().slice(0, 60) || null, reviewOn }).where(eq(goals.id, g.id));
 }
 
 export async function loadBaseline(db: Db, cipher: Cipher, coacheeId: string): Promise<{ baseline: string; reviewOn: Date | null; measureLabel: string | null } | null> {
-  const [g] = await db.select().from(goals).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active"))).orderBy(asc(goals.createdAt)).limit(1);
+  const [g] = await db.select().from(goals).where(and(eq(goals.coacheeId, coacheeId), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   if (!g) return null;
   let baseline = "";
   try { baseline = g.baselineEnc ? cipher.decrypt(g.baselineEnc) : ""; } catch { /* unreadable */ }
@@ -69,4 +69,21 @@ export async function recentCheckinNotes(db: Db, cipher: Cipher, actor: Actor, c
   const rows = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, c.id)).orderBy(desc(experimentCheckins.createdAt)).limit(5);
   const dec = (v: string | null) => { if (!v) return ""; try { return cipher.decrypt(v); } catch { return ""; } };
   return rows.map((r) => ({ outcome: r.outcome, at: r.createdAt, happened: dec(r.happenedEnc), hard: dec(r.hardEnc) })).filter((r) => r.happened || r.hard);
+}
+
+/** The coach agrees an experiment outside a session (for example by message or in a call that was not recorded). */
+export async function addExperiment(db: Db, actor: Actor, coacheeId: string, input: { trigger: string; action: string; fallback?: string }) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const trigger = input.trigger.trim().slice(0, 200), action = input.action.trim().slice(0, 300);
+  if (trigger.length < 3 || action.length < 3) throw new Error("Write when it happens and what they will do");
+  const [row] = await db.insert(commitments).values({ coacheeId: c.id, trigger, action, fallback: input.fallback?.trim().slice(0, 200) || null }).returning({ id: commitments.id });
+  await audit(db, { actorId: actor.userId, action: "experiment.agreed", entity: "commitment", entityId: row!.id, coacheeId: c.id });
+}
+
+/** The coach closes an experiment as kept or not kept, or reopens it. The coachee sees the same word on every screen. */
+export async function setExperimentStatus(db: Db, actor: Actor, coacheeId: string, commitmentId: string, status: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  if (!["open", "kept", "not_kept"].includes(status)) throw new Error("Choose open, kept or not kept");
+  await db.update(commitments).set({ status }).where(and(eq(commitments.id, commitmentId), eq(commitments.coacheeId, c.id)));
+  await audit(db, { actorId: actor.userId, action: "experiment.status_set", entity: "commitment", entityId: commitmentId, coacheeId: c.id, meta: { status } });
 }

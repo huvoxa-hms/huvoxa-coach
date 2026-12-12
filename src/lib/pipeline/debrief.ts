@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, desc } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { commitments, debriefs, deidRuns, goals, missedItems, questions, sessions, transcripts } from "@/lib/db/schema";
@@ -104,7 +104,7 @@ export async function runDebrief(
     const d = deidentify(v, entities);
     return finalise(d, entities, d.flags.map((_, i) => ({ flagIndex: i, action: "redact" as const }))) as string;
   };
-  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).limit(1);
+  const [goal] = await db.select().from(goals).where(and(eq(goals.coacheeId, s.coacheeId), eq(goals.status, "active"))).orderBy(desc(goals.createdAt)).limit(1);
   const qs = await db.select().from(questions).where(and(eq(questions.active, true), eq(questions.layer, s.currentLayer ?? "change")));
   const hidden = await hiddenIds(db, actor.userId);
   const [cch] = await db.select().from(coacheesTable).where(eq(coacheesTable.id, s.coacheeId)).limit(1);
