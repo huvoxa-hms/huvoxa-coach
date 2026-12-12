@@ -6,7 +6,7 @@ export type ScaleCard = { name: string; score: number; min: number; max: number;
 export type ToolView = { id: string; name: string; tint: string; rounds: number; latest: string; scales: ScaleCard[]; history: { cols: string[]; rows: { name: string; vals: (number | null)[] }[] } | null };
 
 const KIND: Record<string, { label: string; cls: string }> = { strength: { label: "Strength", cls: "ok" }, settled: { label: "Settled", cls: "ok" }, watch: { label: "Watch-out", cls: "warn" }, gap: { label: "Room to grow", cls: "warn" }, style: { label: "Style", cls: "" } };
-const BAND = { high: "High", mid: "Middle", low: "Low" } as const;
+const BAND = { high: "Stands out high", mid: "Middle", low: "Stands out low" } as const;
 
 /** One tab per assessment. Standouts first, each with what it measures and what it tends to look like at work. The middle is folded away. */
 export default function AssessmentTabs({ coacheeId, tools }: { coacheeId: string; tools: ToolView[] }) {
@@ -22,9 +22,9 @@ export default function AssessmentTabs({ coacheeId, tools }: { coacheeId: string
     const isOpen = open === s.name;
     return (
       <button type="button" className={`ax-card z-${s.zone}`} onClick={() => setOpen(isOpen ? null : s.name)} aria-expanded={isOpen}>
-        <div className="ax-top"><b>{s.name}</b><span className="ax-tags">{s.zone !== "mid" ? <span className={`pill ${k.cls}`}>{k.label}</span> : null}{s.change !== null && s.change !== 0 ? <span className={`pill ${s.change > 0 ? "ok" : "warn"}`}>{s.change > 0 ? "+" : ""}{s.change}</span> : null}</span></div>
+        <div className="ax-top"><b>{s.name}</b><span className="ax-tags">{s.zone !== "mid" ? <span className={`pill ${k.cls}`}>{s.kind === "style" ? BAND[s.zone] : k.label}</span> : null}{s.change !== null && s.change !== 0 ? <span className={`pill ${s.change > 0 ? "ok" : "warn"}`}>{s.change > 0 ? "+" : ""}{s.change}</span> : null}</span></div>
         <div className="ax-bar" aria-label={`${s.name}: ${s.score}`}><i style={{ width: `${pct}%` }} /><em style={{ insetInlineStart: `${pct}%` }}>{s.score}</em></div>
-        <div className="ax-scale"><span>Low</span><span>{BAND[s.zone]}</span><span>High</span></div>
+        <div className="ax-scale"><span>Low</span><span>Middle</span><span>High</span></div>
         {s.about ? <p className="ax-about">{s.about}</p> : null}
         {isOpen && s.reading ? <p className="ax-read"><b>At work, this tends to look like:</b> {s.reading}</p> : null}
         {s.reading ? <small className="ax-more">{isOpen ? "Show less" : "What does this mean at work?"}</small> : null}
