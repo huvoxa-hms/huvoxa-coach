@@ -1001,3 +1001,4 @@ body:has(.app) .side{-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-f
 .ax-bar em{position:absolute;top:-22px;transform:translateX(-50%);font:600 12px var(--f-body);font-style:normal}
 .ax-scale{display:flex;justify-content:space-between;font-size:10.5px;opacity:.65;text-transform:uppercase;letter-spacing:.05em}
 .ax-about{margin:0;font-size:13.5px;opacity:.9}.ax-read{margin:0;font-size:13.5px}.ax-more{opacity:.7;font-size:12px}
+.ce-lanes{grid-template-columns:repeat(2,minmax(0,1fr))}@media (max-width:760px){.ce-lanes{grid-template-columns:1fr}}
