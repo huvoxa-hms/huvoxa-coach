@@ -24,7 +24,14 @@ export async function loadWalkthrough(db: Db, actor: Actor, coacheeId: string) {
   const c = await requireOwnCoachee(db, actor, coacheeId);
   const rows = await db.select().from(assessmentResults).where(eq(assessmentResults.coacheeId, c.id)).orderBy(asc(assessmentResults.importedAt));
   const scores: ScoreSet = {};
-  for (const r of rows) scores[r.assessmentId] = { ...(scores[r.assessmentId] ?? {}), ...r.scores };
+  // Imported reports store scores by scale id ("excitable"); the walkthrough works in scale names ("Excitable"). Convert, keeping names as they are.
+  for (const r of rows) {
+    const plugin = getAssessment(r.assessmentId);
+    const byId = new Map((plugin?.scales ?? []).map((s) => [s.id, s.name]));
+    const named: Record<string, number> = {};
+    for (const [k, v] of Object.entries(r.scores as Record<string, number>)) named[byId.get(k) ?? k] = v;
+    scores[r.assessmentId] = { ...(scores[r.assessmentId] ?? {}), ...named };
+  }
   const qs = await db.select().from(questionnaireResponses).where(and(eq(questionnaireResponses.coacheeId, c.id), eq(questionnaireResponses.status, "completed"))).orderBy(desc(questionnaireResponses.completedAt));
   const needs = qs.find((q) => q.questionnaireId === "needs-analysis");
   const sc = (needs?.scores ?? {}) as { domains?: Gap[]; priorities?: string[] };
@@ -40,7 +47,8 @@ export async function saveDetailedScores(db: Db, actor: Actor, coacheeId: string
   if (!plugin) throw new Error("Unknown assessment");
   const rows = await db.select().from(ar).where(and(eq(ar.coacheeId, c.id), eq(ar.assessmentId, assessmentId))).orderBy(asc(ar.importedAt));
   const merged: Record<string, number> = {};
-  for (const r of rows) Object.assign(merged, r.scores);
+  const idName = new Map(plugin.scales.map((s) => [s.id, s.name]));
+  for (const r of rows) for (const [k, v] of Object.entries(r.scores as Record<string, number>)) merged[idName.get(k) ?? k] = v;
   const known = new Set(plugin.scales.map((s) => s.name));
   for (const [k, v] of Object.entries(entered)) if (known.has(k) && Number.isFinite(v)) merged[k] = v;
   const check = plugin.validate(merged);

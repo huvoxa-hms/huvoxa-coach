@@ -67,8 +67,8 @@ export function computeCoachMetrics(segs: Seg[]): CoachMetrics {
 export function describeMetrics(m: CoachMetrics): { label: string; value: string; note: string }[] {
   return [
     { label: "Coach talk share", value: `${m.coachTalkPct}%`, note: m.coachTalkPct > 40 ? "Above about 40%: check whether you left enough room for the coachee." : "Within a healthy range for coaching." },
-    { label: "Questions asked", value: String(m.questions), note: `${m.openQuestions} open, ${m.closedQuestions} closed, ${m.leadingQuestions} leading.` },
-    { label: "Open questions", value: `${m.openPct}%`, note: m.openPct < 60 ? "Try turning some closed questions into 'what' or 'how' questions." : "Good use of open questions." },
+    { label: "Questions asked", value: String(m.questions), note: `${m.openQuestions} open, ${m.closedQuestions} closed, ${m.leadingQuestions} leading.${m.openQuestions + m.closedQuestions + m.leadingQuestions < m.questions ? ` ${m.questions - (m.openQuestions + m.closedQuestions + m.leadingQuestions)} could not be classified.` : ""}` },
+    { label: "Open questions", value: `${m.openQuestions} of ${m.questions}${m.questions ? ` (${m.openPct}%)` : ""}`, note: m.questions < 8 ? "Only a few questions, so treat the percentage as a hint, not a score." : m.openPct < 60 ? "Try turning some closed questions into 'what' or 'how' questions." : "Good use of open questions." },
     { label: "Longest turn", value: `${m.longestCoachTurnWords} words`, note: m.longestCoachTurnWords > 120 ? "A long monologue. Was it needed?" : "Turns stayed short." },
     { label: "Stacked questions", value: String(m.stackedQuestions), note: m.stackedQuestions > 0 ? "Turns with several questions at once. One question, then silence, works better." : "None." },
   ];

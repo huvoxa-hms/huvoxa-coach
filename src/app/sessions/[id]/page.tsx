@@ -339,6 +339,17 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
         </div>
       ) : null}
       <div className="panel"><h2>Debrief</h2><p>{show(d.summary)}</p><p className="note" style={{ margin: 0 }}><Link href={`/supervision/extracts/${sessionId}`}>Share chosen moments with a supervisor</Link></p></div>
+      <div className="panel"><span className="eyebrow">Worth revisiting</span><h2>Moments from this session</h2>
+        <p className="note">Each one shows what was said, why it may matter and a question you could try. The quote is checked against the transcript. Treat the reading as a suggestion.</p>
+        {mo.length === 0 ? <p className="note">No moments stood out. See what went well below.</p> : mo.slice(0, 3).map((m, i) => (
+          <div key={i} className="moment"><div className="quote">{show(m.quote)}{!m.verified ? <span className="note"> (not found word for word in the transcript)</span> : null}</div>
+            <p><b>Why it may matter.</b> {show(m.why)}</p><p className="ask"><b>Try next time:</b> <i>{show(m.suggested_question)}</i></p></div>
+        ))}
+        {mo.length > 3 ? <details><summary className="note">{mo.length - 3} more</summary>{mo.slice(3).map((m, i) => <div key={i} className="moment"><div className="quote">{show(m.quote)}</div><p>{show(m.why)} Try: <i>{show(m.suggested_question)}</i></p></div>)}</details> : null}
+      </div>
+      <div className="panel"><h3>Coach feedback</h3><p className="note" style={{ margin: 0 }}>Went well</p><ul className="clean">{cf.went_well.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note" style={{ margin: "8px 0 0" }}>To improve</p><ul className="clean">{cf.improve.map((x, i) => <li key={i}>{show(x)}</li>)}</ul></div>
+      {bf.length > 0 ? <div className="panel"><h3>Boundary check</h3>{bf.map((x, i) => <div key={i} className="quote">{show(x.quote)}<br /><span className="note">{show(x.note)}</span><br /><b>{stepText[x.suggested_step ?? "contract"]}</b></div>)}<p className="note">The app flags, it does not diagnose.</p></div> : null}
+      <details className="ins-res"><summary><b>The detail</b><span className="note">Coverage, goal quality, your questioning</span></summary><div style={{ padding: 14 }}>
       <div className="grid">
         <div className="panel"><h3>Layer coverage</h3>{LAYERS.map((l) => (
           <div key={l} className="row" style={{ flexWrap: "nowrap", margin: "6px 0" }}><span style={{ width: 100 }}>{LAYER_LABEL[l]}</span><div className="bar" style={{ flex: 1 }}><i style={{ width: `${cov[l] ?? 0}%` }} /></div><span style={{ width: 40, textAlign: "right" }}>{cov[l] ?? 0}%</span></div>
@@ -351,15 +362,11 @@ async function DebriefPanel({ sessionId, coacheeId }: { sessionId: string; coach
           <p className="note" style={{ margin: "8px 0 0" }}>Judged from the transcript by meaning. A stage marked not covered may simply not have been needed in this session.</p>
         </div>
       ) : null}
-      <div className="panel"><h3>Missed opportunities</h3>{mo.length === 0 ? <p className="note">None found.</p> : mo.map((m, i) => (
-        <div key={i}><div className="quote">{show(m.quote)}{!m.verified ? <span className="note"> (not found word for word in the transcript)</span> : null}</div><p style={{ margin: "0 0 8px" }}>{show(m.why)} Try: <i>{show(m.suggested_question)}</i></p></div>
-      ))}</div>
       <div className="grid">
         <div className="panel"><h3>Goal quality</h3><ul className="clean">{Object.entries(gq).map(([k, v]) => <li key={k}><span className={`pill ${tone(v)}`}>{v}</span> {k.replace(/_/g, " ")}</li>)}</ul></div>
-        <div className="panel"><h3>Coach feedback</h3><p className="note" style={{ margin: 0 }}>Went well</p><ul className="clean">{cf.went_well.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note" style={{ margin: "8px 0 0" }}>To improve</p><ul className="clean">{cf.improve.map((x, i) => <li key={i}>{show(x)}</li>)}</ul></div>
       </div>
-      {bf.length > 0 ? <div className="panel"><h3>Boundary check</h3>{bf.map((x, i) => <div key={i} className="quote">{show(x.quote)}<br /><span className="note">{show(x.note)}</span><br /><b>{stepText[x.suggested_step ?? "contract"]}</b></div>)}<p className="note">The app flags, it does not diagnose.</p></div> : null}
       {(d.coachMetrics as CoachMetrics).questions !== undefined ? <div className="panel"><h3>Your questioning</h3><p className="note">Counted from the transcript, not estimated.</p><table className="t"><tbody>{metrics.map((m) => <tr key={m.label}><td>{m.label}</td><td><b>{m.value}</b></td><td className="note">{m.note}</td></tr>)}</tbody></table></div> : null}
+      </div></details>
       <FeedbackEditor sessionId={sessionId} />
       <TipsEditor sessionId={sessionId} coacheeId={coacheeId} />
       <div className="panel"><h3>Next session focus</h3><ul className="clean">{next.map((x, i) => <li key={i}>{show(x)}</li>)}</ul><p className="note">Anything missed carries into the next briefing automatically.</p></div>
