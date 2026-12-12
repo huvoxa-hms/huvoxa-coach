@@ -64,7 +64,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
 
       <NextBriefing db={db} coachId={actor.userId} />
       {await (async () => {
-        const mine = rows.filter((r) => r.status !== "example");
+        const real = rows.filter((r) => r.status !== "example");
+        const mine = real.length ? real : rows;
         if (!mine.length) return (
           <section className="panel"><span className="eyebrow">Start here</span><h2>Your first coachee in four steps</h2>
             <ol className="cp-steps" style={{ margin: "10px 0" }}><li className="now"><i /><span>1 · Add a coachee</span></li><li><i /><span>2 · Send a questionnaire</span></li><li><i /><span>3 · Prepare and run the session</span></li><li><i /><span>4 · Agree a goal and an experiment</span></li></ol>
