@@ -11,7 +11,7 @@ export default function ChangeAtWork({ token, rows, back, goal }: { token: strin
     <div className="panel cw" id="change">
       <span className="eyebrow">What is changing at work</span>
       <h2 style={{ margin: "2px 0 4px" }}>{goal ? "Is it working?" : "Record a change"}</h2>
-      <p className="note" style={{ margin: "0 0 10px" }}>{goal ? <>Your goal: <b>{goal}</b>. </> : null}Add what you see, in under a minute. Your coach sees it labelled as yours.</p>
+      <p className="note" style={{ margin: "0 0 10px" }}>{goal ? <>Your goal: <b>{goal.replace(/[.]+$/, "")}</b>. </> : null}Add what you see, in under a minute. Your coach sees it labelled as yours.</p>
       <div className="cw-pend">{Object.entries(K).map(([k, l]) => <span key={k} className={have.has(k) ? "ok" : ""}>{have.has(k) ? "✓" : "○"} {l}{have.has(k) ? "" : ": pending"}</span>)}</div>
       {rows.length ? <ul className="clean cw-list">{rows.slice(0, 4).map((r) => <li key={r.id}><span className={`pill ${R[r.result]?.c ?? ""}`}>{R[r.result]?.l ?? r.result}</span> <b>{K[r.kind] ?? r.kind}</b> <small>{r.at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</small><br />{r.note}</li>)}</ul> : null}
       <details className="ins-add"><summary><span className="btn">+ Add what I noticed</span></summary>
