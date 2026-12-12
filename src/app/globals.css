@@ -905,11 +905,11 @@ body:has(main.ca), :root[data-theme="light"] body:has(main.ca) { background: lin
 .sub-t{flex:none;display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:999px;font-size:14px;font-weight:600;text-decoration:none;color:inherit;background:rgba(255,255,255,.06);border:1px solid var(--glass-edge)}
 .sub-t i{font-style:normal;opacity:.8}.sub-t em{font-style:normal;font-size:11px;background:var(--soft);color:var(--accent);padding:1px 7px;border-radius:99px}
 .sub-t.on{background:var(--accent);color:#fff;border-color:transparent}.sub-t.on em{background:rgba(255,255,255,.25);color:#fff}
-.ins-res{border:1px solid var(--glass-edge);border-radius:16px;margin:10px 0;background:rgba(255,255,255,.04);overflow:hidden}
+.ins-res{border:1px solid var(--glass-edge);border-radius:16px;margin:10px 0;background:var(--glass-strong);overflow:hidden}
 .ins-res>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:13px 16px}
 .ins-res>summary::-webkit-details-marker{display:none}.ins-res>summary::after{content:"›";opacity:.6;transform:rotate(90deg);margin-inline-start:6px}
 .ins-res[open]>summary::after{transform:rotate(-90deg)}
-.ins-res>.card{margin:0 !important;border:0;border-top:1px solid var(--glass-edge);border-radius:0;background:transparent}
+.ins-res>.card{margin:0 !important;border:0;border-top:1px solid var(--glass-edge);border-radius:0;background:none}
 .ins-empty{text-align:center;padding:28px 20px}.ins-empty .row{justify-content:center}
 .pg-actions{display:flex;gap:8px;justify-content:flex-end;margin-bottom:10px}
 .pg-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 14px}
@@ -938,3 +938,17 @@ body:has(.app) { background: linear-gradient(rgba(6,9,19,.80), rgba(6,9,19,.72))
 .ca-week{margin:0 0 16px;display:grid;gap:10px}
 .ca-week-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .ca-wk{border-radius:16px;padding:14px;background:var(--soft);display:grid;gap:6px;align-content:start}.ca-wk p{margin:0;font-size:14.5px}
+
+/* ---- readable surfaces: on the photo background every card, chart and calendar cell is (almost) solid ---- */
+body:has(.app){--glass:rgba(15,22,40,.94);--glass-strong:rgba(20,29,50,.97);--card-a:rgba(26,36,60,.97);--card-b:rgba(19,27,47,.97);--side-bg:rgba(8,12,24,.92)}
+:root[data-theme="light"] body:has(.app){--glass:rgba(255,255,255,.95);--glass-strong:rgba(255,255,255,.98);--card-a:rgba(255,255,255,.98);--card-b:rgba(250,252,252,.96);--side-bg:rgba(255,255,255,.93)}
+body:has(.app) .cal-cell,body:has(.app) .cal-row,body:has(.app) .nb-list p,body:has(.app) .sub-t{background:var(--glass-strong)}
+body:has(.app) .cal-cell.off{background:transparent}
+body:has(.app) .sub-t.on{background:var(--accent)}
+body:has(.app) .nb-c,body:has(.app) .ca-wk{background:var(--soft)}
+body:has(.app) .panel,body:has(.app) .card{backdrop-filter:none}
+:root[data-theme="light"] body:has(.app){background:linear-gradient(rgba(255,255,255,.5),rgba(255,255,255,.4)),url(/brand/login-bg.webp) right bottom / cover no-repeat fixed}
+.ins-add{margin:0 0 14px}.ins-add>summary{list-style:none;cursor:pointer;display:inline-block}.ins-add>summary::-webkit-details-marker{display:none}
+.ins-add[open]>summary .btn{opacity:.7}.ins-add .agrid{margin-top:10px}
+.say{border-radius:14px;padding:12px 14px;margin:10px 0;background:var(--soft);display:grid;gap:3px}
+.say>span{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.7}.say p{margin:0}.say .ask{font-style:italic;opacity:.9}

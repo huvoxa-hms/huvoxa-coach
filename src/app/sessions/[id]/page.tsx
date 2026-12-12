@@ -98,8 +98,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {brief ? <BriefingPanel sessionId={id} brief={brief} notes={b?.coachNotes ?? ""} locked={!["planned", "briefed"].includes(s.status)} /> : null}
 
       {s.status === "planned" ? (
-        <div className="panel"><h2>Briefing</h2><p className="lead">Builds the briefing from your last debrief, the goal, commitments and assessment scores.</p>
-          <form action={buildBriefingAction.bind(null, id)}><button className="btn">Build briefing</button></form></div>
+        <div className="panel"><span className="eyebrow">Step 1 · Prepare</span><h2>Get ready for this session</h2><p className="lead">One button builds a one-minute prep page from the goal, the last session and what your coachee has done since.</p>
+          <form action={buildBriefingAction.bind(null, id)}><button className="btn">Prepare me</button></form></div>
       ) : null}
 
       {s.status === "briefed" || (s.status === "planned" && pair) ? (
@@ -138,23 +138,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string; brief: Briefing; notes: string; locked: boolean }) {
   return (
     <div className="panel">
-      <h2>Briefing</h2>
-      <p className="lead">Current layer: <b>{LAYER_LABEL[brief.currentLayer]}</b>. {brief.layerReason}.</p>
-      {!locked ? (
-        <form action={setLayerAction.bind(null, sessionId)} className="row" style={{ marginBottom: 12 }}>
-          <label htmlFor="layer" className="note">Change layer</label>
-          <select id="layer" name="layer" defaultValue={brief.currentLayer} style={{ width: 180 }}>{LAYERS.map((l) => <option key={l} value={l}>{LAYER_LABEL[l]}</option>)}</select>
-          <button className="btn ghost">Set</button>
-        </form>
-      ) : null}
+      <span className="eyebrow">Step 1 · Prepare (about one minute)</span>
+      <h2>Before you start</h2>
+      <p className="lead">Read the four cards, pick one question, then go to the next step. Everything here comes from the last session and what the coachee has done since.</p>
       <div className="grid">
         <div className="card"><h3>Goal</h3>{brief.goal ? <><p style={{ margin: "4px 0" }}>{brief.goal.text}</p><p className="note" style={{ margin: 0 }}>Behaviour: {brief.goal.behaviour ?? "not set"}<br />Perception: {brief.goal.perception ?? "not set"}<br />Impact: {brief.goal.impact ?? "not set"}</p></> : <p className="note">No goal set yet.</p>}</div>
-        <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
         <div className="card"><h3>Commitments</h3>{brief.commitments.length ? <ul className="clean">{brief.commitments.map((m, i) => <li key={i}>If {m.trigger}, {m.action} <span className="pill">{m.status}</span>{m.reported ? <span className="pill ok"> they say: {m.reported === "not_yet" ? "not yet" : m.reported}</span> : null}</li>)}</ul> : <p className="note">None yet.</p>}</div>
-        <div className="card"><h3>Assessment highlights</h3>{brief.assessmentHighlights.length ? <ul className="clean">{brief.assessmentHighlights.map((h, i) => <li key={i}>{h.scaleName} {h.score} <span className="note">({h.assessment})</span></li>)}</ul> : <p className="note">No assessment imported.</p>}</div>
+        <div className="card"><h3>Carried over from last time</h3>{brief.carriedOver.length ? <ul className="clean">{brief.carriedOver.map((m) => <li key={m.id}>{m.text}</li>)}</ul> : <p className="note">Nothing carried over.</p>}</div>
+        <div className="card"><h3>Pick one question</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>
       </div>
-      <div className="card" style={{ marginTop: 12 }}><h3>Questions not to miss</h3><ul className="clean">{brief.keyQuestions.map((q) => <li key={q.id}>{q.text} <span className="note">({q.checkpoint})</span></li>)}</ul></div>
-      {brief.modelLens ? (
+      <details className="ins-res" style={{ marginTop: 12 }}><summary><b>More to draw on</b><span className="note">Results, model prompts, journey stage</span></summary>
+        <div style={{ padding: 14 }}>
+          <p className="note">Where this coachee is in the coaching: <b>{LAYER_LABEL[brief.currentLayer]}</b>. {brief.layerReason}.</p>
+          {!locked ? (
+            <form action={setLayerAction.bind(null, sessionId)} className="row" style={{ marginBottom: 12 }}>
+              <label htmlFor="layer" className="note">Change stage</label>
+              <select id="layer" name="layer" defaultValue={brief.currentLayer} style={{ width: 180 }}>{LAYERS.map((l) => <option key={l} value={l}>{LAYER_LABEL[l]}</option>)}</select>
+              <button className="btn ghost">Set</button>
+            </form>
+          ) : null}
+          <div className="card"><h3>Assessment highlights</h3>{brief.assessmentHighlights.length ? <ul className="clean">{brief.assessmentHighlights.map((h, i) => <li key={i}>{h.scaleName} {h.score} <span className="note">({h.assessment})</span></li>)}</ul> : <p className="note">No assessment imported.</p>}</div>
+          {brief.modelLens ? (
         <div className="card" style={{ marginTop: 12 }}>
           <h3>{brief.modelLens.model} lens</h3>
           {brief.modelLens.stages.length === 0 ? <p className="note">{brief.modelLens.model} has no stage for this layer. Use the questions above.</p> : brief.modelLens.stages.map((st) => (
@@ -162,6 +166,8 @@ function BriefingPanel({ sessionId, brief, notes, locked }: { sessionId: string;
           ))}
         </div>
       ) : null}
+        </div>
+      </details>
       {brief.boundaryReminder ? <div className="alert" style={{ marginTop: 12 }}><b>Boundary reminder.</b> {brief.boundaryReminder}</div> : null}
       {!locked ? (
         <form action={saveNotesAction.bind(null, sessionId)} style={{ marginTop: 12 }}>

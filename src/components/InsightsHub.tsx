@@ -15,7 +15,7 @@ const fmt = (d: Date) => d.toLocaleDateString("en-GB", { day: "numeric", month: 
  * One place for everything that tells you about a coachee: questionnaires, assessment reports, 360s.
  * Pick a tool, see what you will get, then act. Every tool can be used again and again; results sit below by round.
  */
-export default function InsightsHub({ coacheeId, plugins, results, open, extraCustom, view, slot }: { view: "q" | "a" | "f"; slot?: React.ReactNode; coacheeId: string; plugins: Map<string, AssessmentPlugin>; results: Row[]; open: { id: string; questionnaireId: string }[]; extraCustom: AssessmentPlugin[] }) {
+export default function InsightsHub({ coacheeId, plugins, results, open, extraCustom, view, slot, hasResults }: { hasResults: boolean; view: "q" | "a" | "f"; slot?: React.ReactNode; coacheeId: string; plugins: Map<string, AssessmentPlugin>; results: Row[]; open: { id: string; questionnaireId: string }[]; extraCustom: AssessmentPlugin[] }) {
   const groups: [string, string, typeof CATALOGUE][] = [
     ["Questionnaires", "Your coachee answers these in their own app. Quick, and the best place to start.", CATALOGUE.filter((c) => c.kind === "questionnaire")],
     ["Assessments", "Done outside the app. You add the report and the results appear here as charts.", CATALOGUE.filter((c) => c.kind === "assessment")],
@@ -25,12 +25,9 @@ export default function InsightsHub({ coacheeId, plugins, results, open, extraCu
   const shown = groups.filter(([title]) => title === want);
   return (
     <>
-      {slot}
-      {view === "a" ? <ResultsByTool results={results} plugins={plugins} /> : null}
-      {open.length && view === "q" ? <div className="panel"><h3>Waiting for your coachee</h3><ul className="clean">{open.map((o) => <li key={o.id}>{getQuestionnaire(o.questionnaireId)?.name} <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "2px 10px" }}>Cancel</button></form></li>)}</ul></div> : null}
       {shown.map(([title, lead, items]) => (
-        <section key={title}>
-          <h2 style={{ marginTop: 22 }}>{view === "q" ? "Send a questionnaire" : view === "a" ? "Add an assessment report" : "Start a 360"}</h2><p className="note">{lead}</p>
+        <details key={title} className="ins-add" open={!hasResults}>
+          <summary><span className="btn">+ {view === "q" ? "Send a questionnaire" : view === "a" ? "Add an assessment report" : "Start a 360"}</span></summary><p className="note">{lead}</p>
           <div className="agrid">
             {items.map((it) => {
               const p = plugins.get(it.id);
@@ -50,8 +47,11 @@ export default function InsightsHub({ coacheeId, plugins, results, open, extraCu
               </AssessmentCard>
             )) : null}
           </div>
-        </section>
+        </details>
       ))}
+      {slot}
+      {view === "a" ? <ResultsByTool results={results} plugins={plugins} /> : null}
+      {open.length && view === "q" ? <div className="panel"><h3>Waiting for your coachee</h3><ul className="clean">{open.map((o) => <li key={o.id}>{getQuestionnaire(o.questionnaireId)?.name} <form action={cancelQuestionnaireAction.bind(null, coacheeId, o.id)} style={{ display: "inline" }}><button className="btn ghost" style={{ padding: "2px 10px" }}>Cancel</button></form></li>)}</ul></div> : null}
     </>
   );
 }

@@ -22,8 +22,8 @@ export default function ResultsSummary({ coacheeId, scores, gaps, plans }: { coa
   return (
     <div className="panel rs">
       <div className="rs-head">
-        <div><h2>Results at a glance</h2><p className="note">{have.length ? `${have.length} assessment${have.length > 1 ? "s" : ""}: ${have.map((x) => catalogueItem(x.id)!.name).join(", ")}` : "No assessment results yet. Import them below, or open the walkthrough and enter scores."}</p></div>
-        <div className="rs-btns"><Link className="btn" href={`/coachees/${coacheeId}/walkthrough`}>Open the walkthrough</Link><Link className="btn ghost" href={`/coachees/${coacheeId}/walkthrough?present=1`}>Present to coachee</Link></div>
+        <div><h2>This coachee&apos;s results at a glance</h2><p className="note">{have.length ? `${have.length} assessment${have.length > 1 ? "s" : ""}: ${have.map((x) => catalogueItem(x.id)!.name).join(", ")}` : "No assessment results yet. Import them below, or open the walkthrough and enter scores."}</p></div>
+        <div className="rs-btns"><Link className="btn" href={`/coachees/${coacheeId}/walkthrough`}>Walk through the results</Link><Link className="btn ghost" href={`/coachees/${coacheeId}/walkthrough?present=1`}>Show full screen to coachee</Link></div>
       </div>
       {have.length ? (
         <>

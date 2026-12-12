@@ -23,9 +23,9 @@ export default async function Page() {
   ];
   return (
     <Shell name={name}>
-      <div className="sub-nav" role="tablist" aria-label="Assessments"><Link href="/assessments" className="sub-t on">Assessments</Link><Link href="/assessments/template" className="sub-t">Report templates</Link></div>
-      <div className="pagehead"><span className="eyebrow">Understand</span><h1>Assessments</h1>
-        <p className="lead">{CATALOGUE.length} tools in one list. Open any card to see what it measures and an <b>example of the result you will get</b>. To use one, open a coachee and go to their Insights tab. Any tool can be used again and again, for example before and after coaching.</p></div>
+      <div className="sub-nav" role="tablist" aria-label="Assessments"><Link href="/assessments" className="sub-t on">Library</Link><Link href="/assessments/template" className="sub-t">Report templates</Link></div>
+      <div className="pagehead"><span className="eyebrow">Understand</span><h1>Assessment library</h1>
+        <p className="lead">A catalogue to browse: what each tool measures and an example of what the result looks like. <b>Nothing here belongs to a coachee.</b> To use a tool, open a coachee and go to Insights. Their results live there.</p></div>
       {groups.map(([title, lead, items]) => (
         <section key={title}><h2>{title}</h2><p className="note">{lead}</p>
           <div className="agrid">{items.map((it) => <AssessmentCard key={it.id} item={it}><Link className="btn ghost" href="/coachees">Use with a coachee</Link></AssessmentCard>)}</div></section>

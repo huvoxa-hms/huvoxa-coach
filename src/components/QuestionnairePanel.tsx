@@ -14,6 +14,14 @@ function Result({ r, all, coacheeId }: { r: CompletedResponse; all: CompletedRes
   return (
     <div className="card" style={{ marginBottom: 14 }}>
       <div className="row" style={{ justifyContent: "space-between" }}><strong>{def.name}</strong><span className="note">Completed {fmt(r.completedAt)}</span></div>
+      {(() => {
+        // "In plain words": the finding and a question to open with, so a graph never has to speak for itself.
+        let line = "", ask = "";
+        if (def.kind === "wheel" && s.areas?.length) { const lo = [...s.areas].sort((a, b) => a.satisfaction - b.satisfaction)[0]!; const hi = [...s.areas].sort((a, b) => b.satisfaction - a.satisfaction)[0]!; line = `Happiest with ${hi.name} (${hi.satisfaction}/10). Least happy with ${lo.name} (${lo.satisfaction}/10).`; ask = `What would one point higher look like in ${lo.name}?`; }
+        else if (def.kind === "needs" && s.domains?.length) { const d = s.domains.find((x) => x.id === (s.priorities ?? [])[0]); if (d) { line = `The biggest gap is ${d.name}: it matters ${d.importance}/10 and feels ${d.satisfaction}/10 today.`; ask = d.starter ?? `What would change in ${d.name} if it were a 10?`; } else line = "No area shows a real gap."; }
+        else if (s.scales?.length) { const sorted = [...s.scales].sort((a, b) => b.score - a.score); const hi = sorted[0]!, lo = sorted[sorted.length - 1]!; line = `Strongest: ${hi.name} (${Math.round(hi.score)}). Lowest: ${lo.name} (${Math.round(lo.score)}).`; ask = lo.starter ?? hi.starter ?? ""; }
+        return line ? <div className="say"><span>In plain words</span><p>{line}</p>{ask ? <p className="ask">Open with: &ldquo;{ask}&rdquo;</p> : null}</div> : null;
+      })()}
       {def.kind === "wheel" && s.areas ? (
         <div className="grid" style={{ marginTop: 10 }}>
           <Radar points={s.areas.map((a) => ({ label: a.name, a: a.satisfaction }))} aName="Satisfaction" />

@@ -213,8 +213,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
           ) : goal ? (
             <div className="panel">
-              <span className="eyebrow">Your plan</span>
+              <span className="eyebrow">The goal · what this coaching is for</span>
               <h2>{goal.text}</h2>
+              <p className="note" style={{ margin: "0 0 10px" }}>This is {c.label}&apos;s goal, in one sentence. Below is how you will both know it is working: what you would see, what others would say, and the business impact. {c.label} sees this in their own app.</p>
               <div className="pl-grid">
                 <div className="pl-t see"><i>◉</i><span className="eyebrow">You would see</span>{goal.evidenceBehaviour || "–"}</div>
                 <div className="pl-t say"><i>❝</i><span className="eyebrow">Others would say</span>{goal.evidencePerception || "–"}</div>
@@ -324,7 +325,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ) : null}
             </>
           ) : (
-            <InsightsHub view={view as "q" | "a" | "f"} coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} slot={view === "q" ? <QuestionnairePanel coacheeId={id} data={qdata} /> : null} />
+            <InsightsHub hasResults={view === "q" ? nQ > 0 : view === "a" ? nA > 0 : false} view={view as "q" | "a" | "f"} coacheeId={id} plugins={resolved} results={results} open={qdata.open} extraCustom={customOnes} slot={view === "q" ? <QuestionnairePanel coacheeId={id} data={qdata} /> : null} />
           )}
         </>
         ); })() : null}
