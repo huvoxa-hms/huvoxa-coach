@@ -46,7 +46,7 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
     const base = { coacheeId: c.id, label: c.label };
     const href = `/coachees/${c.id}`;
     const mySessions = ss.filter((s) => s.coacheeId === c.id);
-    const done = mySessions.filter((s) => s.status !== "planned");
+    const done = mySessions.filter((s) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(s.status));
     const lastDone = done[0]?.createdAt;
     const goal = gs.find((g) => g.coacheeId === c.id);
     const ratings = rs.filter((r) => r.coacheeId === c.id);

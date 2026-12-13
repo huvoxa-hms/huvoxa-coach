@@ -48,13 +48,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             const steps = [
               { k: "Goal", done: !!goal },
               { k: "Understand", done: ar.some((x) => x.c === c.id) || qr.some((x) => x.c === c.id) },
-              { k: "Coach", done: mine.some((x) => x.status !== "planned") },
+              { k: "Coach", done: mine.some((x) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(x.status)) },
               { k: "Experiment", done: cm.some((x) => x.c === c.id) },
               { k: "Track", done: false },
             ];
             const now = steps.findIndex((x) => !x.done);
             const upcoming = mine.filter((x) => x.scheduledAt && x.scheduledAt.getTime() > Date.now() && x.status === "planned").sort((p, q) => p.scheduledAt!.getTime() - q.scheduledAt!.getTime())[0];
-            const held = mine.filter((x) => x.status !== "planned").length;
+            const held = mine.filter((x) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(x.status)).length;
             return (
               <div key={c.id} className="cl-wrap">
               <Link href={`/coachees/${c.id}`} className={`cl-card${flags ? " flag" : ""}`}>

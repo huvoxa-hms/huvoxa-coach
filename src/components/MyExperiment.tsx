@@ -35,7 +35,7 @@ export default function MyExperiment({ token, base, exp, canPractise, compact, m
   if (exp.status !== "open") return <div className="mx"><p className="mx-t">If {exp.trigger}, I will {exp.action}.</p><span className={`pill ${st.tone}`}>{st.label}</span></div>;
   const recent = exp.lastCheckinAt && Date.now() - exp.lastCheckinAt.getTime() < 6 * DAY;
   const stage = !exp.lastCheckin ? (canPractise ? "rehearse" : "log") : recent ? "review" : "log";
-  const primary = stage === "review" ? { l: "Review with my coach", href: `${base}?tab=notes#notes` } : null;
+  const primary = stage === "review";
   const steps = [["Rehearse", stage === "rehearse"], ["Log what happened", stage === "log"], ["Review with my coach", stage === "review"]] as const;
   return (
     <div className="mx">
@@ -43,7 +43,16 @@ export default function MyExperiment({ token, base, exp, canPractise, compact, m
       {exp.fallback && !compact ? <p className="note" style={{ margin: "0 0 8px" }}>If that is hard: {exp.fallback}.</p> : null}
       <div className="mx-steps" aria-label="Where this experiment is">{steps.map(([l, on]) => <span key={l} className={on ? "on" : ""}>{l}</span>)}</div>
       {exp.lastCheckin ? <p className="note" style={{ margin: "6px 0" }}>Last check-in: {LAST[exp.lastCheckin] ?? exp.lastCheckin}{exp.lastCheckinAt ? `, ${exp.lastCheckinAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</p> : null}
-      {primary ? <div className="row"><Link className="btn" href={primary.href}>{primary.l}</Link></div> : null}
+      {primary ? (
+        <details className="ins-add mx-log" open><summary><span className="btn">Review with my coach</span></summary>
+          <div className="mx-see">
+            <b>What your coach sees</b>
+            <p className="note" style={{ margin: "4px 0" }}>Your last check-in: {LAST[exp.lastCheckin ?? ""] ?? "none yet"}{exp.lastCheckinAt ? `, ${exp.lastCheckinAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}, with what you wrote and who made the decision.</p>
+            <p className="note" style={{ margin: "4px 0" }}>Your private notebook stays private. Nothing in it reaches your coach unless you send it.</p>
+            <div className="row"><Link className="btn ghost" href={`${base}?tab=messages`}>Message my coach about it</Link></div>
+          </div>
+        </details>
+      ) : null}
       {canPractise ? <form action={startStandingAction.bind(null, token, `experiment:${exp.id}`)} className="row"><button className={stage === "rehearse" ? "btn" : "btn ghost"}>Rehearse this with Sam</button></form> : null}
       <details className="ins-add mx-log" open={stage === "log"}><summary><span className={primary ? "btn ghost" : "btn"}>Log what happened</span></summary><LogForm token={token} exp={exp} measureLabel={measureLabel} /></details>
     </div>

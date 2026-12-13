@@ -14,7 +14,7 @@ export type Review = {
 /** Everything the review needs, read from what is already recorded. Nothing here is generated. */
 export async function buildReview(db: Db, coacheeId: string): Promise<Review> {
   const sess = await db.select().from(sessions).where(eq(sessions.coacheeId, coacheeId));
-  const done = sess.filter((s) => ["analysed", "closed", "notes_only"].includes(s.status)).length;
+  const done = sess.filter((s) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(s.status)).length;
   const cm = await db.select().from(commitments).where(eq(commitments.coacheeId, coacheeId));
   const ck = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, coacheeId));
   const missed = await db.select().from(missedItems).where(and(eq(missedItems.coacheeId, coacheeId), isNull(missedItems.resolvedInSessionId)));

@@ -146,7 +146,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="panel ca-week">
           <span className="eyebrow">This week</span>
           <div className="ca-week-g">
-            <div className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>Your experiment</b>
+            <div id="experiment" className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>Your experiment</b>
               {exp ? <MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} measureLabel={h.goal?.measureLabel} /> : <p className="note">Your coach will agree an experiment with you next session.</p>}
             </div>
             <div className="ca-wk"><b>Reflect privately</b><p>A note to yourself. Private unless you choose to send it.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Open my notebook</Link></div></div>
@@ -219,17 +219,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {pendingQs.map((q) => { const d = getQuestionnaire(q.questionnaireId); return d ? <p key={q.id} style={{ margin: "6px 0" }}><Link className="btn" href={`/me/${token}/q/${q.id}`}>{d.name}</Link> <span className="note">about {d.minutes} min</span></p> : null; })}
         </div>
       ) : null}
-      {h.nudges.length ? (
+      {h.nudges.some((n) => n.kind !== "checkin") ? (
         <div className="panel"><h2>Since your last session</h2>
-          {h.nudges.map((n) => (
+          {h.nudges.filter((n) => n.kind !== "checkin").map((n) => (
             <div key={n.id} className="card" style={{ marginBottom: 8 }}>
               <p style={{ margin: "0 0 8px" }}>{n.text}</p>
               {n.kind === "checkin" && n.commitmentId ? (
-                <div className="row">
-                  <form action={checkInAction.bind(null, token, n.commitmentId, "tried")}><button className="btn">I tried it</button></form>
-                  <form action={checkInAction.bind(null, token, n.commitmentId, "hard")}><button className="btn ghost">It was hard</button></form>
-                  <form action={checkInAction.bind(null, token, n.commitmentId, "not_yet")}><button className="btn ghost">Not yet</button></form>
-                </div>
+                <a className="btn" href="#experiment">Log what happened</a>
               ) : <a className="note" href={n.kind === "topic" ? `${base}?tab=practice#next` : `${base}?tab=notes#notes`}>{n.kind === "topic" ? "Add a topic" : "Write a note"}</a>}
             </div>
           ))}

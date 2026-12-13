@@ -71,6 +71,17 @@ export async function recentCheckinNotes(db: Db, cipher: Cipher, actor: Actor, c
   return rows.map((r) => ({ outcome: r.outcome, at: r.createdAt, happened: dec(r.happenedEnc), hard: dec(r.hardEnc) })).filter((r) => r.happened || r.hard);
 }
 
+/** Live view of every experiment with its latest check-in and the earlier ones, so the brief never contradicts the newest account. */
+export async function liveCommitments(db: Db, actor: Actor, coacheeId: string) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  const cm = await db.select().from(commitments).where(eq(commitments.coacheeId, c.id)).orderBy(desc(commitments.createdAt));
+  const ck = await db.select().from(experimentCheckins).where(eq(experimentCheckins.coacheeId, c.id)).orderBy(desc(experimentCheckins.createdAt));
+  return cm.map((m) => {
+    const mine = ck.filter((k) => k.commitmentId === m.id);
+    return { id: m.id, trigger: m.trigger, action: m.action, status: m.status, latest: mine[0] ? { outcome: mine[0].outcome, at: mine[0].createdAt, decidedBy: mine[0].decidedBy } : null, earlier: mine.slice(1, 3).map((k) => ({ outcome: k.outcome, at: k.createdAt })) };
+  });
+}
+
 /** The coach agrees an experiment outside a session (for example by message or in a call that was not recorded). */
 export async function addExperiment(db: Db, actor: Actor, coacheeId: string, input: { trigger: string; action: string; fallback?: string }) {
   const c = await requireOwnCoachee(db, actor, coacheeId);

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, asc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNull } from "drizzle-orm";
 import Avatar from "@/components/Avatar";
 import { photoOf } from "@/lib/photo/service";
 import { getCipher } from "@/lib/security/crypto";
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const rows = await db.select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt)));
   const label = new Map(rows.map((r) => [r.id, r.label]));
   const sig = await signalsForCoach(db, actor.userId);
-  const upcoming = (await db.select().from(sessions).where(and(eq(sessions.coachId, actor.userId), eq(sessions.status, "planned"), gte(sessions.scheduledAt, new Date()))).orderBy(asc(sessions.scheduledAt)).limit(5));
+  const upcoming = (await db.select().from(sessions).where(and(eq(sessions.coachId, actor.userId), inArray(sessions.status, ["planned", "briefed"]), gte(sessions.scheduledAt, new Date()))).orderBy(asc(sessions.scheduledAt)).limit(5));
   const ai = await db.select().from(coachInsights).where(and(eq(coachInsights.coachId, actor.userId), isNull(coachInsights.dismissedAt)));
   const suggested = await db.select({ id: resourceAudience.id }).from(resourceAudience).innerJoin(resources, eq(resources.id, resourceAudience.resourceId)).where(and(eq(resources.coachId, actor.userId), eq(resourceAudience.state, "suggested")));
   const fb = await feedbackForCoach(db, getCipher(), actor.userId).catch(() => null);
@@ -78,7 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <section className="panel"><h2>What to do next</h2><p className="note">One step per coachee. Press the button and you land on exactly the right screen.</p>
             <div className="cp-list">{mine.map((r) => { const nx = nextStep(st.get(r.id)!); return (
               <div key={r.id} className="cp-row"><div className="cp-who"><b>{r.label}</b><small>{nx.title}. {nx.why}</small></div>
-                <Link className="btn" href={`/coachees/${r.id}?tab=${nx.tab}${nx.view ? `&v=${nx.view}` : ""}`}>{nx.label}</Link></div>); })}</div>
+                <Link className="btn" href={nx.href ?? `/coachees/${r.id}?tab=${nx.tab}${nx.view ? `&v=${nx.view}` : ""}`}>{nx.label}</Link></div>); })}</div>
           </section>
         );
       })()}

@@ -6,7 +6,7 @@ export default function CoachPath({ coacheeId, name, state }: { coacheeId: strin
   const steps = pathSteps(state);
   const nx = nextStep(state);
   const doneN = steps.filter((s) => s.done).length;
-  const href = `/coachees/${coacheeId}?tab=${nx.tab}${nx.view ? `&v=${nx.view}` : ""}`;
+  const href = nx.href ?? `/coachees/${coacheeId}?tab=${nx.tab}${nx.view ? `&v=${nx.view}` : ""}`;
   return (
     <section className="cp panel">
       <div className="cp-head"><span className="eyebrow">Your coaching path with {name}</span><span className="note">{doneN} of {steps.length} done</span></div>

@@ -35,8 +35,16 @@ export async function coachSignals(db: Db, cipher: Cipher, coachId: string, coac
   const recurring: Recurring[] = [];
 
   // 1. What the coachee said was hard, in their own words.
-  const hardNote = cks.find((k) => k.hardEnc);
-  if (hardNote) asks.push({ key: `chk-hard:${hardNote.id}`, text: `Last time you said: “${clip(dec(hardNote.hardEnc))}”. What would make that easier?`, source: `Check-in, ${d(hardNote.createdAt)}` });
+  // Built on the newest check-in only, so an old difficulty never outranks what they reported last.
+  const latest = cks[0];
+  if (latest) {
+    const when = `Check-in, ${d(latest.createdAt)}`;
+    if (latest.hardEnc) asks.push({ key: `chk-hard:${latest.id}`, text: `Last time you said: “${clip(dec(latest.hardEnc))}”. What would make that easier?`, source: when });
+    else if (latest.outcome === "not_yet") asks.push({ key: `chk-not:${latest.id}`, text: "You have not tried it yet. What got in the way this week?", source: when });
+    else if (latest.decidedBy === "them") asks.push({ key: `chk-dec:${latest.id}`, text: "What helped you leave the decision with the team this time?", source: when });
+    else if (latest.decidedBy === "me") asks.push({ key: `chk-dec:${latest.id}`, text: "You made the decision yourself this time. What pulled you in?", source: when });
+    else asks.push({ key: `chk-ok:${latest.id}`, text: "What did you notice when you tried it?", source: when });
+  }
   // 2. A mixed or worse result they or you recorded.
   const shaky = ev.find((e) => e.result === "mixed" || e.result === "worse");
   if (shaky) asks.push({ key: `ev:${shaky.id}`, text: `${shaky.result === "mixed" ? "A mixed result" : "A step back"} was recorded: “${clip(dec(shaky.noteEnc))}”. What is behind it?`, source: `${shaky.source || "Progress"}, ${d(shaky.observedOn)}` });

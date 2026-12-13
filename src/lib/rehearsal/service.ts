@@ -370,8 +370,8 @@ export async function createStandingPractice(db: Db, token: string, scenarioId: 
   if (scenarioId.startsWith("experiment:")) {
     const [cm] = await db.select().from(commitments).where(and(eq(commitments.id, scenarioId.slice(11)), eq(commitments.coacheeId, o.coachee.id))).limit(1);
     if (!cm) throw new Error("Experiment not found");
-    sc = { id: scenarioId, personaName: "Alex", mood: "neutral", voice: "marin",
-      scenario: `Rehearse the person's agreed experiment: "If ${cm.trigger}, I will ${cm.action}." You play the other person involved, as that person would realistically react. Start by setting the scene in one sentence, then let them try it.${cm.fallback ? ` If they struggle, the agreed fallback is: ${cm.fallback}.` : ""}` };
+    sc = { id: scenarioId, personaName: "Sam", mood: "neutral", voice: "marin",
+      scenario: `Your agreed experiment: "If ${cm.trigger}, I will ${cm.action}." Sam plays the other person involved and reacts as that person realistically would. Sam sets the scene in one sentence, then you try it.${cm.fallback ? ` If it gets hard, your agreed fallback is: ${cm.fallback}.` : ""}` };
   } else sc = scenarioId === OPEN_SCENARIO_ID
     ? { id: OPEN_SCENARIO_ID, personaName: OPEN_PERSONA, scenario: OPEN_SCENARIO_TEXT, mood: "neutral", voice: "marin" }
     : st.scenarios.find((x) => x.id === scenarioId);

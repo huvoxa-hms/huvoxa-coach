@@ -262,6 +262,7 @@ export default function ReportStory({ assessments, coachee, startPresent = false
 
   const impactStrip = story ? (
     <div className="rx-impact">
+      <p className="rx-note" style={{ gridColumn: "1 / -1", margin: "0 0 6px" }}>How far each area could move if you reach your aim, in points out of 100. A way to talk it through, not a prediction.</p>
       {story.domains.map((d) => (
         <div key={d.id} className={`rx-itile ${levelClass(d.then)}`}>
           <span>{d.label}</span>
@@ -563,7 +564,7 @@ export default function ReportStory({ assessments, coachee, startPresent = false
           <div className="rx-grid">
             <div className="panel rx-main">
               <h2>Make it theirs</h2>
-              <div className="rx-sum"><div><span>Working on</span><b>{story.scale}</b></div><div><span>{story.curve === "preference" ? "Preference" : "From"}</span><b>{story.score}</b></div><div><span>{story.curve === "preference" ? "Lean on it" : "Towards"}</span><b>{story.target}</b></div></div>
+              <p className="rx-note" style={{ margin: "0 0 8px" }}><b>Start with the behaviour.</b> Decide what you will do differently and how you will know it is working. The scale numbers below are only a guide to where you are now and where you aim to be.</p><div className="rx-sum"><div><span>Working on</span><b>{story.scale}</b></div><div><span>{story.curve === "preference" ? "Preference" : "From"}</span><b>{story.score}</b></div><div><span>{story.curve === "preference" ? "Lean on it" : "Aim on the scale"}</span><b>{story.target}</b></div></div>
 
               <div className="rx-step"><b>1. Pick the moment</b>
                 <div className="rx-moments">{moments.map((mo) => <button type="button" key={mo} className={plan.moment === mo ? "on" : ""} onClick={() => setPlan({ ...plan, moment: mo })}>{mo}</button>)}</div>

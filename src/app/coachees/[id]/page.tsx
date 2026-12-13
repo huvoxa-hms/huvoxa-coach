@@ -125,7 +125,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const journey = [
     { k: "Goal", done: !!goal, tab: "plan", hint: "Write the goal and what success looks like." },
     { k: "Understand", done: doneQs.length > 0 || results.length > 0, tab: "insights", hint: "Send a questionnaire or import an assessment." },
-    { k: "Coach", done: sess.some((x) => x.status !== "planned"), tab: "sessions", hint: "Plan and run the first session." },
+    { k: "Coach", done: sess.some((x) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(x.status)), tab: "sessions", hint: "Plan and run the first session." },
     { k: "Experiment", done: cms.length > 0, tab: "progress", hint: "Agree small experiments to try between sessions." },
     { k: "Track", done: progress.ratings.length >= 2, tab: "progress", hint: "Ask for confidence ratings to see change over time." },
   ];
@@ -173,7 +173,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "overview" ? (
         <>
           <div className="ov-tiles">
-            <div className="ov-t"><b>{sess.filter((x) => x.status !== "planned").length}</b><span>sessions held</span></div>
+            <div className="ov-t"><b>{sess.filter((x) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(x.status)).length}</b><span>sessions held</span></div>
             <div className="ov-t"><b>{progress.commitments.kept}<small>/{progress.commitments.kept + progress.commitments.notKept + progress.commitments.open}</small></b><span>experiments kept</span></div>
             <div className="ov-t"><b>{progress.ratings.length ? progress.ratings[progress.ratings.length - 1]!.rating : "–"}<small>/10</small></b><span>confidence in the goal</span></div>
             <div className="ov-t"><b>{journey.filter((x) => x.done).length}<small>/{journey.length}</small></b><span>journey steps done</span></div>
