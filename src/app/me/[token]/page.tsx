@@ -85,6 +85,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const nextStep = pendingQs.length ? { t: "Answer a short questionnaire", d: "It takes a few minutes and shapes your next session.", href: `${base}?tab=home#todo`, b: "Start" }
     : h.nudges.length ? { t: "Something is waiting for you since your last session", d: h.nudges[0]!.text, href: `${base}?tab=home#todo`, b: "Open" }
     : res.length ? { t: `${res.length} resource${res.length > 1 ? "s" : ""} picked for you`, d: "Talks and reads chosen to help with your goal.", href: `${base}?tab=library`, b: "Explore" }
+    : h.experiments.some((e) => e.status === "open") ? { t: "Your experiment this week", d: "Try it, then log what happened. It takes under a minute.", href: `${base}?tab=home#experiment`, b: "Open" }
     : { t: "Rate your confidence", d: "A quick rating now makes your progress visible later.", href: `${base}?tab=journey#goal`, b: "Rate" };
   const o2 = await openAccess(getDb(), token);
   const reqStatus = o2 ? requestStatus(o2.coachee) : null;
@@ -123,7 +124,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="ca-welcome">
         <div className="ca-welcome-text">
           <span className="eyebrow">{h.brand.name ?? "Huvoxa Coach"} · Private coaching library</span>
-          <h1>{greeting()}, {myName}.</h1>
+          <h1>{greeting()}{myName === "there" ? "" : `, ${myName}`}.</h1>
           <p className="lead">{h.brand.welcome ?? `Everything ${h.coachName} builds with you lives here: your goal, your sessions, your reading, your practice. It is yours alone.`}</p>
           <div className="ca-today">
             <span className="ca-today-k">Next for you</span>

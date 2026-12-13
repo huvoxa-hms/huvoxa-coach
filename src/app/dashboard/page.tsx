@@ -54,7 +54,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           {rows.length === 0 ? "Add your first coachee and the app will walk you through what to do next."
             : todo.length ? `${todo.length} thing${todo.length > 1 ? "s" : ""} worth your attention today. Everything below says why it matters and what to do.`
             : upcoming[0]?.scheduledAt ? `Your next session is ${upcoming[0].scheduledAt.toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: upcoming[0].timezone || "Asia/Dubai" })} with ${label.get(upcoming[0].coacheeId) ?? "your coachee"}. Your prep is just below.`
-            : "Nothing is urgent. Book your next session from a coachee's Sessions tab."}
+            : "Nothing is urgent. The next step for each coachee is below; book a session from their Sessions tab."}
         </p>
         <div className="row">
           <Link className="btn" href="/coachees/new">Add a coachee</Link>

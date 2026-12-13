@@ -38,12 +38,10 @@ export default function MyExperiment({ token, base, exp, canPractise, compact, m
   const recent = exp.lastCheckinAt && Date.now() - exp.lastCheckinAt.getTime() < 6 * DAY;
   const stage = !exp.lastCheckin ? (canPractise ? "rehearse" : "log") : recent ? "review" : "log";
   const primary = stage === "review";
-  const steps = [["Rehearse", stage === "rehearse"], ["Log what happened", stage === "log"], ["Review with my coach", stage === "review"]] as const;
   return (
     <div className="mx">
       <p className="mx-t">If {lc(exp.trigger)}, I will {lc(exp.action)}.</p>
       {exp.fallback && !compact ? <p className="note" style={{ margin: "0 0 8px" }}>If that is hard: {exp.fallback}.</p> : null}
-      <div className="mx-steps" aria-label="Where this experiment is">{steps.map(([l, on]) => <span key={l} className={on ? "on" : ""}>{l}</span>)}</div>
       {exp.lastCheckin ? <p className="note" style={{ margin: "6px 0" }}>Last check-in: {LAST[exp.lastCheckin] ?? exp.lastCheckin}{exp.lastCheckinAt ? `, ${exp.lastCheckinAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</p> : null}
       {primary ? (
         <details className="ins-add mx-log" open><summary><span className="btn">Review with my coach</span></summary>

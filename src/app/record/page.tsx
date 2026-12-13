@@ -15,11 +15,12 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const { actor, name } = await requireCoach();
   const rows = await getDb().select().from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt), ne(coachees.status, "example")));
+  const [ex] = rows.length ? [] : await getDb().select({ id: coachees.id }).from(coachees).where(and(eq(coachees.coachId, actor.userId), isNull(coachees.deletedAt), eq(coachees.status, "example"))).limit(1);
   return (
     <Shell name={name}>
       <div className="pagehead"><span className="eyebrow">Record</span><h1>Who are you with?</h1>
         <p className="lead">Pick your coachee. The consent code appears at once for them to scan with their app. Recording starts only after they agree on their own phone.</p></div>
-      {rows.length === 0 ? <div className="panel"><p>Add a coachee first, then come back to record.</p></div> : (
+      {rows.length === 0 ? <div className="panel"><p>{ex ? "The example coachee cannot be recorded. Add a real coachee, then come back." : "Add a coachee first, then come back to record."}</p></div> : (
         <div className="stack">
           {rows.map((c) => (
             <form key={c.id} action={quickRecordAction.bind(null, c.id)}>

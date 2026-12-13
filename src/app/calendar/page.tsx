@@ -6,6 +6,7 @@ import { getDb } from "@/lib/db";
 import { coachees, sessions } from "@/lib/db/schema";
 
 export const metadata = { title: "Calendar" };
+const STATUS_LABEL: Record<string, string> = { planned: "Booked", briefed: "Prepared", notes_only: "Notes only", awaiting_approval: "Awaiting approval", analysed: "Done", closed: "Closed", consented: "Ready to record" };
 export const dynamic = "force-dynamic";
 
 const TZ = "Asia/Dubai";
@@ -67,7 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
             <Link key={s.id} href={`/sessions/${s.id}`} className="cal-row">
               <span className="cal-date"><b>{s.at.toLocaleDateString("en-GB", { day: "numeric", timeZone: TZ })}</b><small>{s.at.toLocaleDateString("en-GB", { weekday: "short", timeZone: TZ })}</small></span>
               <span className="cal-who"><b>{who.get(s.coacheeId) ?? "Coachee"}</b><small>Session {s.number} · {timeOf(s.at)} · {s.mins} min{s.place ? ` · ${s.place}` : ""}</small></span>
-              <span className={`pill ${s.status}`}>{s.status === "planned" ? "Booked" : s.status}</span>
+              <span className={`pill ${s.status}`}>{STATUS_LABEL[s.status] ?? s.status.replace(/_/g, " ")}</span>
             </Link>))}</div>
         )}
       </div>
