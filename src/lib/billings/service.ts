@@ -67,6 +67,12 @@ export async function saveInvoiceTo(db: Db, cipher: Cipher, actor: Actor, coache
   await db.update(coachees).set({ invoiceToEnc: empty ? null : cipher.encrypt(JSON.stringify(clean)) }).where(eq(coachees.id, coacheeId));
 }
 
+export async function setInvoicingEnabled(db: Db, actor: Actor, coacheeId: string, enabled: boolean) {
+  const c = await requireOwnCoachee(db, actor, coacheeId);
+  await db.update(coachees).set({ invoicingEnabled: enabled }).where(eq(coachees.id, c.id));
+  await audit(db, { actorId: actor.userId, action: "billing.coachee_invoicing_set", entity: "coachee", entityId: c.id, coacheeId: c.id, ip: actor.ip, meta: { enabled } });
+}
+
 export async function getInvoiceTo(db: Db, cipher: Cipher, actor: Actor, coacheeId: string): Promise<InvoiceTo> {
   const c = await requireOwnCoachee(db, actor, coacheeId);
   return c.invoiceToEnc ? (JSON.parse(cipher.decrypt(c.invoiceToEnc)) as InvoiceTo) : { name: "", details: "", email: "", tax: "" };

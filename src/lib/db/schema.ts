@@ -186,6 +186,8 @@ export const coachees = pgTable(
     label: text("label").notNull(),
     /** Who an invoice is addressed to (name, details, email, tax number). Optional. Encrypted JSON. */
     invoiceToEnc: text("invoice_to_enc"),
+    /** The coach switches this on when the coachee pays directly; only then does the coachee see invoice details in their app. */
+    invoicingEnabled: boolean("invoicing_enabled").notNull().default(false),
     /** How the coachee likes to be greeted. Set by the coachee in their app. */
     preferredName: text("preferred_name"),
     status: text("status").notNull().default("active"),

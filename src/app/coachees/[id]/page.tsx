@@ -36,7 +36,7 @@ import { photoOf } from "@/lib/photo/service";
 import InsightsHub from "@/components/InsightsHub";
 import QuestionnairePanel from "@/components/QuestionnairePanel";
 import { listForCoach } from "@/lib/questionnaires/service";
-import { setBillableAction, saveInvoiceToAction } from "@/app/actions/billings";
+import { setBillableAction, saveInvoiceToAction, setInvoicingEnabledAction } from "@/app/actions/billings";
 import { getInvoiceTo } from "@/lib/billings/service";
 import { lettersForCoach } from "@/lib/phase2/letters";
 import { saveLetterAction } from "@/app/actions/phase2";
@@ -512,6 +512,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </details>
       <details className="panel ch-acc">
         <summary><b>Invoice details</b><small>Optional</small></summary>
+        <form action={setInvoicingEnabledAction.bind(null, id)} className="row" style={{ marginBottom: 12 }}>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" name="enabled" defaultChecked={c.invoicingEnabled} /> {c.label ?? "This coachee"} pays directly: let them add their own invoice details in their app</label>
+          <button className="btn ghost">Save</button>
+        </form>
         <form action={saveInvoiceToAction.bind(null, id)}>
           <label className="f">Invoice to (person or company name)<input name="name" defaultValue={invoiceTo.name} style={{ width: "100%" }} /></label>
           <label className="f">Company details and address<textarea name="details" rows={3} defaultValue={invoiceTo.details} /></label>

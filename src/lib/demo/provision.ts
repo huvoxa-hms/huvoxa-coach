@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { account, coachMessages, coachProfiles, coachees, coacheeAccess, rehearsals, user } from "@/lib/db/schema";
+import { account, sessionFeedback, coachMessages, coachProfiles, coachees, coacheeAccess, rehearsals, user } from "@/lib/db/schema";
 import { getAuth } from "@/lib/auth";
 import { getCipher, sha256Hex } from "@/lib/security/crypto";
 import { getStorage } from "@/lib/pipeline/byo-storage";
@@ -69,6 +69,18 @@ async function addDemoExtras(db: Db, coachId: string, coacheeId: string) {
     practiceScenarios: [{ id: crypto.randomUUID(), personaName: "Sam", mood: "neutral", voice: "marin", scenario: "Sam leads the team that runs the month-end close. You need to tell Sam you will step in if two checkpoints are missed, without it sounding like you do not trust Sam." }],
     preferredName: "John", jobTitle: "Group Finance Director", jobLevel: "director",
   } as never).where(eq(coachees.id, coacheeId));
+  // Sample anonymous ratings so the Feedback page has something to show. Seeded once: they hold no coachee link and survive resets.
+  const [hasFb] = await db.select({ id: sessionFeedback.id }).from(sessionFeedback).where(eq(sessionFeedback.coachId, coachId)).limit(1);
+  if (!hasFb) {
+    const month = new Date().toISOString().slice(0, 7), batchId = crypto.randomUUID(), releasedAt = new Date();
+    const mk = (overall: number, listening: number, challenge: number, usefulness: number, helped: string[], tryMore: string[]) => ({ coachId, month, ratings: { overall, listening, challenge, usefulness }, helped, tryMore, batchId, releasedAt });
+    await db.insert(sessionFeedback).values([
+      mk(5, 5, 4, 5, ["Felt listened to", "Clear next steps", "Safe to be honest"], ["More challenge"]),
+      mk(4, 5, 3, 4, ["Felt listened to", "Made me think differently"], ["More practical tools", "More challenge"]),
+      mk(5, 4, 4, 5, ["Clear next steps", "Good use of our time"], ["More follow-up between sessions"]),
+      mk(4, 5, 4, 4, ["Made me think differently", "Safe to be honest"], ["More time to think"]),
+    ]);
+  }
   const day = 86_400_000, at = new Date(Date.now() - 2 * day);
   await db.insert(coachMessages).values([
     { coacheeId, coachId, sender: "coachee", bodyEnc: cipher.encrypt("Quick one before Thursday: I wrote down my question for day two, like we agreed."), readAt: new Date(Date.now() - day), createdAt: new Date(Date.now() - 1.5 * day) },

@@ -464,7 +464,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save</button></div>
         </form>
       </div>
-      <div className="panel half"><h2>Invoice details</h2>
+      {o2?.coachee.invoicingEnabled ? <div className="panel half"><h2>Invoice details</h2>
         <p className="note">Only if someone is paying for your coaching and needs an invoice. Your coach uses these on invoices to you or your company. Leave empty if you do not need invoices.</p>
         <form action={saveMyInvoiceToAction.bind(null, token)}>
           <label className="f">Invoice to (your name or company)<input name="name" defaultValue={myInv.name} style={{ width: "100%" }} /></label>
@@ -473,7 +473,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <label className="f">VAT or tax number<input name="tax" defaultValue={myInv.tax} /></label>
           <div className="row" style={{ marginTop: 8 }}><button className="btn">Save invoice details</button></div>
         </form>
-      </div>
+      </div> : null}
       <div className="panel half"><h2>Reminders</h2>
         <p className="note">Notifications on your phone, like a chat app: a gentle nudge for your experiments and sessions, and a notice when your coach writes to you. Nothing private ever shows on your lock screen. Turn it on or off here at any time.</p>
         <PushToggle token={token} publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} bare />

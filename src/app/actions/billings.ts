@@ -7,7 +7,7 @@ import { getCipher } from "@/lib/security/crypto";
 import { db, fail, str } from "./common";
 import { billable, createInvoice, getProfile, markPaid, saveInvoiceTo, saveProfile, sendInvoice, setBillable, statementText, type Field } from "@/lib/billings/service";
 import { sendEmail } from "@/lib/email";
-import { getInvoiceTo } from "@/lib/billings/service";
+import { getInvoiceTo, setInvoicingEnabled } from "@/lib/billings/service";
 
 export async function setBillableAction(coacheeId: string, sessionId: string, f: FormData) {
   const { actor } = await requireCoach();
@@ -30,6 +30,12 @@ export async function saveProfileAction(f: FormData) {
   redirect("/billings/setup?saved=1");
 }
 
+export async function setInvoicingEnabledAction(coacheeId: string, f: FormData) {
+  await blockDemo();
+  const { actor } = await requireCoach();
+  try { await setInvoicingEnabled(db(), actor, coacheeId, f.get("enabled") === "on"); } catch (e) { return fail(`/coachees/${coacheeId}?tab=setup`, e); }
+  redirect(`/coachees/${coacheeId}?tab=setup`);
+}
 export async function saveInvoiceToAction(coacheeId: string, f: FormData) {
   const { actor } = await requireCoach();
   try { await saveInvoiceTo(db(), getCipher(), actor, coacheeId, { name: str(f, "name"), details: str(f, "details"), email: str(f, "email"), tax: str(f, "tax") }); } catch (e) { return fail(`/coachees/${coacheeId}?tab=setup`, e); }
