@@ -34,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
     <Shell name={name}>
       <h1>Settings</h1>
       {isAdminEmail(email) ? <p className="note"><a href="/admin">Administration</a></p> : null}
+      <p className="note"><a href="/billings">Billing and invoices</a> · <a href="/billing">Credits</a></p>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
 

@@ -153,7 +153,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="ch-dots" aria-label="Coaching journey">
           {journey.map((j, i) => <Link key={j.k} href={`${self}?tab=${j.tab}`} className={`ch-dot ${j.done ? "done" : i === nowIdx ? "now" : ""}`}><i>{j.done ? "✓" : i + 1}</i><span>{j.k}</span></Link>)}
         </div>
-        {next ? <Link className="ch-next" href={`${self}?tab=${next.tab}`}><span><b>Next: {next.k}</b>{next.hint}</span><i aria-hidden="true">→</i></Link>
+        {tab === "overview" ? null : next ? <Link className="ch-next" href={`${self}?tab=${next.tab}`}><span><b>Next: {next.k}</b>{next.hint}</span><i aria-hidden="true">→</i></Link>
           : <div className="ch-next done"><span><b>Every step is under way</b>Keep the rhythm: sessions, experiments, check-ins.</span><i aria-hidden="true">✓</i></div>}
       </div>
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
@@ -352,8 +352,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {ckRows.length ? <ResultsTiles title="The three results from check-ins" r={experimentResults(ckRows, base?.measureLabel ?? null)} /> : null}
       {review ? <ReviewPanel coacheeId={id} review={review} evidence={evidence} goal={goal?.text ?? null} /> : null}
       <ChangeEvidence coacheeId={id} goal={goal?.text ?? null} baseline={base?.baseline ?? ""} measureLabel={base?.measureLabel ?? ""} reviewOn={base?.reviewOn ?? null} ratings={progress.ratings} evidence={evidence} />
-      <ProgressPanel coacheeId={id} data={progress} />
-      {review ? <PrivacyPanel review={review} /> : null}
+      <details className="panel fold"><summary><b>Full progress detail</b><span className="note"> · ratings, activities and history</span></summary><ProgressPanel coacheeId={id} data={progress} /></details>
+      {review ? <details className="panel fold"><summary><b>What the coachee sees and shares</b><span className="note"> · privacy</span></summary><PrivacyPanel review={review} /></details> : null}
         </>
       ) : null}
 

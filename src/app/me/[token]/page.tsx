@@ -9,6 +9,7 @@ import { savePhotoAction, removePhotoAction } from "@/app/actions/phase2";
 import { getDb } from "@/lib/db";
 import { getCipher } from "@/lib/security/crypto";
 import { coacheeHome, myEvidence } from "@/lib/phase2/coachee-app";
+import { expState } from "@/lib/phase2/coachee-app";
 import ResultsTiles from "@/components/ResultsTiles";
 import MyExperiment from "@/components/MyExperiment";
 import ChangeAtWork from "@/components/ChangeAtWork";
@@ -154,17 +155,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </div>
         </div>
         ); })() : null}
-      {tab === "home" ? <ResultsTiles r={h.results} /> : null}
-      {tab === "home" ? <ChangeAtWork token={token} rows={myChange} back="home" goal={h.goal?.text ?? null} /> : null}
       {tab === "home" ? (
-        <div className="ca-stats">
-          <div className="ca-stat"><span>{heldRows.length}</span><small>sessions so far</small></div>
-          <div className="ca-stat"><span>{myRatings.at(-1)?.rating ?? "–"}</span><small>confidence now (of 10)</small></div>
-          <div className="ca-stat"><span>{h.experiments.length}</span><small>experiments</small></div>
-          <div className="ca-stat"><span>{standing?.enabled && standing.consented ? standing.remaining : "–"}</span><small>practices left this week</small></div>
-        </div>
+        <Link href={`${base}?tab=journey`} className="panel ca-glance" aria-label="See my journey">
+          <span><b>{heldRows.length}</b> session{heldRows.length === 1 ? "" : "s"}</span>
+          <span><b>{myRatings.at(-1)?.rating ?? "–"}/10</b> confidence</span>
+          <span><b>{h.experiments.filter((e) => expState(e.status).label === "Kept").length} of {h.experiments.length}</b> experiments kept</span>
+          <span className="ca-glance-go">See my journey ›</span>
+        </Link>
       ) : null}
-
 
       {tab === "home" ? (
         <>
@@ -180,11 +178,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="panel ca-cta"><span className="eyebrow">Your voice</span><h2 style={{ margin: "4px 0" }}>Rate my last session</h2>
           <p className="note" style={{ margin: "0 0 8px" }}>Two minutes. Your rating is not linked to you. It is rewritten as developmental feedback for {h.coachName}, and only shared once three or more people have given feedback.</p>
           <Link className="btn" href={`${base}?tab=rate`}>Rate session {lastSession.number}</Link></div>
-      ) : null}
-      {standing?.enabled ? (
-        <div className="panel ca-live"><span className="ca-pulse" aria-hidden="true" /><span className="eyebrow">Practice studio · Open now</span><h2 style={{ margin: "4px 0" }}>Sam is ready when you are</h2>
-          <p className="note" style={{ margin: "0 0 8px" }}>Bring an idea, a presentation or a hard conversation and think it out loud. {standing.consented ? `${standing.remaining} practice${standing.remaining === 1 ? "" : "s"} left this week.` : "Takes a minute to set up the first time."}</p>
-          <Link className="btn" href={`/me/${token}/practice`}>Enter the studio</Link></div>
       ) : null}
       {sponsorAsk?.request ? (
         <div className="panel" id="sharing"><span className="eyebrow">Your choice</span><h2>Your coach asks to share a progress report</h2>
@@ -298,6 +291,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           return <div key={k} className={`ca-step ${state}`}><span className="ca-dot">{state === "done" ? "✓" : i + 1}</span><b>{t}</b><small>{d}</small></div>;
         })}</div>
       </div>
+      <div style={{ gridColumn: "1 / -1" }}><ResultsTiles r={h.results} /></div>
       <div className="panel half"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it. It comes from your first sessions together: what you want to change, how you will notice, and who else will see it.</p>}
         <p className="note" style={{ margin: "10px 0 0" }}><b>How to use it:</b> read it before each session, rate your confidence on the right, and tell your coach when it no longer fits.</p>

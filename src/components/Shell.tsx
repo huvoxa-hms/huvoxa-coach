@@ -73,14 +73,13 @@ export default async function Shell({ children, name, supervisor, active }: { ch
             {link("/coachees", "Coachees", I.people, "coachees")}
             {link("/messages", "Messages", I.msg, "messages", unread)}
             {link("/calendar", "Calendar", I.today, "calendar")}
+            {link("/insights", "Insights", I.insights, "insights")}
+            {link("/assessments", "Assessments", I.assess, "assessments")}
             {link("/record", "Record", I.rec, "record", 0, "rec")}
             <NavMore matches={["/insights", "/resources", "/assessments", "/practice", "/competencies", "/supervision", "/library", "/models", "/guide", "/feedback", "/billings", "/records", "/settings", "/billing", "/install", "/team"]}>
-              {link("/insights", "Insights", I.insights, "insights", 0, "more")}
               {link("/resources", "Resources", I.resources, "resources", 0, "more")}
-              {link("/assessments", "Assessment library", I.assess, "assessments", 0, "more")}
               {link("/practice", "Grow as a coach", I.practice, "practice", 0, "more")}
               {link("/feedback", "Coachee feedback", I.insights, "feedback", 0, "more")}
-              {link("/billings", "Billings", I.resources, "billings", 0, "more")}
               {link("/records", "Coachee records", I.rec, "records", 0, "more")}
               {link("/settings", "Settings", I.settings, "settings", 0, "more")}
               {link("/install", "Get the app", I.practice, "install", 0, "more")}
