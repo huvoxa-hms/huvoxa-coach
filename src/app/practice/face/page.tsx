@@ -3,7 +3,7 @@ import Shell from "@/components/Shell";
 import FaceDemo from "@/components/FaceDemo";
 import { requireCoach } from "@/lib/auth/session";
 
-export const metadata = { title: "Practice partner face" };
+export const metadata = { title: "Practice partner" };
 export const dynamic = "force-dynamic";
 
 export default async function Page() {
@@ -11,8 +11,8 @@ export default async function Page() {
   const live = !!process.env.OPENAI_API_KEY;
   return (
     <Shell name={name}>
-      <div className="pagehead"><span className="eyebrow">My practice</span><h1>Practice partner face</h1>
-        <p className="lead">The face your coachees see when they rehearse a conversation by voice. Try it here. It only reacts to your microphone and your phone&apos;s own voice.</p></div>
+      <div className="pagehead"><span className="eyebrow">My practice</span><h1>Practice partner</h1>
+        <p className="lead">The living dot cloud your coachees see when they rehearse a conversation by voice. Try it here. It only reacts to your microphone and your phone&apos;s own voice.</p></div>
       <div style={{ maxWidth: 420, margin: "0 auto" }}><FaceDemo /></div>
       <div className="panel" style={{ marginTop: 20 }}>
         <h2>Live voice</h2>

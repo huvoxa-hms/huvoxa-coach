@@ -18,5 +18,5 @@ export default function HeroFace() {
     }, 60);
     return () => window.clearInterval(id);
   }, []);
-  return <DotFace live={live} mood="neutral" label="An animated face made of dots, the practice partner" />;
+  return <DotFace live={live} mood="neutral" label="An animated cloud of dots, the practice partner" />;
 }
