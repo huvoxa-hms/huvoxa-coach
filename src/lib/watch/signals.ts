@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, isNotNull, isNull } from "drizzle-orm";
 import { requestStatus } from "@/lib/phase2/data-request";
 import type { Db } from "@/lib/db";
-import { coachMessages, coacheeReports, coachees, coacheeAccess, coacheeActivities, coacheeNotes, commitments, experimentCheckins, goalRatings, goals, questionnaireResponses, sessions } from "@/lib/db/schema";
+import { coachMessages, coacheeReports, coachees, coacheeAccess, coacheeActivities, coacheeNotes, commitments, experimentCheckins, goalEvidence, goalRatings, goals, questionnaireResponses, sessions } from "@/lib/db/schema";
 
 /**
  * The watch: plain rules over what the coachee did and did not do. No AI is needed to notice that someone went quiet,
@@ -30,7 +30,7 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
     db.select().from(coachMessages).where(and(inArray(coachMessages.coacheeId, ids), eq(coachMessages.sender, "coachee"), isNull(coachMessages.readAt))),
     db.select().from(coacheeReports).where(and(inArray(coacheeReports.coacheeId, ids), isNotNull(coacheeReports.sharedAt), gte(coacheeReports.sharedAt, new Date(now.getTime() - 14 * DAY)))),
   ]);
-  const [ss, rs, cms, cks, notes, acts, qs, gs, acc] = await Promise.all([
+  const [ss, rs, cms, cks, notes, acts, qs, gs, acc, evs] = await Promise.all([
     db.select().from(sessions).where(inArray(sessions.coacheeId, ids)).orderBy(desc(sessions.createdAt)),
     db.select().from(goalRatings).where(inArray(goalRatings.coacheeId, ids)).orderBy(desc(goalRatings.createdAt)),
     db.select().from(commitments).where(inArray(commitments.coacheeId, ids)),
@@ -40,6 +40,7 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
     db.select().from(questionnaireResponses).where(inArray(questionnaireResponses.coacheeId, ids)),
     db.select().from(goals).where(and(inArray(goals.coacheeId, ids), eq(goals.status, "active"))),
     db.select().from(coacheeAccess).where(and(inArray(coacheeAccess.coacheeId, ids), isNull(coacheeAccess.revokedAt))),
+    db.select({ coacheeId: goalEvidence.coacheeId, kind: goalEvidence.kind, observedOn: goalEvidence.observedOn }).from(goalEvidence).where(inArray(goalEvidence.coacheeId, ids)),
   ]);
   const out: Signal[] = [];
   for (const c of live) {
@@ -82,6 +83,13 @@ export async function signalsForCoach(db: Db, coachId: string, now = new Date())
     const hard = cks.filter((k) => k.coacheeId === c.id && k.outcome === "hard").length;
     if (missed >= 2 || hard >= 2) out.push({ ...base, code: "stuck", tone: "warn", title: "Experiments are not landing", why: `${missed} not kept and ${hard} reported as hard recently. Usually the step is too big or the trigger is vague.`, cta: "Make the next experiment smaller", href: `${href}?tab=progress` });
     else if (kept >= 2) out.push({ ...base, code: "kept", tone: "good", title: `${kept} experiments kept`, why: "Follow-through is the strongest sign that change is happening. Raise the stretch.", cta: "See progress", href: `${href}?tab=progress` });
+
+    // The perception loop: what the people around the coachee notice is the proof of change, so ask them every six weeks.
+    if (goal && now.getTime() - goal.createdAt.getTime() > 42 * DAY) {
+      const lastSay = Math.max(0, ...evs.filter((e) => e.coacheeId === c.id && e.kind === "stakeholder").map((e) => e.observedOn.getTime()));
+      if (now.getTime() - lastSay > 42 * DAY)
+        out.push({ ...base, code: "stakeholder-check", tone: "info", title: "Ask the people around them what has changed", why: "Nothing from their manager or team in six weeks. What others notice is the strongest proof of change, and it keeps the goal honest.", cta: "Add what others say", href: `${href}?tab=progress` });
+    }
 
     // Gone quiet: they have a page but have done nothing in it for two weeks.
     const lastAct = Math.max(0, ...[...ratings.map((r) => r.createdAt.getTime()), ...myNotes.map((n) => n.createdAt.getTime()), ...cks.filter((k) => k.coacheeId === c.id).map((k) => k.createdAt.getTime()), ...acts.filter((a) => a.coacheeId === c.id && a.doneAt).map((a) => a.doneAt!.getTime())]);

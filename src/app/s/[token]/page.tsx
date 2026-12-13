@@ -18,6 +18,14 @@ export default async function Page({ params }: { params: Promise<{ token: string
     <main className="wrap">
       <h1>Coaching progress</h1>
       <p className="lead">Shared by the coachee, part by part. It holds no session content. Valid until {fmt(s.expiresAt)}.</p>
+      {(() => {
+        const bits: string[] = [];
+        if (conf.length > 1) bits.push(`Confidence in the goal moved from ${conf[0]!.rating} to ${conf.at(-1)!.rating} out of 10`);
+        if (s.experiments && s.experiments.kept + s.experiments.notKept > 0) bits.push(`${s.experiments.kept} of ${s.experiments.kept + s.experiments.notKept} experiments kept`);
+        const better = (s.change ?? []).filter((e) => e.result === "better").length;
+        if (s.change && s.change.length) bits.push(`${better} of ${s.change.length} observed changes are better`);
+        return bits.length ? <div className="panel"><span className="eyebrow">At a glance</span><p style={{ margin: "6px 0 0", fontSize: 18 }}>{bits.join(". ")}.</p></div> : null;
+      })()}
       {s.goal !== undefined || conf.length ? (
         <div className="panel"><h2>Goal</h2>{s.goal ? <p>{s.goal}</p> : <p className="note">No goal recorded yet.</p>}
           {conf.length > 1 ? <><h3>Coachee&apos;s confidence in reaching it (0 to 10)</h3><Lines labels={conf.map((r) => fmt(r.at))} series={[{ name: "Confidence", values: conf.map((r) => r.rating) }]} max={10} /><p className="note">From {conf[0]!.rating} to {conf[conf.length - 1]!.rating}.</p></> : null}

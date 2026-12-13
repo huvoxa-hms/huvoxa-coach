@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import Shell from "@/components/Shell";
 import { requireCoach } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { coachees, coachInsights, coachProfiles } from "@/lib/db/schema";
+import { coachees, coachInsights, coachProfiles, commitments, goalRatings, sessions } from "@/lib/db/schema";
 import { signalsForCoach } from "@/lib/watch/signals";
 import { dismissInsightAction, reviewCoacheeAction, setWeeklyReviewAction } from "@/app/actions/watch";
 
@@ -19,6 +19,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   const ai = await db.select().from(coachInsights).where(and(eq(coachInsights.coachId, actor.userId), isNull(coachInsights.dismissedAt)));
   const [prof] = await db.select().from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1);
   const weekly = !!prof?.weeklyAiReview;
+  // Across all coachees: totals a coach can say out loud about their practice.
+  const ids = rows.map((c) => c.id);
+  const [allS, allC, allR] = ids.length ? await Promise.all([
+    db.select({ coacheeId: sessions.coacheeId, status: sessions.status }).from(sessions).where(inArray(sessions.coacheeId, ids)),
+    db.select({ status: commitments.status }).from(commitments).where(inArray(commitments.coacheeId, ids)),
+    db.select({ coacheeId: goalRatings.coacheeId, rating: goalRatings.rating }).from(goalRatings).where(inArray(goalRatings.coacheeId, ids)).orderBy(asc(goalRatings.createdAt)),
+  ]) : [[], [], []];
+  const held = allS.filter((x) => ["analysed", "closed", "notes_only", "awaiting_approval"].includes(x.status)).length;
+  const decided = allC.filter((x) => x.status === "kept" || x.status === "not_kept");
+  const keptPct = decided.length ? Math.round((decided.filter((x) => x.status === "kept").length / decided.length) * 100) : null;
+  const moves = ids.map((id) => allR.filter((r) => r.coacheeId === id)).filter((r) => r.length >= 2).map((r) => r.at(-1)!.rating - r[0]!.rating);
+  const avgMove = moves.length ? moves.reduce((a, b) => a + b, 0) / moves.length : null;
   return (
     <Shell name={name}>
       <div className="pagehead"><span className="eyebrow">Insights</span><h1>What the data says, and what to do</h1>
@@ -27,6 +39,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {done === "review" ? <div className="alert" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Review ready below.</div> : null}
 
       {rows.length === 0 ? <div className="panel"><p style={{ margin: 0 }}>Insights appear once you have a coachee and they start to use the app. <Link href="/coachees/new">Add a coachee</Link>.</p></div> : null}
+
+      {rows.length >= 2 ? (
+        <div className="panel"><span className="eyebrow">Across your coachees</span>
+          <div className="ca-stats" style={{ marginTop: 8 }}>
+            <div className="ca-stat"><span>{rows.length}</span><small>coachees</small></div>
+            <div className="ca-stat"><span>{held}</span><small>sessions held</small></div>
+            <div className="ca-stat"><span>{keptPct === null ? "–" : `${keptPct}%`}</span><small>experiments kept</small></div>
+            <div className="ca-stat"><span>{avgMove === null ? "–" : `${avgMove > 0 ? "+" : ""}${avgMove.toFixed(1)}`}</span><small>average confidence change</small></div>
+          </div></div>
+      ) : null}
 
       {rows.map((c) => {
         const mine = sig.filter((s) => s.coacheeId === c.id);

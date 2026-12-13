@@ -284,14 +284,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "journey" ? (
         <>
-      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Where you are, where you are heading, and how you are moving. Your goal and your confidence are the thread that runs through everything your coach does with you.</p>
+      <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Where you are heading, and how you are moving.</p>
       <div className="panel ca-journey" style={{ gridColumn: "1 / -1" }}><span className="eyebrow">My journey</span>
         <div className="ca-steps">{([["relationship", "Connect", "Building trust and clarity"], ["insight", "Understand", "Seeing what drives you"], ["change", "Try", "Experiments between sessions"], ["transfer", "Embed", "Making it last at work"]] as const).map(([k, t, d], i) => {
           const cur = heldRows[0]?.layer; const order = ["relationship", "insight", "change", "transfer"]; const state = !cur ? "todo" : order.indexOf(k) < order.indexOf(cur) ? "done" : k === cur ? "now" : "todo";
           return <div key={k} className={`ca-step ${state}`}><span className="ca-dot">{state === "done" ? "✓" : i + 1}</span><b>{t}</b><small>{d}</small></div>;
         })}</div>
       </div>
-      <div style={{ gridColumn: "1 / -1" }}><ResultsTiles r={h.results} /></div>
       <div className="panel half"><h2>My goal</h2>
         {h.goal ? <><p>{h.goal.text}</p><p className="note" style={{ margin: 0 }}>How I will know:<br />{h.goal.behaviour ? <>I will do: {h.goal.behaviour}<br /></> : null}{h.goal.perception ? <>Others will notice: {h.goal.perception}<br /></> : null}{h.goal.impact ? <>It will show in: {h.goal.impact}</> : null}</p></> : <p className="note">Your goal will appear here once you and your coach agree it. It comes from your first sessions together: what you want to change, how you will notice, and who else will see it.</p>}
         <p className="note" style={{ margin: "10px 0 0" }}><b>How to use it:</b> read it before each session, rate your confidence on the right, and tell your coach when it no longer fits.</p>
@@ -305,15 +304,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </form>
       </div>
       <div className="panel"><h2>My experiments</h2>
-        <p className="note">An experiment is one small thing you try at work or at home between sessions. You and your coach agree it together, in the form <b>&ldquo;If this happens, I will do that.&rdquo;</b> You do not need to get it right. Trying it and telling us how it went is the point, and your coach starts the next session from what you tell them here.</p>
+        <p className="note">One small thing you try between sessions: <b>&ldquo;If this happens, I will do that.&rdquo;</b> Tell your coach how it went; they start the next session from it.</p>
         {h.experiments.length ? <div className="stack">{h.experiments.map((e, i) => (
           <div key={e.id ?? i} className="card ca-exp">
             <MyExperiment token={token} base={base} measureLabel={h.goal?.measureLabel} exp={e} canPractise={!!(standing?.enabled && standing.consented && standing.remaining > 0)} />
           </div>))}</div> : <p className="note"><b>None yet.</b> Your coach will agree your first experiment with you in your next session. You can also bring an idea: add it as a topic under Next session.</p>}
       </div>
       <ChangeAtWork token={token} rows={myChange} back="journey" goal={h.goal?.text ?? null} />
-      <div className="panel" style={{ gridColumn: "1 / -1" }}><h2>Milestones</h2><p className="note">Moments from your journey. Each one lights up when you reach it.</p>
-        <div className="ca-miles">{miles.map((m) => <div key={m.key} className={`ca-mile${m.at ? " on" : ""}`}><span className="ca-mile-i" aria-hidden="true">{m.at ? "✦" : "○"}</span><b>{m.title}</b><small>{m.at ? m.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : m.detail}</small></div>)}</div></div>
+      <div style={{ gridColumn: "1 / -1" }}><ResultsTiles r={h.results} /></div>
+      <details className="panel fold" style={{ gridColumn: "1 / -1" }}><summary><b>Milestones</b></summary><p className="note">Each one lights up when you reach it.</p>
+        <div className="ca-miles">{miles.map((m) => <div key={m.key} className={`ca-mile${m.at ? " on" : ""}`}><span className="ca-mile-i" aria-hidden="true">{m.at ? "✦" : "○"}</span><b>{m.title}</b><small>{m.at ? m.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : m.detail}</small></div>)}</div></details>
       {letters.closing ? <Letter text={letters.closing} kind="closing" /> : null}
       <div className="panel"><h2>My progress report</h2><p className="note">A beautiful summary of your journey so far: your goal, confidence, experiments and milestones. Open it and choose Save as PDF.</p><a className="btn" href={`${base}/report`} target="_blank" rel="noopener">Open my report</a></div>
       {lastSession ? <div className="panel ca-cta"><span className="eyebrow">Your voice</span><h2 style={{ margin: "4px 0" }}>Rate session {lastSession.number}</h2><p className="note" style={{ margin: "0 0 8px" }}>{lastSession.rated ? "Thank you, you have rated this session." : "Not linked to you. Rewritten as developmental feedback and shared with your coach only when three or more people have given feedback."}</p>{lastSession.rated ? null : <Link className="btn" href={`${base}?tab=rate`}>Rate it</Link>}</div> : null}
