@@ -26,7 +26,7 @@ void main(){
   vec3 C = vec3(sin(s*1.9+t*0.35)*0.62, s*0.52 + 0.22*sin(s*3.0-t*0.5), cos(s*1.6+t*0.28)*0.5);
   float phi = s*2.3 + t*0.42 + 0.6*sin(t*0.23);
   vec3 wd = normalize(vec3(cos(phi), sin(phi)*0.85, sin(phi+s)));
-  float width = 0.30 + 0.22*amp + 0.10*bnd + 0.05*sin(s*5.0+t);
+  float width = 0.42 + 0.26*amp + 0.10*bnd + 0.05*sin(s*5.0+t);
   vec3 pos = C + wd*w*width;
   // Fine scatter, so the sheet reads as dust and not as a surface.
   float k = seed*6.2831;
@@ -46,7 +46,7 @@ void main(){
   float ay = t*0.17 + 0.5, ca = cos(ay), sa = sin(ay);
   pos = vec3(ca*pos.x + sa*pos.z, pos.y, -sa*pos.x + ca*pos.z);
   float persp = 1.0/(2.0 - pos.z*0.7);
-  vec2 sp = pos.xy*persp*1.55;
+  vec2 sp = pos.xy*persp*2.35;
   gl_Position = vec4(sp*u_scale, 0.0, 1.0);
   // Soft edges, and farther dots fade a little.
   float edge = smoothstep(1.0,0.55,abs(w)) * smoothstep(1.0,0.82,abs(s));
@@ -102,7 +102,7 @@ export default function DotFace({ live, mood = "neutral", label }: Props) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2); const r = cv.getBoundingClientRect();
         const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
         cv.width = w; cv.height = h; gl.viewport(0, 0, w, h);
-        cell = Math.max(2, Math.min(w, h) / 150);
+        cell = Math.max(2.2, Math.min(w, h) / 125);
         // Keep the shape round whatever the shape of the box.
         const m = Math.min(w, h); sx = m / w; sy = m / h;
       };

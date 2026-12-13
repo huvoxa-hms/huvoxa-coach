@@ -19,6 +19,7 @@ export default function MkShell({ children }: { children: React.ReactNode }) {
           <Link href="/for-coachees">For coachees</Link>
           <Link href="/results">Results</Link>
           <Link href="/library">Library</Link>
+          <Link href="/demo">Try the demo</Link>
           <Link href="/contact">Contact us</Link>
           <Link href="/login">Sign in</Link>
         </div>

@@ -36,8 +36,8 @@ export default async function Home() {
             <h1>The session is one hour. <em>The change is the other 167.</em></h1>
             <p className="mk-lead">Huvoxa Coach carries your coaching through the whole week: preparation for you, an app for your coachee, and an AI coach that rehearses their hardest conversations with them, out loud.</p>
             <div className="mk-btns">
-              <Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link>
-              <Link className="mk-btn" href="#ai-coach">Meet the AI coach</Link>
+              <Link className="mk-btn p" href="/demo">Try the demo</Link>
+              <Link className="mk-btn" href="/contact?kind=coach_access">Ask for access</Link>
             </div>
           </div>
           <div className="mk-stage">
@@ -135,6 +135,8 @@ export default async function Home() {
               <div className="mx-row"><span className="n">↗</span><h3>Confidence, measured</h3><p>Your coachee rates how confident they feel about their goal. You both watch the line climb, session after session.</p></div>
               <div className="mx-row"><span className="n">⇄</span><h3>Before and after</h3><p>Repeat any questionnaire or assessment and see the movement side by side.</p></div>
               <div className="mx-row"><span className="n">✓</span><h3>Reports for sponsors</h3><p>The person paying gets a clear progress report. Your coachee approves every section before it goes anywhere.</p></div>
+              <div className="mx-row"><span className="n">◉</span><h3>What others notice</h3><p>Ask the manager and the team what has changed, every six weeks. Their words sit beside the numbers, because that is the proof a sponsor believes.</p></div>
+              <div className="mx-row"><span className="n">▦</span><h3>Your whole practice at a glance</h3><p>Sessions held, experiments kept and confidence movement across every coachee, so you can say what your coaching does, in one line.</p></div>
             </div>
           </Reveal>
         </div>
@@ -144,9 +146,10 @@ export default async function Home() {
         <Reveal>
           <div className="mx-cta">
             <h2>Coach better. Prove it.</h2>
-            <p>Ask for access. We set you up personally, with credits to try everything and your first coachee in a short call.</p>
+            <p>Open the demo in one tap, no password. When you are ready, ask for access and we set you up personally, with credits to try everything and your first coachee in a short call.</p>
             <div className="mk-btns" style={{ justifyContent: "center" }}>
-              <Link className="mk-btn p" href="/contact?kind=coach_access">Contact us</Link>
+              <Link className="mk-btn p" href="/demo">Try the demo</Link>
+              <Link className="mk-btn" href="/contact?kind=coach_access">Ask for access</Link>
               <Link className="mk-btn" href="/contact?kind=find_coach">I am looking for a coach</Link>
             </div>
           </div>

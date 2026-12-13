@@ -16,7 +16,7 @@ export default function Page() {
             <span className="mk-eyebrow">For coachees</span>
             <h1>A coach in the room. <em>Another in your pocket.</em></h1>
             <p className="mk-lead">Between sessions is where change happens. Your coach gives you an app with your goals, your experiments and an AI coach you can practise the hard conversations with, whenever you need to.</p>
-            <div className="mk-btns"><Link className="mk-btn p" href="/contact?kind=find_coach">Find me a coach</Link></div>
+            <div className="mk-btns"><Link className="mk-btn p" href="/demo">See the app</Link><Link className="mk-btn" href="/contact?kind=find_coach">Find me a coach</Link></div>
           </Reveal>
           <div className="mk-stage"><HeroFace /><div className="mk-chip"><b>Say it out loud first.</b> Then say it for real.</div></div>
         </div>
@@ -54,6 +54,21 @@ export default function Page() {
 
       <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
+          <Reveal><h2 style={{ maxWidth: "16ch" }}>A week with your coaching.</h2><p className="mk-lead">You always know what is next, and it takes minutes, not hours.</p></Reveal>
+          <Reveal delay={80}>
+            <div style={{ marginTop: 30 }}>
+              <div className="mx-row"><span className="n">1</span><h3>Open the app. One next step.</h3><p>Your goal and the one thing to do now, such as this week&rsquo;s experiment.</p></div>
+              <div className="mx-row"><span className="n">2</span><h3>Try something small.</h3><p>&ldquo;If this happens, I will do that.&rdquo; Agreed with your coach, so it fits your real week.</p></div>
+              <div className="mx-row"><span className="n">3</span><h3>Say the hard thing out loud first.</h3><p>Rehearse the conversation with Sam, then walk into the real one ready.</p></div>
+              <div className="mx-row"><span className="n">4</span><h3>See yourself moving.</h3><p>Your confidence line, the experiments you kept and what others begin to notice.</p></div>
+              <div className="mx-row"><span className="n">5</span><h3>You decide who sees what.</h3><p>Your coach sees what you share. A sponsor sees only the parts you approve.</p></div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
           <Reveal><h2 style={{ maxWidth: "16ch" }}>Looking for a coach?</h2></Reveal>
           <Reveal delay={80}>
             <div style={{ marginTop: 30 }}>
@@ -66,7 +81,7 @@ export default function Page() {
       </section>
 
       <div className="mk-w" style={{ paddingBottom: 80 }}>
-        <Reveal><div className="mx-cta"><h2>Start with a coach who fits.</h2><div className="mk-btns" style={{ justifyContent: "center", marginTop: 22 }}><Link className="mk-btn p" href="/contact?kind=find_coach">Request a coach</Link></div></div></Reveal>
+        <Reveal><div className="mx-cta"><h2>Start with a coach who fits.</h2><div className="mk-btns" style={{ justifyContent: "center", marginTop: 22 }}><Link className="mk-btn p" href="/contact?kind=find_coach">Request a coach</Link><Link className="mk-btn" href="/demo">See the app first</Link></div></div></Reveal>
       </div>
     </MkShell>
   );
