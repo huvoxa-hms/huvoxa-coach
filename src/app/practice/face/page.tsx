@@ -16,7 +16,7 @@ export default async function Page() {
       <div style={{ maxWidth: 420, margin: "0 auto" }}><FaceDemo /></div>
       <div className="panel" style={{ marginTop: 20 }}>
         <h2>Live voice</h2>
-        <p>{live ? "The OpenAI key is set. You can offer a practice conversation from a coachee's Connect tab." : "Not switched on yet. Add OPENAI_API_KEY in Vercel (as a sensitive variable) to enable live voice conversations."}</p>
+        <p>{live ? "The OpenAI key is set. You can offer a practice conversation from a coachee's Their app tab." : "Not switched on yet. Add OPENAI_API_KEY in Vercel (as a sensitive variable) to enable live voice conversations."}</p>
         <Link className="btn ghost" href="/practice">Back</Link>
       </div>
     </Shell>

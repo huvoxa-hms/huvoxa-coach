@@ -22,16 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
   return (
     <Shell name={name}>
       <div className="pagehead"><span className="eyebrow">Insights</span><h1>What the data says, and what to do</h1>
-        <p className="lead">The app watches what each coachee does between sessions and tells you what changed. Detection is by rule and costs nothing. The AI review turns the pattern into advice and next steps for you, the coach.</p></div>
+        <p className="lead">What changed for each coachee since you last looked, and the next step for you.</p></div>
       {error ? <div className="alert bad" role="alert">{error}</div> : null}
       {done === "review" ? <div className="alert" role="status" style={{ background: "var(--ok-bg)", color: "var(--ok)" }}>Review ready below.</div> : null}
-
-      <div className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div><h2>Weekly AI review</h2><p className="note" style={{ margin: 0 }}>Every Monday the AI reviews each coachee whose activity has changed, and searches for resources. Uses credits only when something changed. Only goals with names removed and labels are sent.</p></div>
-          <form action={setWeeklyReviewAction.bind(null, !weekly)}><input type="hidden" name="back" value="/insights" /><button className={weekly ? "btn ghost" : "btn"}>{weekly ? "Turn off" : "Turn on"}</button></form>
-        </div>
-      </div>
 
       {rows.length === 0 ? <div className="panel"><p style={{ margin: 0 }}>Insights appear once you have a coachee and they start to use the app. <Link href="/coachees/new">Add a coachee</Link>.</p></div> : null}
 
@@ -60,6 +53,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </div>
         );
       })}
+      <div className="panel">
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div><h2>Weekly AI review</h2><p className="note" style={{ margin: 0 }}>Every Monday the AI reviews each coachee whose activity has changed, and searches for resources. Uses credits only when something changed. Only goals with names removed and labels are sent.</p></div>
+          <form action={setWeeklyReviewAction.bind(null, !weekly)}><input type="hidden" name="back" value="/insights" /><button className={weekly ? "btn ghost" : "btn"}>{weekly ? "Turn off" : "Turn on"}</button></form>
+        </div>
+      </div>
     </Shell>
   );
 }

@@ -28,7 +28,7 @@ export async function journeyFor(db: Db, coacheeId: string) {
   const needs = qs.some((q) => q.questionnaireId === "needs-analysis");
   const steps: Step[] = [
     { k: "Needs analysis", done: needs, hint: needs ? "Completed by your coachee." : asked.length ? "Sent. Waiting for your coachee." : "Send it from the Insights tab.", tab: "insights" },
-    { k: "Consent", done: !!consent, hint: consent ? "Your coachee agreed on their phone." : "Pair with your coachee on the Connect tab.", tab: "connect" },
+    { k: "Consent", done: !!consent, hint: consent ? "Your coachee agreed on their phone." : "Pair with your coachee on the Their app tab.", tab: "connect" },
     { k: "Understand", done: qs.length + results.length > 1 || (needs && qs.length + results.length > 0 && qs.length > 1), hint: "Add an assessment or another questionnaire.", tab: "insights" },
     { k: "Goal and plan", done: !!goal, hint: goal ? "A goal is set." : "Build the plan below.", tab: "plan" },
     { k: "Sessions", done: held > 0, hint: held ? `${held} held.` : "Start the first session.", tab: "sessions" },

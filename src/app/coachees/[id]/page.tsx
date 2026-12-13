@@ -113,7 +113,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const CN_ICON: Record<string, string> = { start: "✓", practice: "◉", messages: "✉", sponsor: "▤" };
   const part = PARTS.some(([k]) => k === partParam) ? partParam! : rehearsal ? "practice" : sponsor ? "sponsor" : "start";
   const creditBalance = (await db.select({ b: coachProfiles.creditsBalance }).from(coachProfiles).where(eq(coachProfiles.userId, actor.userId)).limit(1))[0]?.b ?? 0;
-  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["resources", "Resources"], ["connect", "Connect"]] as const;
+  const TABS = [["overview", "Overview"], ["plan", "Plan"], ["sessions", "Sessions"], ["insights", "Insights"], ["progress", "Progress"], ["resources", "Resources"], ["connect", "Their app"]] as const;
   // Record and Setup are still reachable (Account menu, and the Settings button on the coachee card) but no longer crowd the tab bar.
   const HIDDEN_TABS = ["record", "setup"] as const;
   const TAB_ICON: Record<string, string> = { overview: "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z", plan: "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", sessions: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", insights: "M4 20V10M10 20V4M16 20v-7M22 20H2", progress: "M3 17l6-6 4 4 8-9M15 6h6v6", record: "M12 7v5l3 2M3 12a9 9 0 1018 0 9 9 0 10-18 0", resources: "M4 5.5A2.5 2.5 0 016.5 3H20v15H6.5A2.5 2.5 0 004 20.5zM4 20.5A2.5 2.5 0 006.5 23H20", connect: "M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1", setup: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" };
@@ -386,7 +386,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       {tab === "connect" ? (
         <>
-      <div className="cn-intro"><b>Connect = how {c.label ?? "your coachee"} gets into the app and how you stay in touch between sessions.</b>
+      <div className="cn-intro"><b>Their app = how {c.label ?? "your coachee"} gets in, and how you stay in touch between sessions.</b>
         <span>Do step 1 once. Steps 2 to 4 are optional, use them when you need them.</span></div>
       <div className="cn-tiles" role="tablist" aria-label="Connect">
         {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`cn-t${part === k ? " on" : ""}`}><i>{CN_ICON[k]}</i><b>{t.replace(/^\d · /, "")}</b><span>{hint.split(". ")[0]!.replace(/\.$/, "")}.</span></Link>)}
