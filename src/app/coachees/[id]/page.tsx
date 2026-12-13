@@ -389,7 +389,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="cn-intro"><b>Connect = how {c.label ?? "your coachee"} gets into the app and how you stay in touch between sessions.</b>
         <span>Do step 1 once. Steps 2 to 4 are optional, use them when you need them.</span></div>
       <div className="cn-tiles" role="tablist" aria-label="Connect">
-        {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`cn-t${part === k ? " on" : ""}`}><i>{CN_ICON[k]}</i><b>{t.replace(/^\d · /, "")}</b><span>{hint.split(". ")[0]}.</span></Link>)}
+        {PARTS.map(([k, t, hint]) => <Link key={k} href={`${self}?tab=connect&part=${k}`} className={`cn-t${part === k ? " on" : ""}`}><i>{CN_ICON[k]}</i><b>{t.replace(/^\d · /, "")}</b><span>{hint.split(". ")[0]!.replace(/\.$/, "")}.</span></Link>)}
       </div>
       {part === "start" ? (
         <>

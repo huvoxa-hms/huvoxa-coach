@@ -31,13 +31,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {changed ? <div className="note" style={{ padding: "10px 12px", borderRadius: 12, background: "var(--soft)" }}><b>Changed since your last practice.</b> Last time the situation was: {changed}</div> : null}
           <div className="pv-facts" style={{ margin: "12px 0" }}>
             <div><span>Captured</span><b>Text only</b><small>Your voice becomes text. No audio is kept.</small></div>
-            <div><span>Who sees it</span><b>You</b><small>Your coach sees only a short summary, and only if you tick the box afterwards. The full text stays with you.</small></div>
+            <div><span>Who sees it</span><b>You and your coach</b><small>Your coach can read the text of the conversation. The short summary at the end only goes to them if you tick the box.</small></div>
             <div><span>Kept for</span><b>12 months</b><small>Delete it earlier any time in your practice history.</small></div>
           </div>
           <h3>Before you start</h3>
           <ul>
             <li>You talk out loud and the AI answers out loud. About {r.maxMinutes} minutes at most. If you prefer, or the microphone is not available, you can type your replies instead.</li>
-            <li>No audio is kept. The conversation is saved as text, encrypted, in your practice history. Only you can read it; your coach sees a short summary only if you choose to share it. It is deleted after 12 months, or sooner if you delete it.</li>
+            <li>No audio is kept. The conversation is saved as text, encrypted, in your practice history. You and your coach can read it. It is deleted after 12 months, or sooner if you delete it.</li>
             <li>Your voice goes from your phone to OpenAI, outside the UAE, to produce the replies. If you add a PDF to talk through, its pages go to OpenAI too, and we do not keep it. OpenAI&apos;s own terms apply to what it handles.</li>
             <li>Use made-up names. Do not share anything confidential about real people.</li>
             <li>The partner can give short practical feedback, but it is an AI, not a coach. Your coach can go deeper.</li>

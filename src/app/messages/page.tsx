@@ -9,17 +9,11 @@ import { coachMessages, coachees } from "@/lib/db/schema";
 import { getCipher } from "@/lib/security/crypto";
 import { photoOf } from "@/lib/photo/service";
 import { threadForCoach, unreadFromCoachees } from "@/lib/messages/service";
+import LocalWhen from "@/components/LocalWhen";
 import { sendInboxMessageAction } from "@/app/actions/messages";
 
 export const metadata = { title: "Messages" };
 export const dynamic = "force-dynamic";
-
-const short = (d: Date) => {
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (now.getTime() - d.getTime() < 6 * 86_400_000) return d.toLocaleDateString("en-GB", { weekday: "short" });
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-};
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ c?: string; error?: string }> }) {
   const { c: sel, error } = await searchParams;
@@ -50,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
               <Link key={r.id} href={`/messages?c=${r.id}`} className={`mg-row${open?.id === r.id ? " on" : ""}${n ? " unread" : ""}`}>
                 <Avatar photo={photoOf(cipher, r)} label={r.label} size={46} />
                 <div className="mg-mid"><b>{r.label}</b><span>{l ? `${l.sender === "coach" ? "You: " : ""}${l.text}` : "No messages yet"}</span></div>
-                <div className="mg-end">{l ? <small>{short(l.at)}</small> : null}{n ? <i>{n}</i> : null}</div>
+                <div className="mg-end">{l ? <small><LocalWhen iso={l.at.toISOString()} /></small> : null}{n ? <i>{n}</i> : null}</div>
               </Link>
             );
           })}
