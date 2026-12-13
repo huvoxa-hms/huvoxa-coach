@@ -38,13 +38,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {error ? <div className="alert bad" role="alert" style={{ marginTop: 12 }}>{error}</div> : null}
       {saved ? <div className="alert" style={{ marginTop: 12, background: "var(--ok-bg)", color: "var(--ok)" }}>Saved.</div> : null}
 
-      <div className="panel" style={{ marginTop: 16 }}>
-        <h2>Message notifications</h2>
+      <details className="panel fold" open style={{ marginTop: 16 }}><summary><b>Message notifications</b></summary>
         <p className="lead">Get a short notice on this device when a coachee writes to you or sends a request, like a chat app. It never says who or what. Turn it on once on each device you use.</p>
         <CoachPushToggle publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
-      </div>
-      <div className="panel" style={{ marginTop: 16 }}>
-        <h2>AI engine</h2>
+      </details>
+      <details className="panel fold" open={!!(error || saved)} style={{ marginTop: 16 }}><summary><b>AI engine</b></summary>
         <p className="lead">Every request goes through the app&apos;s own protection and instructions, whichever option you choose.</p>
         <form action={saveAiSettings}>
           <label className="f" htmlFor="mode">Option</label>
@@ -66,10 +64,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <p className="note">This must be a developer API key. A normal chat login cannot be used. The key is stored encrypted and never shown in full again.</p>
           <div className="row" style={{ marginTop: 12 }}><button className="btn">Save</button><span className="note">Credits: {p?.creditsBalance ?? 0} <a href="/billing">Buy credits</a></span></div>
         </form>
-      </div>
+      </details>
 
-      <div className="panel">
-        <h2>Your look in the coachee app</h2>
+      <details className="panel fold" open={!!(error || saved)}><summary><b>Your look in the coachee app</b></summary>
         <p className="note">Your practice name, one colour and a short welcome line, shown to your coachees in their app. Plain text only.</p>
         <LogoPicker save={saveLogoAction} remove={removeLogoAction} logo={brand.logo} />
         <form action={saveBrandAction}>
@@ -80,15 +77,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           </div>
           <div className="row"><button className="btn ghost">Save</button></div>
         </form>
-      </div>
-      <div className="panel">
-        <h2>Biometric sign-in</h2>
+      </details>
+      <details className="panel fold" open={!!(error || saved)}><summary><b>Biometric sign-in</b></summary>
         <p className="lead">Sign in with Face ID, a fingerprint or your device PIN instead of typing your password. Do this once on each phone or laptop you use. <a href="/install">How to put the app on your phone</a>.</p>
         <PasskeyPanel />
-      </div>
+      </details>
 
-      <div className="panel">
-        <h2>Audio storage</h2>
+      <details className="panel fold" open={!!(error || saved)}><summary><b>Audio storage</b></summary>
         <p className="note">Session audio is kept only until it is transcribed, then deleted. By default it passes through our storage. You can use your own bucket instead (Cloudflare R2, Amazon S3, Backblaze B2, Wasabi or any S3-compatible service). Only the short-lived audio ever goes there. The transcript stays with us, encrypted. Audio is deleted from your bucket the same way: straight after transcription, with a 24 hour backstop.</p>
         {conns.own ? <p><b>Your bucket:</b> {conns.own.bucket} ({new URL(conns.own.endpoint).host}), tested {conns.own.verifiedAt ? new Date(conns.own.verifiedAt).toLocaleDateString("en-GB") : ""}. <form action={removeStorageAction.bind(null, conns.own.id)} style={{ display: "inline" }}><button className="btn ghost">Use the default again</button></form></p> : null}
         {conns.team ? <p><b>Team bucket:</b> {conns.team.bucket} ({new URL(conns.team.endpoint).host}). Used for your sessions unless you set your own.{ownedOrgs.some((o) => o.id === conns.team!.orgId) ? <> <form action={removeStorageAction.bind(null, conns.team.id)} style={{ display: "inline" }}><button className="btn ghost">Remove</button></form></> : null}</p> : null}
@@ -105,12 +100,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
             <div className="row"><button className="btn">Test and save</button></div>
           </form>
         </details>
-      </div>
+      </details>
 
-      <div className="panel">
-        <h2>Standards you follow</h2>
+      <details className="panel fold" open={!!(error || saved)}><summary><b>Standards you follow</b></summary>
         <p style={{ margin: 0 }}>{(p?.standards ?? ["ICF"]).join(", ")}{p?.hpcsaRegistered ? " (HPCSA registered)" : ""}</p>
-      </div>
+      </details>
     </Shell>
   );
 }
