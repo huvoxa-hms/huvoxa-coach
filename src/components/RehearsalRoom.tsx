@@ -233,6 +233,9 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
     }
     cleanup();
     s.started = s.started || Date.now();
+    // Whatever the AI did or did not record live, the closing summary always fills the key points.
+    const fromSummary = text.split("\n").map((l) => l.trim().replace(/^[-*•\d.)\s]+/, "").match(/^(keep|rework|next)\s*:\s*(.+)$/i)).filter((m): m is RegExpMatchArray => !!m).map((m) => ({ kind: m[1]!.toLowerCase() === "next" ? "action" : "learning", text: (m[1]!.toLowerCase() === "rework" ? "Rework: " : m[1]!.toLowerCase() === "keep" ? "Keep: " : "") + m[2]!.trim().slice(0, 200) }));
+    if (fromSummary.length) setPoints((p) => { const seen = new Set(p.map((x) => x.text.toLowerCase())); return [...p, ...fromSummary.filter((x) => !seen.has(x.text.toLowerCase()))]; });
     setSummary(text.trim()); setLeft(seconds); setPhase("review");
   }
 
