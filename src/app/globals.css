@@ -1067,13 +1067,13 @@ body:has(.app) .side{-webkit-backdrop-filter:blur(26px) saturate(1.5);backdrop-f
 .st-dots{display:flex;gap:6px;justify-content:center}
 .st-dots span{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.22);transition:all .3s}
 .st-dots .on{background:#7fe3ee;width:20px;border-radius:99px}
-.st-side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.st-side{display:flex;flex-direction:column;gap:14px;min-width:0;justify-content:center}
 .st-sam{background:#060913;border:1px solid rgba(255,255,255,.1);border-radius:18px;display:flex;gap:12px;align-items:center;padding:10px 14px 10px 8px}
 .st-face{width:96px;height:96px;flex:none;border-radius:12px;overflow:hidden}
 .st-say{margin:0;color:rgba(255,255,255,.9);font-size:14px;line-height:1.4;animation:st-fade2 .5s ease}
 .st-say b{display:block;color:#7fe3ee;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
 @keyframes st-fade2{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.st-points{flex:1;background:#fff;border:1px solid rgba(7,16,25,.1);border-radius:18px;padding:14px 16px}
+.st-points{flex:none;background:#fff;border:1px solid rgba(7,16,25,.1);border-radius:18px;padding:14px 16px}
 .st-points h4{margin:0 0 8px;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280}
 .st-points ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .st-points li{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:#9aa1ad;transition:color .4s;min-height:22px}

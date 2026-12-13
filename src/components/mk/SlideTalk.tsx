@@ -38,7 +38,7 @@ export default function SlideTalk() {
           {/* Slide 1 */}
           <div className={`st-slide${cur.slide === 0 ? " on" : cur.slide > 0 ? " past" : ""}`}>
             <small>Q3 REVIEW</small><h4>Revenue up 18%, margin up two points</h4><p>Prepared for the leadership team</p>
-            <svg viewBox="0 0 300 40" className="st-ink"><path d="M10 14 C 90 24, 180 6, 290 16" className={cur.note === "under" && cur.slide === 0 ? "draw" : ""} /></svg>
+            <svg viewBox="0 0 300 187" className="st-ink"><path d="M30 62 C 90 70, 170 56, 252 64" className={cur.note === "under" && cur.slide === 0 ? "draw" : ""} /></svg>
           </div>
           {/* Slide 2 */}
           <div className={`st-slide${cur.slide === 1 ? " on" : cur.slide > 1 ? " past" : ""}`}>
