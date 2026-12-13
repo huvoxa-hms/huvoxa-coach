@@ -34,19 +34,19 @@ void main(){
   // Speaking: the ribbon ripples along its length, each stretch moved by its own band.
   pos.z += sin(s*7.0 - t*5.0)*bnd*0.16;
   pos.y += sin(s*5.0 + t*4.0 + seed*3.0)*bnd*0.08;
+  // Slow turn of the whole shape, then perspective.
+  float ay = t*0.17 + 0.5, ca = cos(ay), sa = sin(ay);
+  pos = vec3(ca*pos.x + sa*pos.z, pos.y, -sa*pos.x + ca*pos.z);
   // Listening: the ribbon gathers into a ring that breathes with the voice.
   float th = (s+1.0)*3.14159 + t*0.35;
-  float rr = 0.50 + 0.07*sin(w*5.0+t) + u_lvl*0.14*sin(th*3.0+t*3.0) + u_lvl*0.10;
+  float rr = 0.64 + 0.07*sin(w*5.0+t) + u_lvl*0.14*sin(th*3.0+t*3.0) + u_lvl*0.10;
   vec3 ring = vec3(cos(th)*rr, sin(th)*rr, w*0.16*(1.0+u_lvl*2.0));
   pos = mix(pos, ring, u_listen*0.82);
   // Thinking: everything swirls around the centre.
   float sw = u_think*(t*1.1 + length(pos.xy)*2.4);
   pos.xy = vec2(cos(sw)*pos.x - sin(sw)*pos.y, sin(sw)*pos.x + cos(sw)*pos.y);
-  // Slow turn of the whole shape, then perspective.
-  float ay = t*0.17 + 0.5, ca = cos(ay), sa = sin(ay);
-  pos = vec3(ca*pos.x + sa*pos.z, pos.y, -sa*pos.x + ca*pos.z);
   float persp = 1.0/(2.0 - pos.z*0.7);
-  vec2 sp = pos.xy*persp*2.35;
+  vec2 sp = pos.xy*persp*2.05;
   gl_Position = vec4(sp*u_scale, 0.0, 1.0);
   // Soft edges, and farther dots fade a little.
   float edge = smoothstep(1.0,0.55,abs(w)) * smoothstep(1.0,0.82,abs(s));
