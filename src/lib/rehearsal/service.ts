@@ -147,8 +147,8 @@ export const KEY_POINT_TOOL = {
 /** The AI calls this to move the shared document on the person's screen to the page and spot it is talking about. */
 export const SHOW_PART_TOOL = {
   type: "function", name: "show_part",
-  description: "Move the shared document on the person's screen to a page and a vertical position, and highlight it, while you comment on that part. Use it every time you refer to a specific place in the document. Only use it when a document has been shared.",
-  parameters: { type: "object", properties: { page: { type: "integer", description: "Page number, starting at 1" }, position: { type: "integer", description: "How far down the page, 0 (top) to 100 (bottom)" } }, required: ["page", "position"] },
+  description: "Move the shared document on the person's screen to a page and a vertical position, and highlight it, while you comment on that part. Use it every time you refer to a specific place in the document, and give a very short note each time. Only use it when a document has been shared.",
+  parameters: { type: "object", properties: { page: { type: "integer", description: "Page number, starting at 1" }, position: { type: "integer", description: "How far down the page, 0 (top) to 100 (bottom)" }, note: { type: "string", description: "A short hand-written style note of at most six words, written beside that spot while you explain it, such as 'say the number first'" } }, required: ["page", "position"] },
 } as const;
 
 export type Minted = { value: string; expiresAt: number };

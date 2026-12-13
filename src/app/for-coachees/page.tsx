@@ -3,6 +3,7 @@ import MkShell from "@/components/mk/MkShell";
 import Reveal from "@/components/mk/Reveal";
 import PhoneApp from "@/components/mk/PhoneApp";
 import HeroFace from "@/components/mk/HeroFace";
+import SlideTalk from "@/components/mk/SlideTalk";
 import ChatDemo from "@/components/mk/ChatDemo";
 
 export const metadata = { title: "For coachees", description: "Your coach in the room, and an AI coach in your pocket to practise the hard conversations with.", robots: { index: true, follow: true } };
@@ -49,6 +50,13 @@ export default function Page() {
             <p className="mk-lead">Your goal, this week&rsquo;s experiment, your reflections, the questionnaires your coach sends and a direct line to your coach. It installs on your phone like any app and opens with a fingerprint.</p>
             <p className="mk-lead">It is yours. You choose what your coach sees.</p>
           </Reveal>
+        </div>
+      </section>
+
+      <section className="mk-sec" id="present" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Your presentation</span><h2 style={{ maxWidth: "18ch" }}>Bring your deck. Sam talks it through with you.</h2><p className="mk-lead">Upload your presentation as a PDF and talk it through out loud. When Sam discusses something on slide 3, your deck turns to slide 3. She marks it up as she speaks, and the key points collect on the right, ready for the real room.</p></Reveal>
+          <Reveal delay={100}><div style={{ marginTop: 34 }}><SlideTalk /></div></Reveal>
         </div>
       </section>
 

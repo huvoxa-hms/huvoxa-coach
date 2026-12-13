@@ -41,7 +41,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
   const [points, setPoints] = useState<{ kind: string; text: string }[]>([]);
   const bump = () => setRev((n) => n + 1);
   const [doc, setDoc] = useState<{ pages: PdfPage[]; total: number; name: string } | null>(null);
-  const [focus, setFocus] = useState<{ page: number; pos: number; k: number } | null>(null);
+  const [focus, setFocus] = useState<{ page: number; pos: number; k: number; note?: string } | null>(null);
   const [docBusy, setDocBusy] = useState("");
   const pageEls = useRef<Record<number, HTMLDivElement | null>>({});
   const docBox = useRef<HTMLDivElement | null>(null);
@@ -175,9 +175,9 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
         const it = e.item;
         if (it?.type === "function_call" && it.name === "show_part") {
           try {
-            const a = JSON.parse(it.arguments ?? "{}") as { page?: number; position?: number };
+            const a = JSON.parse(it.arguments ?? "{}") as { page?: number; position?: number; note?: string };
             const page = Math.round(a.page ?? 1), pos = Math.min(100, Math.max(0, Math.round(a.position ?? 0)));
-            if (page >= 1) setFocus((f) => ({ page, pos, k: (f?.k ?? 0) + 1 }));
+            if (page >= 1) setFocus((f) => ({ page, pos, k: (f?.k ?? 0) + 1, note: typeof a.note === "string" ? a.note.trim().slice(0, 60) : undefined }));
           } catch { /* ignore */ }
           if (it.call_id && s.dc?.readyState === "open") s.dc.send(JSON.stringify({ type: "conversation.item.create", item: { type: "function_call_output", call_id: it.call_id, output: "{\"ok\":true}" } }));
           // A tool call alone never ends her turn: she carries on and speaks.
@@ -268,7 +268,7 @@ export default function RehearsalRoom({ token, id, persona, mood, finish }: {
               <div key={p.n} className="rm-page" ref={(el) => { pageEls.current[p.n] = el; }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.url} alt={`Page ${p.n}`} width={p.w} height={p.h} />
-                {focus?.page === p.n ? <i key={focus.k} className="rm-spot" style={{ top: `${focus.pos}%` }} /> : null}
+                {focus?.page === p.n ? <i key={focus.k} className="rm-spot" style={{ top: `${focus.pos}%` }}>{focus.note ? <b className="rm-note">{focus.note}</b> : null}</i> : null}
               </div>
             ))}
           </div>
