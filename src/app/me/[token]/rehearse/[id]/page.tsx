@@ -49,7 +49,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </div>
         </div>
       ) : r.status === "consented" && open ? (
-        <RehearsalRoom token={token} id={id} persona={r.personaName} mood={r.mood} finish={finishRehearsalAction.bind(null, token, id)} />
+        <>
+          <div className="rh-brief" style={{ margin: "0 0 12px", padding: "12px 14px", borderRadius: 16, background: "rgba(255,255,255,.07)", border: "1px solid rgba(255,255,255,.14)", color: "inherit", fontSize: 14, lineHeight: 1.45 }}>
+            <b style={{ display: "block", marginBottom: 4 }}>What you are practising</b>
+            <span>{r.scenario}</span>
+            {changed ? <span style={{ display: "block", marginTop: 6, opacity: .85 }}><b>Changed since last time.</b> Before: {changed}</span> : null}
+            <span style={{ display: "block", marginTop: 8, opacity: .85 }}>Saved as text only, no audio, for 12 months. You and your coach can read it. You can type instead of speaking, and delete it any time in your practice history.</span>
+          </div>
+          <RehearsalRoom token={token} id={id} persona={r.personaName} mood={r.mood} finish={finishRehearsalAction.bind(null, token, id)} />
+          </>
       ) : (
         <div className="panel"><h1>This practice is closed</h1><p>{r.status === "started" ? "It was started and has ended or been interrupted. Ask your coach to set up a new one." : r.status === "ended" ? "You have already done this one." : "It is no longer open. Ask your coach if you would like another."}</p><Link className="btn" href={`/me/${token}`}>Back</Link></div>
       )}

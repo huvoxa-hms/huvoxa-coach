@@ -221,6 +221,8 @@ export async function saveNotesDebriefAction(sessionId: string, formData: FormDa
   try {
     const s = await requireOwnSession(db(), actor, sessionId);
     if (s.status !== "notes_only") throw new Error("This session is not in notes-only mode");
+    const [already] = await db().select({ id: debriefs.id }).from(debriefs).where(eq(debriefs.sessionId, sessionId)).limit(1);
+    if (already) throw new Error("Your notes for this session are already saved");
     const vault = await loadVault(db(), getCipher(), s.coacheeId);
     const clean = (k: string, max = 900) => deidentify(str(formData, k).slice(0, max), vault).text.trim();
     const covered = clean("covered"), moment = clean("moment"), worked = clean("worked"), improve = clean("improve"), open = clean("open", 400);
@@ -232,7 +234,7 @@ export async function saveNotesDebriefAction(sessionId: string, formData: FormDa
     });
     if (action) await db().insert(commitments).values({ coacheeId: s.coacheeId, sessionId, trigger: trigger || "Before the next session", action, fallback: fallback || null });
     if (open) await db().insert(missedItems).values({ coacheeId: s.coacheeId, sourceSessionId: sessionId, kind: "other", text: open });
-    await moveSession(db(), sessionId, "analysed");
+    // The session stays "notes_only": the database only allows "analysed" after recorded consent, and nothing was recorded.
     await audit(db(), { actorId: actor.userId, action: "session.notes_debrief_saved", entity: "session", entityId: sessionId, coacheeId: s.coacheeId, ip: actor.ip });
   } catch (e) {
     return fail(page(sessionId), e);

@@ -70,11 +70,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <h2>My practice history</h2>
           {past.map((p) => (
             <details key={p.id} style={{ margin: "8px 0" }}>
-              <summary>{p.personaName} · {p.at.toLocaleDateString("en-GB")} · {Math.max(1, Math.round(p.seconds / 60))} min</summary>
+              <summary>{p.personaName} · {p.at.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {Math.max(1, Math.round(p.seconds / 60))} min</summary>
               {p.transcript ? (
                 <>
                   <div style={{ margin: "8px 0" }}>{p.transcript.map((t, i) => <p key={i} style={{ margin: "4px 0" }}><b>{t.who === "me" ? "Me" : p.personaName}:</b> {t.text}</p>)}</div>
-                  <p className="note">Kept until {p.retainUntil?.toLocaleDateString("en-GB")}.</p>
+                  <p className="note">Kept until {p.retainUntil?.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.</p>
                   <form action={deleteMyTranscriptAction.bind(null, token, p.id)}><button className="btn ghost">Delete this transcript</button></form>
                 </>
               ) : <p className="note">No transcript kept.</p>}

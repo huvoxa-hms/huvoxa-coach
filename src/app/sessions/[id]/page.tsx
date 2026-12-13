@@ -53,6 +53,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [c] = await db.select().from(coachees).where(eq(coachees.id, s.coacheeId)).limit(1);
   const [b] = await db.select().from(briefings).where(eq(briefings.sessionId, id)).limit(1);
   const brief = b?.content as Briefing | undefined;
+  const notesSaved = s.status === "notes_only" ? !!(await db.select({ id: debriefs.id }).from(debriefs).where(eq(debriefs.sessionId, id)).limit(1))[0] : false;
   const topics = (await sharedFromCoachee(db, getCipher(), actor, s.coacheeId)).filter((n) => n.kind === "topic").slice(0, 8);
 
   // Consent state: has the coachee already agreed on their phone, and is a scan in progress?
@@ -133,8 +134,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {s.status === "processing" ? <ProcessingPanel sessionId={id} /> : null}
 
       {s.status === "awaiting_approval" ? <ReviewPanel sessionId={id} /> : null}
-      {s.status === "analysed" || s.status === "closed" ? <DebriefPanel sessionId={id} coacheeId={s.coacheeId} /> : null}
-      {s.status === "notes_only" ? (
+      {s.status === "analysed" || s.status === "closed" || (s.status === "notes_only" && notesSaved) ? <DebriefPanel sessionId={id} coacheeId={s.coacheeId} /> : null}
+      {s.status === "notes_only" && !notesSaved ? (
         <div className="panel"><span className="eyebrow">Not recorded</span><h2>After the session: five short boxes</h2>
           <p className="note">Nothing was recorded and no AI is used. Two minutes now keeps the next briefing, the review and the progress view working. Known names are replaced with labels when you save.</p>
           <form action={saveNotesDebriefAction.bind(null, id)} className="stack">
