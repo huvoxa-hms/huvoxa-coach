@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { threadForCoach } from "@/lib/messages/service";
 import Chat from "@/components/Chat";
 import { requestStatus } from "@/lib/phase2/data-request";
@@ -67,7 +68,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { error, link, app, sponsor, emailed, tab: tabParam, v: viewParam, found, done, booked, rehearsal, part: partParam } = await searchParams;
   const { actor, name } = await requireCoach();
   const db = getDb();
-  const c = await requireOwnCoachee(db, actor, id);
+  const c = await requireOwnCoachee(db, actor, id).catch(() => null);
+  if (!c) notFound();
   const invoiceTo = await getInvoiceTo(db, getCipher(), actor, id);
   const vault = await loadVault(db, getCipher(), id);
   const sponsorRows = await sponsorStatus(db, actor, id);

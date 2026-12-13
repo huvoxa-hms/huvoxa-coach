@@ -140,14 +140,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       ) : <h1 className="ca-title">{TABS.find(([k]) => k === tab)?.[1]}</h1>}
       {tab === "home" ? (() => {
-        const exp = h.experiments.find((e) => e.status === "open");
+        const opens = h.experiments.filter((e) => e.status === "open").slice(0, 3);
         const canPractise = !!(standing?.enabled && standing.consented && standing.remaining > 0);
         return (
         <div className="panel ca-week">
           <span className="eyebrow">This week</span>
           <div className="ca-week-g">
-            <div id="experiment" className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>Your experiment</b>
-              {exp ? <MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} measureLabel={h.goal?.measureLabel} /> : <p className="note">Your coach will agree an experiment with you next session.</p>}
+            <div id="experiment" className="ca-wk" style={{ gridColumn: "1 / -1" }}><b>{opens.length > 1 ? "Your experiments" : "Your experiment"}</b>
+              {opens.length ? opens.map((exp, i) => <div key={exp.id ?? i} style={i ? { marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--glass-edge, #0001)" } : undefined}><MyExperiment token={token} base={base} exp={exp} canPractise={canPractise} measureLabel={h.goal?.measureLabel} /></div>) : <p className="note">Your coach will agree an experiment with you next session.</p>}
             </div>
             <div className="ca-wk"><b>Reflect privately</b><p>A note to yourself. Private unless you choose to send it.</p><div className="row"><Link className="btn ghost" href={`${base}?tab=notes#notes`}>Open my notebook</Link></div></div>
           </div>

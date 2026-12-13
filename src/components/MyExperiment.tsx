@@ -5,6 +5,8 @@ import { expState } from "@/lib/phase2/coachee-app";
 
 export type Exp = { id: string; trigger: string; action: string; fallback: string | null; status: string; lastCheckin: string | null; lastCheckinAt: Date | null };
 const DAY = 86_400_000;
+/** "Ask Team member 1" reads oddly mid-sentence; lower the first letter unless it starts a name or acronym. */
+const lc = (t: string) => (/^[A-Z][a-z]/.test(t) ? t[0]!.toLowerCase() + t.slice(1) : t);
 const LAST: Record<string, string> = { tried: "Tried it", hard: "Tried it, but it was hard", not_yet: "Not yet" };
 
 /** The log form: one short check-in instead of separate buttons, because "I tried it" and "it was hard" can both be true. */
@@ -32,14 +34,14 @@ function LogForm({ token, exp, measureLabel }: { token: string; exp: Exp; measur
  */
 export default function MyExperiment({ token, base, exp, canPractise, compact, measureLabel }: { token: string; base: string; exp: Exp; canPractise: boolean; compact?: boolean; measureLabel?: string | null }) {
   const st = expState(exp.status);
-  if (exp.status !== "open") return <div className="mx"><p className="mx-t">If {exp.trigger}, I will {exp.action}.</p><span className={`pill ${st.tone}`}>{st.label}</span></div>;
+  if (exp.status !== "open") return <div className="mx"><p className="mx-t">If {lc(exp.trigger)}, I will {lc(exp.action)}.</p><span className={`pill ${st.tone}`}>{st.label}</span></div>;
   const recent = exp.lastCheckinAt && Date.now() - exp.lastCheckinAt.getTime() < 6 * DAY;
   const stage = !exp.lastCheckin ? (canPractise ? "rehearse" : "log") : recent ? "review" : "log";
   const primary = stage === "review";
   const steps = [["Rehearse", stage === "rehearse"], ["Log what happened", stage === "log"], ["Review with my coach", stage === "review"]] as const;
   return (
     <div className="mx">
-      <p className="mx-t">If {exp.trigger}, I will {exp.action}.</p>
+      <p className="mx-t">If {lc(exp.trigger)}, I will {lc(exp.action)}.</p>
       {exp.fallback && !compact ? <p className="note" style={{ margin: "0 0 8px" }}>If that is hard: {exp.fallback}.</p> : null}
       <div className="mx-steps" aria-label="Where this experiment is">{steps.map(([l, on]) => <span key={l} className={on ? "on" : ""}>{l}</span>)}</div>
       {exp.lastCheckin ? <p className="note" style={{ margin: "6px 0" }}>Last check-in: {LAST[exp.lastCheckin] ?? exp.lastCheckin}{exp.lastCheckinAt ? `, ${exp.lastCheckinAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</p> : null}

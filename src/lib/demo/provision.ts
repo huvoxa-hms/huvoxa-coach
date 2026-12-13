@@ -67,7 +67,7 @@ async function addDemoExtras(db: Db, coachId: string, coacheeId: string) {
   await db.update(coachees).set({
     practiceEnabled: true, practiceWeekly: 3, practiceMinutes: 5, practiceConsentAt: new Date(), practiceConsentVersion: CONSENT_VERSION,
     practiceScenarios: [{ id: crypto.randomUUID(), personaName: "Sam", mood: "neutral", voice: "marin", scenario: "Sam leads the team that runs the month-end close. You need to tell Sam you will step in if two checkpoints are missed, without it sounding like you do not trust Sam." }],
-    jobTitle: "Group Finance Director", jobLevel: "director",
+    preferredName: "John", jobTitle: "Group Finance Director", jobLevel: "director",
   } as never).where(eq(coachees.id, coacheeId));
   const day = 86_400_000, at = new Date(Date.now() - 2 * day);
   await db.insert(coachMessages).values([

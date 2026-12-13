@@ -207,7 +207,7 @@ export async function loadExampleCoachee(db: Db, cipher: Cipher, actor: Actor): 
   }
 
   // Experiments and commitments.
-  const [done] = await db.insert(commitments).values({ coacheeId: id, sessionId: sessionIds[1]!, trigger: "Every Monday", action: "Weekly check-in with Team member 1", fallback: null, status: "kept", createdAt: days(14) }).returning();
+  const [done] = await db.insert(commitments).values({ coacheeId: id, sessionId: sessionIds[1]!, trigger: "it is Monday morning", action: "have a ten-minute check-in with Team member 1", fallback: null, status: "kept", createdAt: days(14) }).returning();
   const [kept] = await db.insert(commitments).values({ coacheeId: id, sessionId: sessionIds[2]!, trigger: "A number looks wrong on day two of the close", action: "Ask Team member 1 one question before touching it", fallback: "Call the coach before intervening", dueOn: days(-21), createdAt: days(7) }).returning();
   void done;
   await db.insert(experimentCheckins).values({ commitmentId: kept!.id, coacheeId: id, outcome: "hard", decidedBy: "together", measureValue: 8, happenedEnc: cipher.encrypt("Asked one question first. She came back with a better answer than mine."), hardEnc: cipher.encrypt("Hard to stay quiet while the clock ran on day two."), createdAt: days(3) });

@@ -10,7 +10,7 @@ export type Ask = { key: string; text: string; source: string };
 export type Recurring = { key: string; text: string; sources: string[] };
 
 const d = (x: Date) => x.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const clip = (s: string, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+const clip = (s: string, n = 90) => { const t = s.trim().replace(/[.!?]+$/, ""); return t.length > n ? t.slice(0, n - 1).trimEnd() + "…" : t; };
 
 /**
  * Questions and recurring signals for the next session, chosen by rule from what this coachee has actually recorded.
