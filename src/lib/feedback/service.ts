@@ -81,9 +81,9 @@ export function developmentalText(rows: { ratings: Record<string, number>; helpe
   const best = [...dims].sort((a, b) => b.avg - a.avg)[0]!;
   const low = [...dims].sort((a, b) => a.avg - b.avg)[0]!;
   const lines: string[] = [];
-  lines.push(`Across ${n} coachees, your sessions were rated ${avg(dims.map((d) => d.avg)).toFixed(1)} out of 5 on average. Your strongest area was "${best.label.toLowerCase()}" (${best.avg.toFixed(1)}).`);
+  lines.push(`Across ${n} coachees, your sessions were rated ${avg(dims.map((d) => d.avg)).toFixed(1)} out of 5 on average. Your strongest area was "${best.label}" (${best.avg.toFixed(1)}).`);
   if (strengths.length) lines.push(`What is working: ${strengths.slice(0, 3).map((s) => `${word(s.n, n)} said "${s.x.toLowerCase()}"`).join("; ")}. Keep doing this on purpose.`);
-  if (low.avg < best.avg - 0.2) lines.push(`Your biggest room to grow is "${low.label.toLowerCase()}" (${low.avg.toFixed(1)}). Try one small change in your next three sessions and see whether it moves.`);
+  if (low.avg < best.avg - 0.2) lines.push(`Your biggest room to grow is "${low.label}" (${low.avg.toFixed(1)}). Try one small change in your next three sessions and see whether it moves.`);
   if (growth.length) lines.push(`What coachees would value more of: ${growth.slice(0, 3).map((g) => `${g.x.toLowerCase()} (${word(g.n, n)})`).join(", ")}.`);
   return { n, dims, lines };
 }
