@@ -38,7 +38,7 @@ export default function LearnHub({ audience, groups, guides, script, base, video
         <>
           {videoSrc ? <div className="panel lh-video"><video controls playsInline preload="metadata" src={videoSrc} poster={`${videoSrc.replace(/\.mp4$/, "")}.jpg`} /></div> : null}
           <details className="panel fold"><summary><strong>Read the overview instead of watching it</strong></summary>
-            <ol className="lh-script">{script.map((s) => <li key={s.t}>{s.say}</li>)}</ol>
+            <ol className="lh-script">{script.map((s, i) => <li key={i}>{s.say}</li>)}</ol>
           </details>
           <div className="panel lh-ask">
             <h2>Not sure where to start? Ask or search.</h2>

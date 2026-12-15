@@ -75,6 +75,19 @@ export default function Page() {
         </div>
       </section>
 
+      <section className="mk-sec" id="research" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Built on the research</span><h2 style={{ maxWidth: "18ch" }}>What the research says helps. And what you get.</h2><p className="mk-lead">We read what the coaching studies say makes the difference for the person being coached. Then we built your app around it.</p></Reveal>
+          <Reveal delay={80}>
+            <div style={{ marginTop: 30 }}>
+              <div className="mx-row"><span className="n">1</span><h3>The work between sessions matters.</h3><p>Research on the coaching relationship finds that it matters most early on, which is why the days in between count. <a href="https://radar.brookes.ac.uk/radar/items/830b5e4a-e3ad-4e27-92d0-1d80ccba82b9/1" target="_blank" rel="noreferrer">Working-alliance study</a>. <b>You have your goal, an experiment and your coach in your pocket all week.</b></p></div>
+              <div className="mx-row"><span className="n">2</span><h3>A specific plan beats a good intention.</h3><p>A 2026 study of coaching found that concrete, actionable plans are what carry the change. <a href="https://www.apa.org/pubs/highlights/spotlight/coaching-actionable-planning.html" target="_blank" rel="noreferrer">APA summary</a>. <b>Every experiment is an &ldquo;if this happens, I will do that&rdquo;, small enough to fit your real week.</b></p></div>
+              <div className="mx-row"><span className="n">3</span><h3>Rehearsing out loud helps.</h3><p>Trials of AI in coaching point to rehearsal, reflection and follow-through as where it helps most, with the human coach leading. <a href="https://peoplemanagingpeople.com/performance-management/ai-coaching-results/" target="_blank" rel="noreferrer">2026 trial</a>. <b>Sam lets you say the hard thing out loud first. Your coach stays your coach.</b></p></div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
           <Reveal><h2 style={{ maxWidth: "16ch" }}>Looking for a coach?</h2></Reveal>
