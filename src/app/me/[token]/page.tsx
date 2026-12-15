@@ -1,5 +1,6 @@
 import LearnHub from "@/components/LearnHub";
-import { COACHEE_MODULES, COACHEE_FAQ, COACHEE_SCRIPT } from "@/lib/learn/content";
+import { COACHEE_SCRIPT } from "@/lib/learn/content";
+import { COACHEE_GUIDES, COACHEE_GROUPS } from "@/lib/learn/guides";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
@@ -459,7 +460,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ) : null}
 
       {tab === "learn" ? (
-        <LearnHub audience="coachee" modules={COACHEE_MODULES} faq={COACHEE_FAQ} script={COACHEE_SCRIPT} base={base} videoSrc={existsSync(join(process.cwd(), "public/learn/coachee-overview.mp4")) ? "/learn/coachee-overview.mp4" : null} />
+        <LearnHub audience="coachee" groups={COACHEE_GROUPS} guides={COACHEE_GUIDES} script={COACHEE_SCRIPT} base={base} videoSrc={existsSync(join(process.cwd(), "public/learn/coachee-overview.mp4")) ? "/learn/coachee-overview.mp4" : null} />
       ) : null}
       {tab === "settings" ? (
         <>

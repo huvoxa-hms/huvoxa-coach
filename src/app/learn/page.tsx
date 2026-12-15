@@ -3,7 +3,8 @@ import { join } from "node:path";
 import Shell from "@/components/Shell";
 import LearnHub from "@/components/LearnHub";
 import { requireCoach } from "@/lib/auth/session";
-import { COACH_MODULES, COACH_FAQ, COACH_SCRIPT } from "@/lib/learn/content";
+import { COACH_SCRIPT } from "@/lib/learn/content";
+import { COACH_GUIDES, COACH_GROUPS } from "@/lib/learn/guides";
 
 export const metadata = { title: "Learn the app" };
 
@@ -14,8 +15,8 @@ export default async function Page() {
   return (
     <Shell name={name}>
       <div className="pagehead"><span className="eyebrow">Learn</span><h1>Learn the app</h1></div>
-      <p className="lead">Two minutes to see it all, then explore at your own pace.</p>
-      <LearnHub audience="coach" modules={COACH_MODULES} faq={COACH_FAQ} script={COACH_SCRIPT} base="" videoSrc={video} />
+      <p className="lead">Watch the overview, then open the guide for any menu item. Each one explains what it is, where to find it, how to use it, with an example.</p>
+      <LearnHub audience="coach" groups={COACH_GROUPS} guides={COACH_GUIDES} script={COACH_SCRIPT} base="" videoSrc={video} />
     </Shell>
   );
 }
