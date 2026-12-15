@@ -1,3 +1,7 @@
+import LearnHub from "@/components/LearnHub";
+import { COACHEE_MODULES, COACHEE_FAQ, COACHEE_SCRIPT } from "@/lib/learn/content";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { pendingSponsorRequest, SECTIONS } from "@/lib/sponsor/service";
 import { nextSessionForCoachee } from "@/lib/schedule/service";
 import { openRehearsal, standingStatus } from "@/lib/rehearsal/service";
@@ -76,7 +80,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sponsorAsk = await pendingSponsorRequest(getDb(), getCipher(), token).catch(() => null);
   const myRatings = await ratingsForCoachee(getDb(), token);
   const myActivities = await activitiesForCoachee(getDb(), token);
-  const TABS = [["home", "Home", "◧"], ["journey", "My journey", "◈"], ["library", "Library", "▤"], ["practice", "Practice", "◉"], ["notes", "Notebook", "✎"], ["messages", "Messages", "✉"], ["reports", "My reports", "❖"], ["settings", "Settings", "⚙"], ["rate", "Rate a session", "★"]] as const;
+  const TABS = [["home", "Home", "◧"], ["journey", "My journey", "◈"], ["library", "Library", "▤"], ["practice", "Practice", "◉"], ["notes", "Notebook", "✎"], ["messages", "Messages", "✉"], ["reports", "My reports", "❖"], ["settings", "Settings", "⚙"], ["learn", "Learn the app", "✦"], ["rate", "Rate a session", "★"]] as const;
   const lastSession = await lastSessionFor(getDb(), token).catch(() => null);
   const heldRows = await getDb().select({ id: sessions.id, layer: sessions.currentLayer, n: sessions.number }).from(sessions).where(and(eq(sessions.coacheeId, (await openAccess(getDb(), token))!.coachee.id), notInArray(sessions.status, ["planned", "briefed", "consented"]))).orderBy(desc(sessions.number)).catch(() => []);
   const tab = TABS.some(([k]) => k === tabParam) ? tabParam! : "home";
@@ -454,6 +458,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>
       ) : null}
 
+      {tab === "learn" ? (
+        <LearnHub audience="coachee" modules={COACHEE_MODULES} faq={COACHEE_FAQ} script={COACHEE_SCRIPT} base={base} videoSrc={existsSync(join(process.cwd(), "public/learn/coachee-overview.mp4")) ? "/learn/coachee-overview.mp4" : null} />
+      ) : null}
       {tab === "settings" ? (
         <>
       <p className="ca-intro" style={{ gridColumn: "1 / -1" }}>Your details, how you want to be reminded, and how to keep the app on your phone. Change anything here at any time.</p>
