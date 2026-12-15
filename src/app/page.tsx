@@ -130,6 +130,7 @@ export default async function Home() {
       <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
           <Reveal><p className="mx-big">Show the change. <em>They choose who sees it.</em></p></Reveal>
+          <Reveal delay={60}><p className="mk-lead" style={{ marginTop: 18 }}>Built on what the global coaching studies say works. <Link href="/for-coaches#research" style={{ color: "var(--accent)", fontWeight: 600 }}>See the research →</Link></p></Reveal>
           <Reveal delay={100}>
             <div style={{ marginTop: 40 }}>
               <div className="mx-row"><span className="n">↗</span><h3>Confidence, measured</h3><p>Your coachee rates how confident they feel about their goal. You both watch the line climb, session after session.</p></div>

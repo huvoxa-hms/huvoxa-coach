@@ -62,6 +62,23 @@ export default function Page() {
         </div>
       </section>
 
+      <section className="mk-sec" id="research" style={{ paddingTop: 0 }}>
+        <div className="mk-w">
+          <Reveal><span className="mk-eyebrow">Built on the research</span><h2 style={{ maxWidth: "18ch" }}>Where coaching is going. And where this already is.</h2><p className="mk-lead">We read what the global coaching studies and the trials of AI in coaching say works. Then we built around it.</p></Reveal>
+          <Reveal delay={80}>
+            <div style={{ marginTop: 30 }}>
+              <div className="mx-row"><span className="n">1</span><h3>Change happens between sessions.</h3><p>Research on the coaching relationship finds it matters most early on, which is why the work in between counts. <a href="https://radar.brookes.ac.uk/radar/items/830b5e4a-e3ad-4e27-92d0-1d80ccba82b9/1" target="_blank" rel="noreferrer">Working-alliance study</a>. <b>Every coachee has an experiment, reminders and a coach in their pocket all week.</b></p></div>
+              <div className="mx-row"><span className="n">2</span><h3>Specific plans beat good intentions.</h3><p>A 2026 study of coaching found that concrete, actionable plans are what carry the change. <a href="https://www.apa.org/pubs/highlights/spotlight/coaching-actionable-planning.html" target="_blank" rel="noreferrer">APA summary</a>. <b>Every experiment is an &ldquo;if this happens, I will do that&rdquo;, and it comes back at the check-in.</b></p></div>
+              <div className="mx-row"><span className="n">3</span><h3>AI is strongest at rehearsal, reflection and follow-through.</h3><p>Trials of AI in coaching point the same way: let it rehearse, reflect and hold people to their commitments, with the human coach leading. <a href="https://peoplemanagingpeople.com/performance-management/ai-coaching-results/" target="_blank" rel="noreferrer">2026 trial</a>. <b>Sam rehearses the hard conversation. You stay the coach.</b></p></div>
+              <div className="mx-row"><span className="n">4</span><h3>Sponsors want proof, and most clients have one.</h3><p>Roughly six in ten coaching clients are paid for by their employer. <a href="https://coachingfederation.org/blog/coaching-as-a-strategic-advantage-what-the-2025-global-coaching-study-reveals/" target="_blank" rel="noreferrer">ICF 2025 global study</a>. <b>Confidence over time, before-and-after results and what others notice, in one page the sponsor can read.</b></p></div>
+              <div className="mx-row"><span className="n">5</span><h3>Coaches want better tools, and few have them.</h3><p>More than half of coaches call better platforms a priority, yet fewer than one in five invested in new technology last year. <a href="https://tandemcoach.co/trends-in-executive-coaching/" target="_blank" rel="noreferrer">ICF 2025 data</a>. <b>Preparation, notes, follow-up and proof in one workspace.</b></p></div>
+              <div className="mx-row"><span className="n">6</span><h3>Standards for AI in coaching are arriving.</h3><p>The ICF now publishes AI coaching standards on ethics, consent and bias. <a href="https://coachingfederation.org/resource/icf-artificial-intelligence-ai-coaching-framework-and-standards" target="_blank" rel="noreferrer">ICF AI standards</a>. <b>Nothing is recorded without your coachee agreeing first, on their own phone.</b></p></div>
+              <div className="mx-row"><span className="n">7</span><h3>The region is growing fastest.</h3><p>Coaches in the Middle East and Africa are the most optimistic of any region about growth. <a href="https://coachingfederation.org/blog/coaching-as-a-strategic-advantage-what-the-2025-global-coaching-study-reveals/" target="_blank" rel="noreferrer">ICF 2025 global study</a>. <b>Built and run from the UAE, for coaches here and beyond.</b></p></div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       <section className="mk-sec" style={{ paddingTop: 0 }}>
         <div className="mk-w">
           <Reveal><h2 style={{ maxWidth: "16ch" }}>Run it like your own practice.</h2></Reveal>
